@@ -45,6 +45,15 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   hydrated: false,
 
   init: async () => {
+    const isTauri =
+      typeof window !== "undefined" &&
+      ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
+
+    if (!isTauri) {
+      set({ hydrated: true });
+      return () => {};
+    }
+
     // Immediately hydrate state from Rust backend (crucial when recreated from Stealth Mode!)
     try {
       const snap = await playerApi.getState();

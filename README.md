@@ -39,7 +39,7 @@ Official desktop music clients often bundle heavy Chromium instances, social fee
   - Clicking the system tray icon recreates the window and immediately hydrates playback progress, queue, and settings.
 - **Planned / In-Progress Roadmap**:
   - [x] **Phase 1**: Tauri 2 + React 19 scaffold, pure Rust dual-deck audio engine, Gapless/Crossfade, WebView destroy/recreate tray lifecycle, Windows CI workflow.
-  - [ ] **Phase 2**: Full YesPlayMusic-inspired UI (Home, Library, Playlists, Player, 3D Coverflow) + Obsidian frosted glass + dynamic aurora fluid + audio-reactive particle canvas (auto-freeze on blur).
+  - [x] **Phase 2 & 2.5**: Full YesPlayMusic-inspired borderless UI (Home, Explore, Library, Playlist Detail, PlayerBar, Fullscreen Lyrics Stage, 3D Coverflow) + native WebGL2 Arctic Aurora Borealis curtain shader & 5-archetype multi-colored meteor shower (auto-freezes to 0fps on blur).
   - [ ] **Phase 3**: Native Rust NetEase Cloud Music integration (QR login, playlists, daily recommendations, search, favorites, lyrics, and anti-abuse **listening time / Scrobble sync**).
   - [ ] **Phase 4**: Windows gaming optimizations (Win32 fullscreen game auto-detection, custom game process list, global hotkeys, Windows SMTC media controls).
 
