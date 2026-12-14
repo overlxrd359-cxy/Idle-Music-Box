@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./docs/icon.png" alt="Idle Music Box Icon" width="112" height="112" />
+
 # Idle Music Box
 
 **专为 Windows 游戏与高负载场景打造的超轻量化、前卫极简网易云音乐桌面播放器。**

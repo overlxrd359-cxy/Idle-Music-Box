@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./docs/icon.png" alt="Idle Music Box Icon" width="112" height="112" />
+
 # Idle Music Box
 
 **An ultra-lightweight, avant-garde minimalist NetEase Cloud Music desktop player engineered for Windows gaming and high-load workflows.**
