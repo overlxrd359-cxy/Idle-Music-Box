@@ -36,6 +36,7 @@ export function LyricsStageModal() {
     isLiked,
     energy,
     usingRust,
+    rustQueue,
     togglePlay,
     next,
     prev,
@@ -118,17 +119,55 @@ export function LyricsStageModal() {
             <div className="w-full max-w-xl">
               <Coverflow3D
                 compact
-                items={tracks.map((tr) => ({
-                  id: tr.id,
-                  title: tr.title,
-                  subtitle: tr.artist,
-                  coverGradient: tr.coverGradient,
-                  palette: tr.palette,
-                  meta: tr.album,
-                }))}
+                items={
+                  usingRust && rustQueue.length > 0
+                    ? rustQueue.map((q) => ({
+                        id: q.id,
+                        title: q.title,
+                        subtitle: q.artist,
+                        coverUrl: q.coverUrl || undefined,
+                        coverGradient:
+                          "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)",
+                        palette: {
+                          primary: "#2dd4bf",
+                          secondary: "#38bdf8",
+                          accent: "#818cf8",
+                        },
+                        meta: q.album,
+                      }))
+                    : tracks.map((tr) => ({
+                        id: tr.id,
+                        title: tr.title,
+                        subtitle: tr.artist,
+                        coverUrl: tr.coverUrl,
+                        coverGradient: tr.coverGradient,
+                        palette: tr.palette,
+                        meta: tr.album,
+                      }))
+                }
                 onPlayItem={(item) => {
-                  const tr = tracks.find((t) => t.id === item.id);
-                  if (tr) playTrack(tr);
+                  if (usingRust) {
+                    const q = rustQueue.find((x) => x.id === item.id);
+                    if (q) {
+                      playTrack({
+                        id: q.id,
+                        title: q.title,
+                        artist: q.artist,
+                        album: q.album,
+                        coverUrl: q.coverUrl || undefined,
+                        durationSecs: q.durationSecs,
+                        coverGradient: item.coverGradient,
+                        coverAccent: "#5eead4",
+                        palette: item.palette,
+                        qualityTag: "HQ",
+                        localPath: q.path || undefined,
+                        neteaseId: q.neteaseId ?? undefined,
+                      });
+                    }
+                  } else {
+                    const tr = tracks.find((t) => t.id === item.id);
+                    if (tr) playTrack(tr);
+                  }
                 }}
               />
             </div>
@@ -139,6 +178,7 @@ export function LyricsStageModal() {
             >
               <CoverArt
                 gradient={currentTrack.coverGradient}
+                coverUrl={currentTrack.coverUrl}
                 title={currentTrack.title}
                 subtitle={currentTrack.artist}
                 size="xl"
@@ -235,7 +275,7 @@ export function LyricsStageModal() {
 
         {/* Right: Synced Click-to-Seek Lyrics */}
         <div
-          className="hidden h-full max-h-[70vh] flex-col justify-start overflow-y-auto pr-4 lg:col-span-6 lg:flex"
+          className="hidden h-full max-h-[70vh] flex-col justify-start overflow-y-auto pl-4 pr-6 lg:col-span-6 lg:flex"
           style={{
             maskImage:
               "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
@@ -251,9 +291,9 @@ export function LyricsStageModal() {
                   key={`${line.time}-${i}`}
                   ref={active ? activeLineRef : null}
                   onClick={() => seek(line.time)}
-                  className={`block w-full cursor-pointer text-left transition-all duration-300 ${
+                  className={`block w-full origin-left cursor-pointer text-left transition-all duration-300 ${
                     active
-                      ? "scale-[1.02] text-white opacity-100 drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]"
+                      ? "scale-[1.03] text-white opacity-100 drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]"
                       : "text-white/70 opacity-30 blur-[0.4px] hover:opacity-75 hover:blur-0"
                   }`}
                 >

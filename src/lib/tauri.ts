@@ -1,11 +1,78 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { PlayerSnapshot, PlayMode } from "@/types/player";
+import type { PlayerSnapshot, PlayMode, ScrobbleStatus } from "@/types/player";
+
+export interface NeteaseUser {
+  userId: number;
+  nickname: string;
+  avatarUrl: string;
+  vipType: number;
+  signature: string;
+}
+
+export interface QrKeyInfo {
+  unikey: string;
+  qrUrl: string;
+}
+
+export interface QrCheckStatus {
+  code: number;
+  message: string;
+  nickname: string | null;
+  avatarUrl: string | null;
+}
+
+export interface NeteaseTrackDto {
+  id: number;
+  title: string;
+  artist: string;
+  album: string;
+  coverUrl: string;
+  durationSecs: number;
+  fee: number;
+  qualityTag: string;
+}
+
+export interface NeteasePlaylistDto {
+  id: number;
+  title: string;
+  subtitle: string;
+  creator: string;
+  coverUrl: string;
+  playCount: number;
+  trackCount: number;
+  isUserCreated: boolean;
+}
+
+export interface NeteasePlaylistDetailDto {
+  playlist: NeteasePlaylistDto;
+  tracks: NeteaseTrackDto[];
+}
+
+export interface LyricLineDto {
+  time: number;
+  text: string;
+  subText?: string | null;
+}
+
+export const isTauriEnv = () =>
+  typeof window !== "undefined" &&
+  ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
 
 export const playerApi = {
   getState: () => invoke<PlayerSnapshot>("get_player_state"),
   addLocalFiles: (paths: string[]) =>
     invoke<PlayerSnapshot>("add_local_files", { paths }),
+  playNeteaseQueue: (
+    tracks: NeteaseTrackDto[],
+    startIndex: number,
+    sourceId?: number | null,
+  ) =>
+    invoke<PlayerSnapshot>("play_netease_queue", {
+      tracks,
+      startIndex,
+      sourceId: sourceId ?? null,
+    }),
   playIndex: (index: number) =>
     invoke<PlayerSnapshot>("play_index", { index }),
   togglePlay: () => invoke<PlayerSnapshot>("toggle_play"),
@@ -25,6 +92,7 @@ export const playerApi = {
   enterStealthMode: () => invoke<void>("enter_stealth_mode"),
 
   async pickLocalAudioFiles(): Promise<string[]> {
+    if (!isTauriEnv()) return [];
     const selected = await open({
       multiple: true,
       filters: [
@@ -37,4 +105,39 @@ export const playerApi = {
     if (!selected) return [];
     return Array.isArray(selected) ? selected : [selected];
   },
+};
+
+export const neteaseApi = {
+  getQrKey: () => invoke<QrKeyInfo>("netease_qr_key"),
+  checkQrStatus: (unikey: string) =>
+    invoke<QrCheckStatus>("netease_qr_check", { unikey }),
+  getAccount: () => invoke<NeteaseUser | null>("netease_account"),
+  logout: () => invoke<void>("netease_logout"),
+  getDailyTracks: () => invoke<NeteaseTrackDto[]>("netease_daily_tracks"),
+  getPersonalFm: () => invoke<NeteaseTrackDto[]>("netease_personal_fm"),
+  getRecommendPlaylists: (limit = 15) =>
+    invoke<NeteasePlaylistDto[]>("netease_recommend_playlists", { limit }),
+  getTopPlaylists: (cat: string, limit = 20) =>
+    invoke<NeteasePlaylistDto[]>("netease_top_playlists", { cat, limit }),
+  getUserPlaylists: (uid: number) =>
+    invoke<NeteasePlaylistDto[]>("netease_user_playlists", { uid }),
+  getPlaylistDetail: (id: number) =>
+    invoke<NeteasePlaylistDetailDto>("netease_playlist_detail", { id }),
+  getLikedIds: (uid: number) => invoke<number[]>("netease_liked_ids", { uid }),
+  likeTrack: (trackId: number, like: boolean) =>
+    invoke<boolean>("netease_like_track", { trackId, like }),
+  playlistAddTrack: (playlistId: number, trackId: number) =>
+    invoke<boolean>("netease_playlist_add_track", { playlistId, trackId }),
+  createPlaylist: (name: string) =>
+    invoke<NeteasePlaylistDto>("netease_create_playlist", { name }),
+  searchSongs: (keywords: string, limit = 30) =>
+    invoke<NeteaseTrackDto[]>("netease_search_songs", { keywords, limit }),
+  getLyric: (trackId: number) =>
+    invoke<LyricLineDto[]>("netease_lyric", { trackId }),
+  getUserRecord: (uid: number, weekOnly: boolean) =>
+    invoke<NeteaseTrackDto[]>("netease_user_record", { uid, weekOnly }),
+  getScrobbleStatus: () => invoke<ScrobbleStatus>("netease_scrobble_status"),
+  setCustomApiBase: (base: string | null) =>
+    invoke<void>("netease_set_custom_api_base", { base }),
+  getCustomApiBase: () => invoke<string | null>("netease_get_custom_api_base"),
 };

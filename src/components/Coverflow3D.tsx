@@ -8,6 +8,7 @@ export interface CoverflowItem {
   id: string;
   title: string;
   subtitle: string;
+  coverUrl?: string;
   coverGradient: string;
   palette: AuroraPalette;
   meta?: string;
@@ -33,12 +34,18 @@ export function Coverflow3D({
   );
   const setActiveAurora = useAppStore((s) => s.setActiveAurora);
 
+  const safeIndex =
+    items.length === 0 ? 0 : Math.min(Math.max(0, activeIndex), items.length - 1);
+  const active = items[safeIndex];
+  const activeId = active?.id;
+
   useEffect(() => {
-    const item = items[activeIndex];
-    if (item) {
-      setActiveAurora(item.palette);
+    if (active) {
+      setActiveAurora(active.palette);
     }
-  }, [activeIndex, items, setActiveAurora]);
+    // Only update when the centered item's ID actually changes (prevents re-render loops)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId]);
 
   const step = (delta: number) => {
     if (items.length === 0) return;
@@ -47,9 +54,8 @@ export function Coverflow3D({
 
   if (items.length === 0) return null;
 
-  const active = items[activeIndex];
   const cardSize = compact ? "h-48 w-48" : "h-60 w-60";
-  const stageHeight = compact ? "h-68" : "h-84";
+  const stageHeight = compact ? "h-64" : "h-80";
 
   return (
     <div
@@ -61,20 +67,19 @@ export function Coverflow3D({
         }
       }}
     >
-      {/* Borderless 3D Perspective Stage */}
+      {/* Safe GPU-composited 3D perspective stage (compatible with macOS WKWebView & Windows WebView2) */}
       <div
         className={`coverflow-stage relative flex w-full items-center justify-center overflow-hidden ${stageHeight}`}
       >
         {items.map((item, idx) => {
-          const offset = idx - activeIndex;
+          const offset = idx - safeIndex;
           if (Math.abs(offset) > 3) return null;
 
           const abs = Math.abs(offset);
-          const translateX = offset * (compact ? 128 : 168);
-          const translateZ = offset === 0 ? 96 : -abs * 95;
-          const rotateY = offset === 0 ? 0 : offset > 0 ? -44 : 44;
-          const scale = offset === 0 ? 1.04 : Math.max(0.72, 0.88 - abs * 0.07);
-          const opacity = offset === 0 ? 1 : Math.max(0.22, 0.72 - abs * 0.18);
+          const translateX = offset * (compact ? 124 : 162);
+          const rotateY = offset === 0 ? 0 : offset > 0 ? -42 : 42;
+          const scale = offset === 0 ? 1.04 : Math.max(0.7, 0.86 - abs * 0.08);
+          const opacity = offset === 0 ? 1 : Math.max(0.24, 0.74 - abs * 0.18);
 
           return (
             <div
@@ -87,15 +92,15 @@ export function Coverflow3D({
                   setActiveIndex(idx);
                 }
               }}
-              className="group absolute cursor-pointer transition-all duration-500 ease-out will-change-transform"
+              className="group absolute cursor-pointer transition-all duration-500 ease-out"
               style={{
-                transform: `translateX(${translateX}px) translateZ(${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
+                transform: `perspective(1100px) translateX(${translateX}px) rotateY(${rotateY}deg) scale(${scale})`,
                 zIndex: 20 - abs,
                 opacity,
               }}
             >
               <div
-                className={`cover-reflection relative ${cardSize} rounded-2xl`}
+                className={`relative ${cardSize} rounded-2xl`}
                 style={{
                   boxShadow:
                     offset === 0
@@ -105,6 +110,7 @@ export function Coverflow3D({
               >
                 <CoverArt
                   gradient={item.coverGradient}
+                  coverUrl={item.coverUrl}
                   title={item.title}
                   subtitle={item.subtitle}
                   size={compact ? "md" : "lg"}
@@ -133,14 +139,14 @@ export function Coverflow3D({
         {/* Minimalist Arrow Controls */}
         <button
           onClick={() => step(-1)}
-          className="absolute left-2 z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/8 text-white/75 backdrop-blur-md transition hover:bg-white/18 hover:text-white"
+          className="absolute left-2 z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 backdrop-blur-md transition hover:bg-white/20 hover:text-white"
           aria-label="上一张封面"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
         <button
           onClick={() => step(1)}
-          className="absolute right-2 z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/8 text-white/75 backdrop-blur-md transition hover:bg-white/18 hover:text-white"
+          className="absolute right-2 z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 backdrop-blur-md transition hover:bg-white/20 hover:text-white"
           aria-label="下一张封面"
         >
           <ChevronRight className="h-5 w-5" />

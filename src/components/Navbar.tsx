@@ -9,6 +9,7 @@ import {
   User,
 } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
+import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import type { VisualMode } from "@/types/music";
 
@@ -27,6 +28,8 @@ export function Navbar() {
   const canGoForward = useAppStore((s) => s.canGoForward());
   const visualMode = useAppStore((s) => s.visualMode);
   const cycleVisualMode = useAppStore((s) => s.cycleVisualMode);
+  const user = useNeteaseStore((s) => s.user);
+  const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
 
   const { pickLocalFiles, enterStealthMode } = useUnifiedPlayback();
 
@@ -148,11 +151,24 @@ export function Navbar() {
         </button>
 
         <button
-          onClick={() => navigate({ name: "library" })}
-          title="网易云音乐账号（Phase 3 接入）"
-          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/75 transition hover:bg-white/18 hover:text-white"
+          onClick={() => setLoginModalOpen(true)}
+          title={user ? `${user.nickname}（点击管理账号）` : "扫码登录网易云音乐"}
+          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-white/10 p-0.5 pr-2.5 text-xs font-medium text-white/85 transition hover:bg-white/18"
         >
-          <User className="h-4 w-4" />
+          {user?.avatarUrl ? (
+            <img
+              src={`${user.avatarUrl}?param=64y64`}
+              alt={user.nickname}
+              className="h-7 w-7 rounded-full object-cover"
+            />
+          ) : (
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10">
+              <User className="h-3.5 w-3.5" />
+            </span>
+          )}
+          <span className="hidden max-w-20 truncate sm:inline">
+            {user ? user.nickname : "登录"}
+          </span>
         </button>
       </div>
     </header>

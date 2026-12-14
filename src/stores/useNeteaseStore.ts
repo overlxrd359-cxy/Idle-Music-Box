@@ -1,0 +1,134 @@
+import { create } from "zustand";
+import {
+  isTauriEnv,
+  neteaseApi,
+  type LyricLineDto,
+  type NeteasePlaylistDto,
+  type NeteaseTrackDto,
+  type NeteaseUser,
+} from "@/lib/tauri";
+
+interface NeteaseStore {
+  user: NeteaseUser | null;
+  loading: boolean;
+  isLoginModalOpen: boolean;
+  setLoginModalOpen: (open: boolean) => void;
+
+  dailyTracks: NeteaseTrackDto[];
+  personalFm: NeteaseTrackDto[];
+  recommendPlaylists: NeteasePlaylistDto[];
+  userPlaylists: NeteasePlaylistDto[];
+  likedTrackIds: number[];
+  weekRecords: NeteaseTrackDto[];
+  lyricsCache: Record<number, LyricLineDto[]>;
+
+  initNetease: () => Promise<void>;
+  refreshUserLibrary: (uid: number) => Promise<void>;
+  refreshPersonalFm: () => Promise<void>;
+  toggleLikeNetease: (trackId: number) => Promise<void>;
+  loadLyric: (trackId: number) => Promise<LyricLineDto[]>;
+  logout: () => Promise<void>;
+}
+
+export const useNeteaseStore = create<NeteaseStore>((set, get) => ({
+  user: null,
+  loading: false,
+  isLoginModalOpen: false,
+  setLoginModalOpen: (isLoginModalOpen) => set({ isLoginModalOpen }),
+
+  dailyTracks: [],
+  personalFm: [],
+  recommendPlaylists: [],
+  userPlaylists: [],
+  likedTrackIds: [],
+  weekRecords: [],
+  lyricsCache: {},
+
+  initNetease: async () => {
+    if (!isTauriEnv()) return;
+    set({ loading: true });
+    try {
+      // Public recommendations work even before login
+      const recPromise = neteaseApi.getRecommendPlaylists(15).catch(() => []);
+      const accPromise = neteaseApi.getAccount().catch(() => null);
+      const [rec, user] = await Promise.all([recPromise, accPromise]);
+
+      set({ recommendPlaylists: rec, user });
+
+      if (user) {
+        await get().refreshUserLibrary(user.userId);
+      }
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  refreshUserLibrary: async (uid: number) => {
+    if (!isTauriEnv()) return;
+    const [daily, fm, pls, liked, records] = await Promise.all([
+      neteaseApi.getDailyTracks().catch(() => []),
+      neteaseApi.getPersonalFm().catch(() => []),
+      neteaseApi.getUserPlaylists(uid).catch(() => []),
+      neteaseApi.getLikedIds(uid).catch(() => []),
+      neteaseApi.getUserRecord(uid, true).catch(() => []),
+    ]);
+
+    set({
+      dailyTracks: daily,
+      personalFm: fm,
+      userPlaylists: pls,
+      likedTrackIds: liked,
+      weekRecords: records,
+    });
+  },
+
+  refreshPersonalFm: async () => {
+    if (!isTauriEnv()) return;
+    const fm = await neteaseApi.getPersonalFm().catch(() => []);
+    if (fm.length > 0) set({ personalFm: fm });
+  },
+
+  toggleLikeNetease: async (trackId: number) => {
+    if (!isTauriEnv()) return;
+    const isLiked = get().likedTrackIds.includes(trackId);
+    // Optimistic update
+    set((s) => ({
+      likedTrackIds: isLiked
+        ? s.likedTrackIds.filter((id) => id !== trackId)
+        : [trackId, ...s.likedTrackIds],
+    }));
+    const ok = await neteaseApi.likeTrack(trackId, !isLiked).catch(() => false);
+    if (!ok) {
+      // Rollback on failure
+      set((s) => ({
+        likedTrackIds: isLiked
+          ? [trackId, ...s.likedTrackIds]
+          : s.likedTrackIds.filter((id) => id !== trackId),
+      }));
+    }
+  },
+
+  loadLyric: async (trackId: number) => {
+    const cached = get().lyricsCache[trackId];
+    if (cached) return cached;
+    if (!isTauriEnv()) return [];
+    const lines = await neteaseApi.getLyric(trackId).catch(() => []);
+    set((s) => ({
+      lyricsCache: { ...s.lyricsCache, [trackId]: lines },
+    }));
+    return lines;
+  },
+
+  logout: async () => {
+    if (!isTauriEnv()) return;
+    await neteaseApi.logout();
+    set({
+      user: null,
+      dailyTracks: [],
+      personalFm: [],
+      userPlaylists: [],
+      likedTrackIds: [],
+      weekRecords: [],
+    });
+  },
+}));

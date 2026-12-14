@@ -1,7 +1,16 @@
 import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
-import { playerApi } from "@/lib/tauri";
-import type { AudioEnergy, PlayerSnapshot, PlayMode } from "@/types/player";
+import {
+  isTauriEnv,
+  playerApi,
+  type NeteaseTrackDto,
+} from "@/lib/tauri";
+import type {
+  AudioEnergy,
+  PlayerSnapshot,
+  PlayMode,
+  ScrobbleStatus,
+} from "@/types/player";
 
 interface PlayerStore {
   snapshot: PlayerSnapshot;
@@ -10,6 +19,11 @@ interface PlayerStore {
   hydrated: boolean;
   init: () => Promise<() => void>;
   pickAndAddFiles: () => Promise<void>;
+  playNeteaseQueue: (
+    tracks: NeteaseTrackDto[],
+    startIndex: number,
+    sourceId?: number | null,
+  ) => Promise<void>;
   playIndex: (index: number) => Promise<void>;
   togglePlay: () => Promise<void>;
   nextTrack: () => Promise<void>;
@@ -34,6 +48,12 @@ const DEFAULT_SNAPSHOT: PlayerSnapshot = {
   crossfadeSecs: 3.0,
   playMode: "repeatAll",
   stealthCount: 0,
+  scrobbleStatus: {
+    syncedCount: 0,
+    syncedSecs: 0,
+    lastTrackTitle: null,
+    lastSyncedAtMs: null,
+  },
 };
 
 const MODE_ORDER: PlayMode[] = ["repeatAll", "sequence", "repeatOne", "shuffle"];
@@ -45,16 +65,11 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   hydrated: false,
 
   init: async () => {
-    const isTauri =
-      typeof window !== "undefined" &&
-      ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
-
-    if (!isTauri) {
+    if (!isTauriEnv()) {
       set({ hydrated: true });
       return () => {};
     }
 
-    // Immediately hydrate state from Rust backend (crucial when recreated from Stealth Mode!)
     try {
       const snap = await playerApi.getState();
       set({ snapshot: snap, hydrated: true });
@@ -71,11 +86,20 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     const unlistenError = await listen<string>("player://error", (e) => {
       set({ error: e.payload });
     });
+    const unlistenScrobble = await listen<ScrobbleStatus>(
+      "player://scrobble",
+      (e) => {
+        set((s) => ({
+          snapshot: { ...s.snapshot, scrobbleStatus: e.payload },
+        }));
+      },
+    );
 
     return () => {
       unlistenState();
       unlistenEnergy();
       unlistenError();
+      unlistenScrobble();
     };
   },
 
@@ -83,6 +107,12 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     const paths = await playerApi.pickLocalAudioFiles();
     if (paths.length === 0) return;
     const snap = await playerApi.addLocalFiles(paths);
+    set({ snapshot: snap, error: null });
+  },
+
+  playNeteaseQueue: async (tracks, startIndex, sourceId) => {
+    if (!isTauriEnv() || tracks.length === 0) return;
+    const snap = await playerApi.playNeteaseQueue(tracks, startIndex, sourceId);
     set({ snapshot: snap, error: null });
   },
 
@@ -139,6 +169,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   },
 
   enterStealthMode: async () => {
+    if (!isTauriEnv()) return;
     await playerApi.enterStealthMode();
   },
 }));

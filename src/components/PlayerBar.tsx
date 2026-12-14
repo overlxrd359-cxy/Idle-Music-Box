@@ -43,6 +43,7 @@ export function PlayerBar() {
     crossfadeSecs,
     playMode,
     usingRust,
+    scrobbleStatus,
     togglePlay,
     next,
     prev,
@@ -128,6 +129,7 @@ export function PlayerBar() {
             >
               <CoverArt
                 gradient={currentTrack.coverGradient}
+                coverUrl={currentTrack.coverUrl}
                 title={currentTrack.title}
                 size="xs"
                 className="h-full w-full"
@@ -148,7 +150,11 @@ export function PlayerBar() {
               </p>
               {currentTrack && (
                 <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-sky-300">
-                  {usingRust ? "RUST" : currentTrack.qualityTag}
+                  {currentTrack.isTrial
+                    ? "试听"
+                    : usingRust
+                      ? currentTrack.qualityTag
+                      : currentTrack.qualityTag}
                 </span>
               )}
             </div>
@@ -236,8 +242,29 @@ export function PlayerBar() {
           </div>
         </div>
 
-        {/* Right: Crossfade Popover + Queue + Volume + Stealth */}
+        {/* Right: Scrobble Status Dot + Crossfade Popover + Queue + Volume + Stealth */}
         <div className="relative flex w-[32%] items-center justify-end gap-2">
+          <div
+            title={
+              scrobbleStatus.syncedCount > 0
+                ? `已同步网易云听歌 ${scrobbleStatus.syncedCount} 首（累计 ${Math.round(scrobbleStatus.syncedSecs / 60)} 分钟），最近：${scrobbleStatus.lastTrackTitle ?? ""}`
+                : "网易云听歌时长自动同步就绪（单曲真实播放 ≥60s 或 ≥2/3 自动上报）"
+            }
+            className="mr-1 hidden items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] text-white/45 xl:flex"
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                scrobbleStatus.syncedCount > 0
+                  ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]"
+                  : "bg-white/25"
+              }`}
+            />
+            <span className="font-mono">
+              {scrobbleStatus.syncedCount > 0
+                ? `${scrobbleStatus.syncedCount}首`
+                : "SYNC"}
+            </span>
+          </div>
           {/* Crossfade quick control */}
           <div className="relative">
             <button

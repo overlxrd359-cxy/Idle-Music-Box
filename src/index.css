@@ -79,13 +79,7 @@
   background: rgba(10, 13, 22, 0.96) !important;
 }
 
-/* 3D Coverflow perspective helpers */
+/* 3D Coverflow safe GPU perspective (avoids macOS WKWebView preserve-3d + box-reflect black-screen bug) */
 .coverflow-stage {
-  perspective: 1300px;
-  transform-style: preserve-3d;
-}
-
-.cover-reflection {
-  -webkit-box-reflect: below 10px
-    linear-gradient(transparent 58%, rgba(0, 0, 0, 0.34));
+  isolation: isolate;
 }

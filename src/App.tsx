@@ -5,6 +5,7 @@ import { PlayerBar } from "@/components/PlayerBar";
 import { QueueDrawer } from "@/components/QueueDrawer";
 import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
 import { LyricsStageModal } from "@/components/LyricsStageModal";
+import { QrLoginModal } from "@/components/QrLoginModal";
 import { HomeView } from "@/views/HomeView";
 import { ExploreView } from "@/views/ExploreView";
 import { LibraryView } from "@/views/LibraryView";
@@ -12,9 +13,11 @@ import { PlaylistDetailView } from "@/views/PlaylistDetailView";
 import { SearchView } from "@/views/SearchView";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useAppStore } from "@/stores/useAppStore";
+import { useNeteaseStore } from "@/stores/useNeteaseStore";
 
 export function App() {
   const initRustPlayer = usePlayerStore((s) => s.init);
+  const initNetease = useNeteaseStore((s) => s.initNetease);
   const route = useAppStore((s) => s.currentRoute());
   const visualMode = useAppStore((s) => s.visualMode);
   const setWindowFocused = useAppStore((s) => s.setWindowFocused);
@@ -23,14 +26,15 @@ export function App() {
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const tickDemo = useAppStore((s) => s.tickDemo);
 
-  // Hydrate Rust audio state immediately on mount / recreate from Stealth Mode
+  // Hydrate Rust audio state & NetEase session immediately on mount / recreate from Stealth Mode
   useEffect(() => {
     let cleanup: (() => void) | undefined;
     initRustPlayer().then((fn) => {
       cleanup = fn;
     });
+    void initNetease();
     return () => cleanup?.();
-  }, [initRustPlayer]);
+  }, [initRustPlayer, initNetease]);
 
   // Strict Performance Guard: freeze WebGL2 aurora & meteors to 0fps on blur/hidden
   useEffect(() => {
@@ -86,7 +90,12 @@ export function App() {
         {route.name === "home" && <HomeView />}
         {route.name === "explore" && <ExploreView />}
         {route.name === "library" && <LibraryView />}
-        {route.name === "playlist" && <PlaylistDetailView playlistId={route.id} />}
+        {route.name === "playlist" && (
+          <PlaylistDetailView
+            playlistId={route.id}
+            neteaseId={route.neteaseId}
+          />
+        )}
         {route.name === "search" && <SearchView query={route.query} />}
       </main>
 
@@ -97,6 +106,7 @@ export function App() {
       <QueueDrawer />
       <AddToPlaylistModal />
       <LyricsStageModal />
+      <QrLoginModal />
     </div>
   );
 }
