@@ -17,6 +17,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 
@@ -158,9 +159,19 @@ export function PlayerBar() {
                 </span>
               )}
             </div>
-            <p className="truncate text-xs text-slate-400">
-              {currentTrack?.artist ?? "选择曲目或导入本地音频"}
-            </p>
+            <div className="flex">
+              {currentTrack ? (
+                <ArtistLinks
+                  artistText={currentTrack.artist}
+                  artists={currentTrack.artists}
+                  className="text-xs text-slate-400"
+                />
+              ) : (
+                <p className="truncate text-xs text-slate-400">
+                  选择曲目或导入本地音频
+                </p>
+              )}
+            </div>
           </div>
 
           {currentTrack && (
@@ -302,7 +313,7 @@ export function PlayerBar() {
                   className="w-full accent-indigo-400"
                 />
                 <p className="mt-1.5 text-[11px] text-slate-400">
-                  纯 Rust 双轨等功率混音，切歌与自然连播丝滑过渡。
+                  切歌与自然连播时平滑淡入淡出过渡。
                 </p>
               </div>
             )}

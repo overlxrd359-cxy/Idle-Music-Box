@@ -3,6 +3,7 @@ import {
   isTauriEnv,
   neteaseApi,
   type LyricLineDto,
+  type NeteaseAlbumCardDto,
   type NeteasePlaylistDto,
   type NeteaseTrackDto,
   type NeteaseUser,
@@ -18,6 +19,7 @@ interface NeteaseStore {
   personalFm: NeteaseTrackDto[];
   recommendPlaylists: NeteasePlaylistDto[];
   userPlaylists: NeteasePlaylistDto[];
+  subscribedAlbums: NeteaseAlbumCardDto[];
   likedTrackIds: number[];
   weekRecords: NeteaseTrackDto[];
   lyricsCache: Record<number, LyricLineDto[]>;
@@ -40,6 +42,7 @@ export const useNeteaseStore = create<NeteaseStore>((set, get) => ({
   personalFm: [],
   recommendPlaylists: [],
   userPlaylists: [],
+  subscribedAlbums: [],
   likedTrackIds: [],
   weekRecords: [],
   lyricsCache: {},
@@ -65,10 +68,11 @@ export const useNeteaseStore = create<NeteaseStore>((set, get) => ({
 
   refreshUserLibrary: async (uid: number) => {
     if (!isTauriEnv()) return;
-    const [daily, fm, pls, liked, records] = await Promise.all([
+    const [daily, fm, pls, albums, liked, records] = await Promise.all([
       neteaseApi.getDailyTracks().catch(() => []),
       neteaseApi.getPersonalFm().catch(() => []),
       neteaseApi.getUserPlaylists(uid).catch(() => []),
+      neteaseApi.getSubscribedAlbums().catch(() => []),
       neteaseApi.getLikedIds(uid).catch(() => []),
       neteaseApi.getUserRecord(uid, true).catch(() => []),
     ]);
@@ -77,6 +81,7 @@ export const useNeteaseStore = create<NeteaseStore>((set, get) => ({
       dailyTracks: daily,
       personalFm: fm,
       userPlaylists: pls,
+      subscribedAlbums: albums,
       likedTrackIds: liked,
       weekRecords: records,
     });

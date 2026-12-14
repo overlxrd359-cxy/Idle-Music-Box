@@ -1,16 +1,21 @@
 mod audio;
+mod game_guard;
 mod netease;
 mod state;
 mod tray;
 
 use std::sync::Arc;
 
+use game_guard::{AppSettings, GameGuard, PlatformInfo};
+use netease::cache::{clear_audio_cache as clear_cache_files, get_cache_stats as read_cache_stats, CacheStats};
 use netease::{
-    LyricLineDto, NeteaseClient, NeteasePlaylist, NeteasePlaylistDetail, NeteaseTrack, NeteaseUser,
+    LyricLineDto, NeteaseAlbumCard, NeteaseAlbumDetail, NeteaseArtistDetail, NeteaseClient,
+    NeteasePlaylist, NeteasePlaylistDetail, NeteaseSearchAll, NeteaseTrack, NeteaseUser,
     QrCheckStatus, QrKeyInfo, ScrobbleStatus,
 };
 use state::{PlayMode, PlayerController, PlayerSnapshot};
 use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 // ---------- Core Player Commands ----------
 
@@ -90,6 +95,38 @@ fn clear_queue(ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
 #[tauri::command]
 fn enter_stealth_mode(app: AppHandle) {
     tray::enter_stealth_mode(&app);
+}
+
+// ---------- Game Guard, Settings & Cache Commands ----------
+
+#[tauri::command]
+fn get_app_settings(guard: State<'_, Arc<GameGuard>>) -> AppSettings {
+    guard.get_settings()
+}
+
+#[tauri::command]
+fn save_app_settings(
+    settings: AppSettings,
+    guard: State<'_, Arc<GameGuard>>,
+    ctrl: State<'_, Arc<PlayerController>>,
+) -> AppSettings {
+    ctrl.set_crossfade(settings.default_crossfade_secs);
+    guard.update_settings(settings)
+}
+
+#[tauri::command]
+fn get_platform_info(guard: State<'_, Arc<GameGuard>>) -> PlatformInfo {
+    guard.platform_info()
+}
+
+#[tauri::command]
+fn get_cache_stats() -> CacheStats {
+    read_cache_stats()
+}
+
+#[tauri::command]
+fn clear_audio_cache() -> CacheStats {
+    clear_cache_files()
 }
 
 // ---------- NetEase Cloud Music Native Commands ----------
@@ -220,6 +257,43 @@ async fn netease_search_songs(
 }
 
 #[tauri::command]
+async fn netease_search_all(
+    keywords: String,
+    ncm: State<'_, Arc<NeteaseClient>>,
+) -> Result<NeteaseSearchAll, String> {
+    ncm.search_all(&keywords).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn netease_subscribed_albums(
+    ncm: State<'_, Arc<NeteaseClient>>,
+) -> Result<Vec<NeteaseAlbumCard>, String> {
+    ncm.get_subscribed_albums()
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn netease_album_detail(
+    album_id: i64,
+    ncm: State<'_, Arc<NeteaseClient>>,
+) -> Result<NeteaseAlbumDetail, String> {
+    ncm.get_album_detail(album_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn netease_artist_detail(
+    artist_id: i64,
+    ncm: State<'_, Arc<NeteaseClient>>,
+) -> Result<NeteaseArtistDetail, String> {
+    ncm.get_artist_detail(artist_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn netease_lyric(
     track_id: i64,
     ncm: State<'_, Arc<NeteaseClient>>,
@@ -253,10 +327,61 @@ fn netease_get_custom_api_base(ncm: State<'_, Arc<NeteaseClient>>) -> Option<Str
     ncm.get_custom_api_base()
 }
 
+fn register_global_shortcuts(app: &AppHandle) {
+    let sc_play = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyP);
+    let sc_next = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::ArrowRight);
+    let sc_prev = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::ArrowLeft);
+    let sc_stealth = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyH);
+
+    // Hardware media keys (work seamlessly even when WebView is destroyed in Stealth Mode!)
+    let media_play = Shortcut::new(None, Code::MediaPlayPause);
+    let media_next = Shortcut::new(None, Code::MediaTrackNext);
+    let media_prev = Shortcut::new(None, Code::MediaTrackPrevious);
+
+    let gs = app.global_shortcut();
+    for sc in [
+        sc_play,
+        sc_next,
+        sc_prev,
+        sc_stealth,
+        media_play,
+        media_next,
+        media_prev,
+    ] {
+        let _ = gs.on_shortcut(sc, move |app_handle, shortcut, event| {
+            if event.state != ShortcutState::Pressed {
+                return;
+            }
+            if let Some(ctrl) = app_handle.try_state::<Arc<PlayerController>>() {
+                if shortcut == &sc_play || shortcut == &media_play {
+                    ctrl.inner().toggle_play();
+                    ctrl.emit_state_if_window_alive(app_handle);
+                } else if shortcut == &sc_next || shortcut == &media_next {
+                    ctrl.inner().next_track();
+                    ctrl.emit_state_if_window_alive(app_handle);
+                } else if shortcut == &sc_prev || shortcut == &media_prev {
+                    ctrl.inner().prev_track();
+                    ctrl.emit_state_if_window_alive(app_handle);
+                } else if shortcut == &sc_stealth {
+                    if app_handle
+                        .get_webview_window(tray::MAIN_WINDOW_LABEL)
+                        .is_some()
+                    {
+                        tray::enter_stealth_mode(app_handle);
+                    } else {
+                        tray::show_or_recreate_main_window(app_handle);
+                    }
+                }
+            }
+        });
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             let netease = Arc::new(
                 NeteaseClient::new()
@@ -264,9 +389,14 @@ pub fn run() {
             );
             let controller = PlayerController::new(app.handle().clone(), Arc::clone(&netease))
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+            let guard = GameGuard::start(app.handle().clone());
+            controller.set_crossfade(guard.get_settings().default_crossfade_secs);
+
             app.manage(netease);
             app.manage(controller);
+            app.manage(guard);
             tray::setup_tray(app.handle())?;
+            register_global_shortcuts(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -284,6 +414,11 @@ pub fn run() {
             toggle_like,
             clear_queue,
             enter_stealth_mode,
+            get_app_settings,
+            save_app_settings,
+            get_platform_info,
+            get_cache_stats,
+            clear_audio_cache,
             netease_qr_key,
             netease_qr_check,
             netease_account,
@@ -299,6 +434,10 @@ pub fn run() {
             netease_playlist_add_track,
             netease_create_playlist,
             netease_search_songs,
+            netease_search_all,
+            netease_subscribed_albums,
+            netease_album_detail,
+            netease_artist_detail,
             netease_lyric,
             netease_user_record,
             netease_scrobble_status,

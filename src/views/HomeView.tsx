@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Heart, Play, Radio, SkipForward, Sparkles } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
@@ -27,6 +28,7 @@ export function HomeView() {
   const mockLikedIds = useAppStore((s) => s.likedIds);
   const toggleMockLike = useAppStore((s) => s.toggleLikeTrack);
   const navigate = useAppStore((s) => s.navigate);
+  const openContextMenu = useAppStore((s) => s.openContextMenu);
 
   const ncmUser = useNeteaseStore((s) => s.user);
   const ncmDaily = useNeteaseStore((s) => s.dailyTracks);
@@ -55,7 +57,7 @@ export function HomeView() {
         playNeteaseTracks(detail.tracks, 0, id);
       }
     } catch {
-      // ignore transient error
+      // ignore
     }
   };
 
@@ -68,28 +70,28 @@ export function HomeView() {
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-12 pb-14">
-      {/* Section 1: YesPlayMusic Signature "For You" Dual Hero Cards */}
+      {/* Section 1: Welcome Greeting + Daily Tracks & Personal FM */}
       <section>
         <div className="mb-5 flex items-baseline justify-between">
-          <h2 className="text-[28px] font-extrabold tracking-tight text-white">
-            For You
+          <h2 className="text-[30px] font-extrabold tracking-tight text-white">
+            {ncmUser ? `Welcome, ${ncmUser.nickname}` : "Welcome"}
           </h2>
           {!ncmUser && (
             <button
               onClick={() => setLoginModalOpen(true)}
               className="cursor-pointer rounded-lg bg-white/10 px-3 py-1 text-xs font-semibold text-teal-300 transition hover:bg-white/18"
             >
-              扫码登录网易云 · 解锁每日推荐与听歌同步
+              登录网易云音乐
             </button>
           )}
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {/* Left Hero: Daily Tracks */}
+          {/* Left Hero: Daily Tracks -> opens full DailyTracksView */}
           <div
             onClick={() => {
               if (ncmDaily.length > 0) {
-                playNeteaseTracks(ncmDaily, 0, null);
+                navigate({ name: "daily" });
               } else if (!ncmUser) {
                 setLoginModalOpen(true);
               } else {
@@ -118,8 +120,8 @@ export function HomeView() {
               </h3>
               <p className="mt-2 text-xs font-medium text-white/65">
                 {ncmDaily.length > 0
-                  ? `网易云专属日推 · ${ncmDaily.length} 首歌曲已同步`
-                  : "扫码登录网易云获取你的每日 30 首专属推荐"}
+                  ? `为你精选 ${ncmDaily.length} 首歌曲 · 每日更新`
+                  : "登录后查看你的每日专属推荐"}
               </p>
             </div>
 
@@ -151,13 +153,17 @@ export function HomeView() {
             </div>
 
             <div className="flex h-full min-w-0 flex-1 flex-col justify-between py-1">
-              <div>
+              <div className="min-w-0">
                 <h3 className="truncate text-2xl font-bold tracking-tight text-white">
                   {activeFmNcm?.title ?? activeFmMock.title}
                 </h3>
-                <p className="mt-1 truncate text-sm font-medium text-white/55">
-                  {activeFmNcm?.artist ?? activeFmMock.artist}
-                </p>
+                <div className="mt-1 flex">
+                  <ArtistLinks
+                    artistText={activeFmNcm?.artist ?? activeFmMock.artist}
+                    artists={activeFmNcm?.artists}
+                    className="text-sm font-medium text-white/55"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-between">
@@ -185,7 +191,7 @@ export function HomeView() {
                       }
                     }}
                     className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition hover:bg-white/12 hover:text-white"
-                    title="换一首 FM"
+                    title="换一首"
                   >
                     <SkipForward className="h-4 w-4" />
                   </button>
@@ -195,7 +201,7 @@ export function HomeView() {
                       else toggleMockLike(activeFmMock.id);
                     }}
                     className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition hover:bg-white/12 hover:text-rose-400"
-                    title="红心收藏"
+                    title="喜欢"
                   >
                     <Heart
                       className={`h-4 w-4 ${
@@ -221,7 +227,7 @@ export function HomeView() {
         </div>
       </section>
 
-      {/* Section 2: Recommended Playlists (Real NetEase HD Covers when online!) */}
+      {/* Section 2: Recommended Playlists */}
       <section>
         <div className="mb-5 flex items-baseline justify-between">
           <h2 className="text-[28px] font-extrabold tracking-tight text-white">
@@ -347,17 +353,8 @@ export function HomeView() {
                     ambientShadow
                     className="h-full w-full"
                   />
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      playMockPlaylist(pl.id);
-                    }}
-                    className="absolute inset-0 m-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white/25 text-white opacity-0 backdrop-blur-md transition duration-200 group-hover:opacity-100 hover:scale-110 hover:bg-white hover:text-slate-950"
-                  >
-                    <Play className="ml-0.5 h-5 w-5 fill-current" />
-                  </button>
                 </div>
-                <p className="mt-3 line-clamp-2 text-[14px] font-semibold leading-snug text-white/90 group-hover:text-white">
+                <p className="mt-3 line-clamp-2 text-[14px] font-semibold leading-snug text-white/90">
                   {pl.title}
                 </p>
                 <p className="mt-1 text-xs font-medium text-white/45">
@@ -369,22 +366,36 @@ export function HomeView() {
         )}
       </section>
 
-      {/* Section 3: Daily Tracks Preview (when logged in) or Fresh Picks */}
+      {/* Section 3: Daily Tracks Preview (clean "查看全部" link, zero dev jargon!) */}
       {ncmDaily.length > 0 && (
         <section>
           <div className="mb-5 flex items-baseline justify-between">
             <h2 className="text-[28px] font-extrabold tracking-tight text-white">
               今日日推精选
             </h2>
-            <span className="text-xs font-medium text-white/45">
-              点击即走纯 Rust 双轨引擎播放
-            </span>
+            <button
+              onClick={() => navigate({ name: "daily" })}
+              className="cursor-pointer text-xs font-semibold text-white/50 transition hover:text-white"
+            >
+              查看全部
+            </button>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {ncmDaily.slice(0, 8).map((tr, idx) => (
               <div
                 key={tr.id}
                 onClick={() => playNeteaseTracks(ncmDaily, idx, null)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  openContextMenu({
+                    x: e.clientX,
+                    y: e.clientY,
+                    track: tr,
+                    queue: ncmDaily,
+                    index: idx,
+                    sourceId: null,
+                  });
+                }}
                 className="group flex cursor-pointer items-center gap-3 rounded-xl p-2 transition hover:bg-white/8"
               >
                 <div className="relative h-12 w-12 shrink-0">
@@ -400,11 +411,17 @@ export function HomeView() {
                     <Play className="ml-0.5 h-4 w-4 fill-white text-white" />
                   </div>
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-white/95">
                     {tr.title}
                   </p>
-                  <p className="truncate text-xs text-white/50">{tr.artist}</p>
+                  <div className="flex">
+                    <ArtistLinks
+                      artistText={tr.artist}
+                      artists={tr.artists}
+                      className="text-xs text-white/50"
+                    />
+                  </div>
                 </div>
               </div>
             ))}

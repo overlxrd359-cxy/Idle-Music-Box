@@ -6,14 +6,21 @@ import { QueueDrawer } from "@/components/QueueDrawer";
 import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
 import { LyricsStageModal } from "@/components/LyricsStageModal";
 import { QrLoginModal } from "@/components/QrLoginModal";
+import { SettingsModal } from "@/components/SettingsModal";
+import { TrackContextMenu } from "@/components/TrackContextMenu";
 import { HomeView } from "@/views/HomeView";
 import { ExploreView } from "@/views/ExploreView";
+import { AlbumsView } from "@/views/AlbumsView";
+import { AlbumDetailView } from "@/views/AlbumDetailView";
+import { ArtistDetailView } from "@/views/ArtistDetailView";
+import { DailyTracksView } from "@/views/DailyTracksView";
 import { LibraryView } from "@/views/LibraryView";
 import { PlaylistDetailView } from "@/views/PlaylistDetailView";
 import { SearchView } from "@/views/SearchView";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 
 export function App() {
   const initRustPlayer = usePlayerStore((s) => s.init);
@@ -23,10 +30,13 @@ export function App() {
   const setWindowFocused = useAppStore((s) => s.setWindowFocused);
   const setLyricsOpen = useAppStore((s) => s.setLyricsOpen);
   const setQueueOpen = useAppStore((s) => s.setQueueOpen);
+  const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
+  const openContextMenu = useAppStore((s) => s.openContextMenu);
   const tickDemo = useAppStore((s) => s.tickDemo);
 
-  // Hydrate Rust audio state & NetEase session immediately on mount / recreate from Stealth Mode
+  const { togglePlay, seek, positionSecs, durationSecs } = useUnifiedPlayback();
+
   useEffect(() => {
     let cleanup: (() => void) | undefined;
     initRustPlayer().then((fn) => {
@@ -36,7 +46,7 @@ export function App() {
     return () => cleanup?.();
   }, [initRustPlayer, initNetease]);
 
-  // Strict Performance Guard: freeze WebGL2 aurora & meteors to 0fps on blur/hidden
+  // Freeze WebGL2 aurora & meteors to 0fps when window loses focus
   useEffect(() => {
     const onFocus = () => setWindowFocused(true);
     const onBlur = () => setWindowFocused(false);
@@ -52,7 +62,6 @@ export function App() {
     };
   }, [setWindowFocused]);
 
-  // Demo playback ticker (Phase 2 curated tracks when no local Rust track is playing)
   useEffect(() => {
     const timer = window.setInterval(() => {
       tickDemo(0.25);
@@ -60,18 +69,47 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [tickDemo]);
 
-  // Esc closes overlays
+  // In-window keyboard ergonomics: Esc closes overlays; Space play/pause; Left/Right seek 5s
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setLyricsOpen(false);
         setQueueOpen(false);
+        setSettingsOpen(false);
         openAddToPlaylist(null);
+        openContextMenu(null);
+        return;
+      }
+
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) {
+        return;
+      }
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        seek(Math.min(durationSecs, positionSecs + 5));
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        seek(Math.max(0, positionSecs - 5));
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [setLyricsOpen, setQueueOpen, openAddToPlaylist]);
+  }, [
+    setLyricsOpen,
+    setQueueOpen,
+    setSettingsOpen,
+    openAddToPlaylist,
+    openContextMenu,
+    togglePlay,
+    seek,
+    positionSecs,
+    durationSecs,
+  ]);
 
   return (
     <div
@@ -79,16 +117,16 @@ export function App() {
         visualMode === "lite" ? "visual-lite" : ""
       }`}
     >
-      {/* Volumetric WebGL2 Arctic Aurora Night Sky + Multi-Colored Shooting Stars */}
       <ArcticAuroraSky />
-
-      {/* Top Optical Glass Navbar */}
       <Navbar />
 
-      {/* Main Generous Editorial Viewport */}
       <main className="relative z-10 min-h-0 flex-1 overflow-y-auto px-8 pt-8 md:px-14">
         {route.name === "home" && <HomeView />}
         {route.name === "explore" && <ExploreView />}
+        {route.name === "albums" && <AlbumsView />}
+        {route.name === "album" && <AlbumDetailView albumId={route.albumId} />}
+        {route.name === "artist" && <ArtistDetailView artistId={route.artistId} />}
+        {route.name === "daily" && <DailyTracksView />}
         {route.name === "library" && <LibraryView />}
         {route.name === "playlist" && (
           <PlaylistDetailView
@@ -99,14 +137,14 @@ export function App() {
         {route.name === "search" && <SearchView query={route.query} />}
       </main>
 
-      {/* Bottom Floating Optical Glass Player Bar */}
       <PlayerBar />
 
-      {/* Overlays & Drawers */}
       <QueueDrawer />
       <AddToPlaylistModal />
       <LyricsStageModal />
       <QrLoginModal />
+      <SettingsModal />
+      <TrackContextMenu />
     </div>
   );
 }

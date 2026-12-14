@@ -2,15 +2,30 @@
 
 # Idle Music Box
 
-**An ultra-lightweight, avant-garde minimalist music player engineered for Windows gaming and high-load workflows.**
+**An ultra-lightweight, avant-garde minimalist NetEase Cloud Music desktop player engineered for Windows gaming and high-load workflows.**
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
+![Release](https://img.shields.io/badge/Release-v1.0.0-10B981?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-Pure%20Audio%20Engine-DEA584?style=flat-square&logo=rust&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-Native%20Audio%20%26%20API-DEA584?style=flat-square&logo=rust&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)
-![Platform](https://img.shields.io/badge/Target-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS-0078D6?style=flat-square&logo=windows&logoColor=white)
+
+</div>
+
+---
+
+## Interface Showcase
+
+<div align="center">
+
+### Home — Volumetric WebGL2 Arctic Aurora & Multi-Colored Meteor Shower
+![Idle Music Box Home](./docs/screenshots/home.png)
+
+### Fullscreen Immersive Lyrics Stage — Bilingual Synced Lyrics & Click-to-Seek
+![Idle Music Box Fullscreen Lyrics](./docs/screenshots/lyrics.png)
 
 </div>
 
@@ -18,55 +33,95 @@
 
 ## Why Idle Music Box?
 
-Official desktop music clients often bundle heavy Chromium instances, social feeds, ads, and background processes that consume **300–600 MB of RAM** and compete for GPU/CPU cycles while you are gaming or working.
+Have you ever wanted to listen to your favorite NetEase Cloud Music playlists while gaming, compiling code, or rendering video—only to find that official music clients (or Electron-based third-party wrappers) quietly devour **300–600 MB of RAM**, spawn a dozen Chromium helper processes, and compete for your GPU?
 
-**Idle Music Box** decouples the UI rendering layer from the audio core:
-- **Interactive Mode**: Enjoy a YesPlayMusic-inspired minimalist layout dressed in an Obsidian Kinetic aesthetic — translucent dark frosted glass, dynamic album-colored aurora gradients, 3D Coverflow, and audio-reactive particles.
-- **Stealth / Gaming Mode**: When minimized to tray or when a fullscreen game is detected, Idle Music Box **completely destroys the WebView2 process**, reclaiming browser RAM and dropping GPU usage to **0%** while the pure Rust audio engine continues playing smoothly in the background (~10–15 MB RAM, < 1% CPU).
+**Idle Music Box** was created to end the compromise between **visual beauty** and **zero-lag gaming performance**:
 
----
-
-## Core Architecture & Features
-
-- **Pure Rust Dual-Deck Audio Engine** (`symphonia` + `cpal` + `ringbuf`):
-  - Lock-free real-time audio callback immune to gaming CPU spikes.
-  - Supports MP3, FLAC, WAV, OGG, M4A/AAC with stateful Catmull-Rom resampling.
-  - Accurate millisecond seeking (fast-forward / rewind).
-  - **0ms Gapless Playback** & **Equal-Power Crossfade** transitions (0–8s configurable).
-  - Ultra-low-overhead bass / RMS / peak energy extraction for audio-reactive UI particles (auto-suspended when window is destroyed).
-- **WebView Destroy & Instant Hydration**:
-  - Closing the window or entering Stealth Mode destroys the WebView process while Rust keeps playing and holds the single source of truth.
-  - Clicking the system tray icon recreates the window and immediately hydrates playback progress, queue, and settings.
-- **Planned / In-Progress Roadmap**:
-  - [x] **Phase 1**: Tauri 2 + React 19 scaffold, pure Rust dual-deck audio engine, Gapless/Crossfade, WebView destroy/recreate tray lifecycle, Windows CI workflow.
-  - [x] **Phase 2 & 2.5**: Full YesPlayMusic-inspired borderless UI (Home, Explore, Library, Playlist Detail, PlayerBar, Fullscreen Lyrics Stage, 3D Coverflow) + native WebGL2 Arctic Aurora Borealis curtain shader & 5-archetype multi-colored meteor shower (auto-freezes to 0fps on blur).
-  - [x] **Phase 3**: Native Rust NetEase Cloud Music integration (zero Node.js process — `weapi` crypto, QR login, playlists, daily tracks, Personal FM, search, favorites, real HD artwork, bilingual synced lyrics, 500MB LRU audio cache, and stealth-safe **listening time / Scrobble sync**).
-  - [ ] **Phase 4**: Windows gaming optimizations (Win32 fullscreen game auto-detection, custom game process list, global hotkeys, Windows SMTC media controls).
+| Metric | Official / Electron Clients | Idle Music Box (Interactive) | Idle Music Box (Stealth / Gaming Mode) |
+| :--- | :--- | :--- | :--- |
+| **Background RAM** | ~350–650 MB | ~50–80 MB | **~10–15 MB** (WebView2 destroyed) |
+| **Background GPU** | 2%–10% continuous | Auto-freezes to **0fps** on blur | **0%** (no browser process alive) |
+| **Node.js Sidecar** | Required (~50+ MB extra) | **None** (100% Pure Rust API) | **None** |
+| **Listening Time Sync** | Yes | Yes | **Yes** (runs natively in Rust) |
 
 ---
 
-## Tech Stack
+## What Can It Do?
 
-| Layer | Technology |
-| :--- | :--- |
-| **Desktop Shell** | Tauri 2 (Rust + Windows WebView2) |
-| **Audio Pipeline** | `symphonia` (decode) + `cpal` (output) + `ringbuf` (lock-free SPSC) + custom Catmull-Rom resampler & equal-power dual-deck mixer |
-| **Frontend** | React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + Zustand |
-| **CI / Packaging** | GitHub Actions (`windows-latest` NSIS `.exe` & `.msi`) |
+### 1. Extreme Gaming Optimization & Auto-Stealth
+- **WebView Destroy & Instant Hydration**: Closing the window or clicking **Stealth (潜行)** completely destroys the WebView2 rendering process while the Rust audio engine continues playing smoothly in the background. Clicking the system tray icon recreates the UI in a split second and restores your exact queue and playback progress.
+- **Windows Auto-Stealth Game Guard**: Automatically detects fullscreen Direct3D games (`SHQueryUserNotificationState`) as well as customizable windowed game processes (League of Legends, VALORANT, CS2, Cyberpunk 2077, Genshin Impact, Black Myth: Wukong, etc.) and silently drops the UI to Stealth Mode so your FPS never stutters.
+- **0fps Blur Freeze & 3 Visual Modes**: Even when open, losing window focus immediately freezes all WebGL2/Canvas animations to 0fps. Switch freely between **Aurora Full**, **Static Night Sky**, and **Lite Pure Black** in Settings.
+
+### 2. Pure Rust Dual-Deck Audio Engine
+- Built from scratch on `symphonia` + `cpal` + lock-free `ringbuf` with a custom Catmull-Rom stereo resampler:
+  - Plays **MP3, FLAC, WAV, OGG, M4A, AAC** seamlessly without external codecs.
+  - **0ms Gapless Playback** & **Equal-Power Crossfade** transitions (configurable 0–8s).
+  - **Accurate Millisecond Seek** backed by a 500 MB automatic LRU local audio cache (online tracks seek just as fast as local files!).
+  - Supports mixing your **local lossless library** right alongside NetEase Cloud Music.
+
+### 3. Native NetEase Cloud Music Integration (Zero Node.js)
+- **QR Code Login**: Pure Rust `weapi` encryption (`AES-128-CBC` + `RSA-1024`) with encrypted local session persistence—no Node.js proxy required.
+- **Complete Music Ecosystem**:
+  - **Home**: Personalized `Welcome, {Username}`, Daily Tracks (full 30-song view), Personal FM, Recommended Playlists.
+  - **Explore**: Category-filtered curated playlists.
+  - **Albums**: Dedicated subscribed albums page + full Album Detail views.
+  - **Artist Profiles**: Click any artist anywhere (including multi-artist collaborations) to view bio, Top 50 Hot Songs, and full discography.
+  - **Multi-Dimension Search**: Search **Artists, Albums, Playlists, and Songs** simultaneously.
+  - **Library & Actions**: Liked songs, custom playlists, create/collect tracks, weekly listening charts, bilingual synced lyrics with click-to-seek, and right-click context menus.
+- **Stealth-Safe Listening Time Sync (Scrobble)**: Accurately counts genuine listening time in Rust and reports valid plays (≥ 60s or ≥ 2/3 duration) to NetEase Cloud Music—even while you're in a fullscreen game with the UI destroyed!
+
+### 4. Avant-Garde Visual Craft
+- **Volumetric WebGL2 Arctic Aurora Sky**: 24-layer GLSL aurora curtain shader with distant polar ridge silhouette and gentle bass-reactive breathing.
+- **5-Archetype Multi-Colored Meteor Shower**: Cascading waves of 4–8 distinct shooting stars (Glacier Starburst, Solar Ember, Aurora Ribbon, Prism Comet, Silver Lance) rendered with additive optical glow and particle sparks.
+- **YesPlayMusic-Inspired Minimalism & 3D Coverflow**: Borderless high-res artwork with cover-colored ambient shadows, optical dark frosted glass, and GPU-composited 3D Coverflow browsing.
+
+---
+
+## Keyboard Shortcuts
+
+| Scope | Shortcut | Action |
+| :--- | :--- | :--- |
+| **Global (Works in Fullscreen Games & Stealth Mode)** | `Alt + Shift + P` / `Media Play/Pause` | Play / Pause |
+| **Global (Works in Fullscreen Games & Stealth Mode)** | `Alt + Shift + →` / `Media Next` | Next Track (with Crossfade) |
+| **Global (Works in Fullscreen Games & Stealth Mode)** | `Alt + Shift + ←` / `Media Prev` | Previous Track |
+| **Global (Works in Fullscreen Games & Stealth Mode)** | `Alt + Shift + H` | Toggle Stealth Mode / Show Window |
+| **In-Window** | `Space` | Play / Pause |
+| **In-Window** | `←` / `→` | Rewind / Fast-Forward 5s |
+| **In-Window** | `Ctrl + K` / `Cmd + K` | Focus Search Bar |
+| **In-Window** | `Esc` | Close Modals & Overlays |
+
+---
+
+## Architecture & Tech Stack
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│  Frontend Layer (React 19 + TS + Tailwind v4 + WebGL2 Aurora)      │
+│  Destroyed in Stealth / Gaming Mode -> 0% GPU, ~0 MB Browser RAM   │
+└───────────────────────────────▲────────────────────────────────────┘
+                                │ Tauri IPC + Event Hydration
+┌───────────────────────────────▼────────────────────────────────────┐
+│  Always-On Rust Core (~10–15 MB RAM, < 1% CPU)                     │
+│  ├── Dual-Deck Audio Engine (symphonia + cpal + ringbuf + fade)    │
+│  ├── Native NetEase Client (weapi AES/RSA + 500MB LRU Audio Cache) │
+│  ├── Background Scrobble Listening-Time Tracker                    │
+│  ├── Windows Game Guard (Fullscreen + Game Process Auto-Stealth)   │
+│  └── System Tray + Global Shortcuts + Hardware Media Keys          │
+└────────────────────────────────────────────────────────────────────┘
+```
 
 ---
 
 ## Getting Started
 
 ### Prerequisites
-
 - **Node.js** >= 20 & **pnpm** >= 10
 - **Rust** (stable toolchain)
-- **Windows**: Microsoft Visual Studio C++ Build Tools & WebView2 Runtime (built into Windows 10/11)
-- **macOS** (for cross-platform dev preview): Xcode Command Line Tools
+- **Windows**: Visual Studio C++ Build Tools & WebView2 Runtime (pre-installed on Windows 10/11)
+- **macOS**: Xcode Command Line Tools
 
-### Run in Development Mode
-
+### Run Locally
 ```bash
 git clone https://github.com/overlxrd359-cxy/Idle-Music-Box.git
 cd Idle-Music-Box
@@ -74,14 +129,14 @@ pnpm install
 pnpm tauri dev
 ```
 
-### Build Production Bundle
-
+### Build Installer
 ```bash
 pnpm tauri build
 ```
+*(Pushing a `v*` tag also triggers `.github/workflows/build-windows.yml` to automatically build Windows NSIS `.exe` and `.msi` installers on GitHub Actions.)*
 
 ---
 
 ## Disclaimer
 
-This project is intended solely for personal learning, technical research, and lightweight audio playback. All third-party music service integrations (planned in Phase 3+) strictly respect user account permissions and are not affiliated with any official music platform.
+Idle Music Box is built strictly for personal learning, technical research, and lightweight audio playback. All NetEase Cloud Music features strictly honor your own account permissions and VIP entitlements. This project is not affiliated with NetEase Cloud Music.

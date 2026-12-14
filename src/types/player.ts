@@ -7,11 +7,18 @@ export interface ScrobbleStatus {
   lastSyncedAtMs: number | null;
 }
 
+export interface ArtistBriefDto {
+  id: number;
+  name: string;
+}
+
 export interface TrackItem {
   id: string;
   title: string;
   artist: string;
+  artists: ArtistBriefDto[];
   album: string;
+  albumId: number;
   coverUrl: string;
   path: string;
   durationSecs: number;

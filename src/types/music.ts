@@ -3,8 +3,12 @@ export type VisualMode = "full" | "balanced" | "lite";
 export type AppRoute =
   | { name: "home" }
   | { name: "explore"; category?: string }
+  | { name: "albums" }
   | { name: "library"; tab?: LibraryTab }
   | { name: "playlist"; id: string; neteaseId?: number }
+  | { name: "album"; albumId: number }
+  | { name: "artist"; artistId: number }
+  | { name: "daily" }
   | { name: "search"; query: string };
 
 export type LibraryTab = "playlists" | "albums" | "local" | "history";
@@ -15,8 +19,13 @@ export interface AuroraPalette {
   accent: string;
 }
 
+export interface ArtistBrief {
+  id: number;
+  name: string;
+}
+
 export interface LyricLine {
-  time: number; // seconds
+  time: number;
   text: string;
   subText?: string;
 }
@@ -25,7 +34,9 @@ export interface MusicTrack {
   id: string;
   title: string;
   artist: string;
+  artists?: ArtistBrief[];
   album: string;
+  albumId?: number;
   durationSecs: number;
   coverUrl?: string;
   coverGradient: string;
@@ -33,9 +44,7 @@ export interface MusicTrack {
   palette: AuroraPalette;
   qualityTag: "Hi-Res" | "SQ" | "HQ" | "LOCAL";
   sampleRate?: number;
-  /** Non-empty when backed by a real local audio file in Rust AudioEngine */
   localPath?: string;
-  /** Present when backed by real NetEase Cloud Music track */
   neteaseId?: number;
   isTrial?: boolean;
   lyrics?: LyricLine[];

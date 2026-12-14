@@ -8,6 +8,17 @@ import type {
   VisualMode,
 } from "@/types/music";
 
+import type { NeteaseTrackDto } from "@/lib/tauri";
+
+export interface TrackContextMenuState {
+  x: number;
+  y: number;
+  track: NeteaseTrackDto;
+  queue?: NeteaseTrackDto[];
+  index?: number;
+  sourceId?: number | null;
+}
+
 const DEFAULT_AURORA: AuroraPalette = {
   primary: "#6366f1",
   secondary: "#38bdf8",
@@ -39,6 +50,10 @@ interface AppStore {
   setLyricsOpen: (open: boolean) => void;
   isQueueOpen: boolean;
   setQueueOpen: (open: boolean) => void;
+  isSettingsOpen: boolean;
+  setSettingsOpen: (open: boolean) => void;
+  contextMenu: TrackContextMenuState | null;
+  openContextMenu: (menu: TrackContextMenuState | null) => void;
   addToPlaylistTrack: MusicTrack | null;
   openAddToPlaylist: (track: MusicTrack | null) => void;
 
@@ -107,6 +122,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setLyricsOpen: (isLyricsOpen) => set({ isLyricsOpen }),
   isQueueOpen: false,
   setQueueOpen: (isQueueOpen) => set({ isQueueOpen }),
+  isSettingsOpen: false,
+  setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
+  contextMenu: null,
+  openContextMenu: (contextMenu) => set({ contextMenu }),
   addToPlaylistTrack: null,
   openAddToPlaylist: (addToPlaylistTrack) => set({ addToPlaylistTrack }),
 

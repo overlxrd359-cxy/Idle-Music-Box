@@ -1,6 +1,6 @@
 [package]
 name = "idle-music-box"
-version = "0.1.0"
+version = "1.0.0"
 description = "Ultra-lightweight music player designed for gaming and focus"
 authors = ["Idle Music Box"]
 edition = "2021"
@@ -15,6 +15,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 symphonia = { version = "0.5", features = ["mp3", "flac", "wav", "ogg", "aac", "isomp4", "pcm", "vorbis"] }
@@ -34,6 +35,9 @@ base64 = "0.22"
 md5 = "0.7"
 hex = "0.4"
 dirs = "5"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_System_Diagnostics_ToolHelp", "Win32_Foundation"] }
 
 [profile.release]
 panic = "abort"

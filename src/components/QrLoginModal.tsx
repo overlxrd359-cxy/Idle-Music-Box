@@ -114,7 +114,7 @@ export function QrLoginModal() {
               />
               <p className="mt-3 text-lg font-bold text-white">{user.nickname}</p>
               <p className="mt-0.5 text-xs text-white/50">
-                {user.vipType > 0 ? "黑胶 VIP 会员" : "普通用户"} · 纯 Rust 原生直连
+                {user.vipType > 0 ? "黑胶 VIP 会员" : "网易云音乐账号"}
               </p>
               {user.signature && (
                 <p className="mt-2 line-clamp-2 text-xs text-white/45">
@@ -178,7 +178,7 @@ export function QrLoginModal() {
             </div>
 
             <p className="text-[11px] leading-relaxed text-white/40">
-              凭证仅保存在你本机应用数据目录，纯 Rust 直连官方接口，零 Node.js 内存占用。
+              登录凭证仅加密保存在本机，不会上传至任何第三方服务器。
             </p>
           </div>
         )}

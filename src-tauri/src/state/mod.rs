@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::audio::{AudioCommand, AudioDeck, AudioEnergy, AudioEngine, AudioEvent};
-use crate::netease::{NeteaseClient, NeteaseTrack, ScrobbleStatus};
+use crate::netease::{NeteaseArtistBrief, NeteaseClient, NeteaseTrack, ScrobbleStatus};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,7 +26,9 @@ pub struct TrackItem {
     pub id: String,
     pub title: String,
     pub artist: String,
+    pub artists: Vec<NeteaseArtistBrief>,
     pub album: String,
+    pub album_id: i64,
     pub cover_url: String,
     pub path: String,
     pub duration_secs: f64,
@@ -215,7 +217,9 @@ impl PlayerController {
                 ),
                 title,
                 artist: "Local Audio".to_string(),
-                album: "本地高解析音频".to_string(),
+                artists: Vec::new(),
+                album: "本地音频".to_string(),
+                album_id: 0,
                 cover_url: String::new(),
                 path,
                 duration_secs,
@@ -268,7 +272,9 @@ impl PlayerController {
                 id: format!("ncm-{}", t.id),
                 title: t.title,
                 artist: t.artist,
+                artists: t.artists,
                 album: t.album,
+                album_id: t.album_id,
                 cover_url: t.cover_url,
                 path: String::new(), // resolved lazily & cached to disk
                 duration_secs: t.duration_secs,

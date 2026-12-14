@@ -1,0 +1,141 @@
+import { useEffect } from "react";
+import { Disc3, Heart, ListPlus, Play, User } from "lucide-react";
+import { useAppStore } from "@/stores/useAppStore";
+import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+
+const FALLBACK_GRAD =
+  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+
+export function TrackContextMenu() {
+  const menu = useAppStore((s) => s.contextMenu);
+  const openContextMenu = useAppStore((s) => s.openContextMenu);
+  const navigate = useAppStore((s) => s.navigate);
+  const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
+
+  const likedIds = useNeteaseStore((s) => s.likedTrackIds);
+  const toggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
+
+  const { playNeteaseTracks } = useUnifiedPlayback();
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => openContextMenu(null);
+    window.addEventListener("click", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [menu, openContextMenu]);
+
+  if (!menu) return null;
+
+  const { track, queue, index, sourceId } = menu;
+  const liked = likedIds.includes(track.id);
+  const primaryArtist = track.artists?.[0];
+
+  // Keep menu cleanly inside viewport bounds
+  const left = Math.min(menu.x, window.innerWidth - 220);
+  const top = Math.min(menu.y, window.innerHeight - 230);
+
+  return (
+    <div
+      className="glass-panel fixed z-50 w-52 rounded-2xl p-1.5 text-xs text-white/90 shadow-2xl"
+      style={{ left, top }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="border-b border-white/8 px-3 py-2">
+        <p className="truncate font-semibold text-white">{track.title}</p>
+        <p className="truncate text-[11px] text-white/45">{track.artist}</p>
+      </div>
+
+      <div className="mt-1 space-y-0.5">
+        <button
+          onClick={() => {
+            if (queue && index !== undefined) {
+              playNeteaseTracks(queue, index, sourceId ?? null);
+            } else {
+              playNeteaseTracks([track], 0, sourceId ?? null);
+            }
+            openContextMenu(null);
+          }}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+        >
+          <Play className="h-3.5 w-3.5 text-teal-300" />
+          立即播放
+        </button>
+
+        <button
+          onClick={() => {
+            void toggleLike(track.id);
+            openContextMenu(null);
+          }}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+        >
+          <Heart
+            className={`h-3.5 w-3.5 ${
+              liked ? "fill-rose-500 text-rose-500" : "text-white/70"
+            }`}
+          />
+          {liked ? "取消喜欢" : "添加到我喜欢"}
+        </button>
+
+        <button
+          onClick={() => {
+            openAddToPlaylist({
+              id: `ncm-${track.id}`,
+              neteaseId: track.id,
+              title: track.title,
+              artist: track.artist,
+              artists: track.artists,
+              album: track.album,
+              albumId: track.albumId,
+              coverUrl: track.coverUrl,
+              durationSecs: track.durationSecs,
+              coverGradient: FALLBACK_GRAD,
+              coverAccent: "#5eead4",
+              palette: {
+                primary: "#2dd4bf",
+                secondary: "#38bdf8",
+                accent: "#818cf8",
+              },
+              qualityTag: (track.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
+            });
+            openContextMenu(null);
+          }}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+        >
+          <ListPlus className="h-3.5 w-3.5 text-white/70" />
+          收藏到歌单
+        </button>
+
+        {primaryArtist && primaryArtist.id > 0 && (
+          <button
+            onClick={() => {
+              navigate({ name: "artist", artistId: primaryArtist.id });
+              openContextMenu(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+          >
+            <User className="h-3.5 w-3.5 text-white/70" />
+            前往艺人：{primaryArtist.name}
+          </button>
+        )}
+
+        {track.albumId > 0 && (
+          <button
+            onClick={() => {
+              navigate({ name: "album", albumId: track.albumId });
+              openContextMenu(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+          >
+            <Disc3 className="h-3.5 w-3.5 text-white/70" />
+            前往专辑
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

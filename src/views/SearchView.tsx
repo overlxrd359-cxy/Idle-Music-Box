@@ -1,27 +1,32 @@
 import { useEffect, useState } from "react";
 import { Heart, ListPlus, Play } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import {
   isTauriEnv,
   neteaseApi,
-  type NeteaseTrackDto,
+  type NeteaseSearchAllDto,
 } from "@/lib/tauri";
 
 const FALLBACK_GRAD =
   "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
+type SearchTab = "all" | "songs" | "artists" | "albums" | "playlists";
+
 export function SearchView({ query }: { query: string }) {
-  const mockTracks = useAppStore((s) => s.tracks);
+  const navigate = useAppStore((s) => s.navigate);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
+  const openContextMenu = useAppStore((s) => s.openContextMenu);
   const ncmLikedIds = useNeteaseStore((s) => s.likedTrackIds);
   const ncmToggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
 
-  const { playTrack, playNeteaseTracks, currentTrack } = useUnifiedPlayback();
+  const { playNeteaseTracks, currentTrack } = useUnifiedPlayback();
 
-  const [results, setResults] = useState<NeteaseTrackDto[]>([]);
+  const [tab, setTab] = useState<SearchTab>("all");
+  const [data, setData] = useState<NeteaseSearchAllDto | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -29,9 +34,9 @@ export function SearchView({ query }: { query: string }) {
     let cancelled = false;
     setLoading(true);
     neteaseApi
-      .searchSongs(query, 30)
-      .then((list) => {
-        if (!cancelled) setResults(list);
+      .searchAll(query)
+      .then((res) => {
+        if (!cancelled) setData(res);
       })
       .catch(() => {})
       .finally(() => {
@@ -42,120 +47,290 @@ export function SearchView({ query }: { query: string }) {
     };
   }, [query]);
 
-  const fallbackTracks = mockTracks.filter(
-    (t) =>
-      t.title.toLowerCase().includes(query.toLowerCase()) ||
-      t.artist.toLowerCase().includes(query.toLowerCase()),
-  );
+  const tabs: { key: SearchTab; label: string }[] = [
+    { key: "all", label: "综合" },
+    { key: "songs", label: `单曲 (${data?.songs.length ?? 0})` },
+    { key: "artists", label: `艺人 (${data?.artists.length ?? 0})` },
+    { key: "albums", label: `专辑 (${data?.albums.length ?? 0})` },
+    { key: "playlists", label: `歌单 (${data?.playlists.length ?? 0})` },
+  ];
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-8 pb-14">
+    <div className="mx-auto max-w-[1200px] space-y-9 pb-14">
       <div>
-        <p className="text-xs font-medium text-white/45">网易云全网搜索</p>
-        <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-white">
-          “{query}”
+        <h2 className="text-3xl font-extrabold tracking-tight text-white">
+          搜索 “{query}”
         </h2>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={`cursor-pointer rounded-lg px-4 py-1.5 text-sm font-semibold transition ${
+                tab === t.key
+                  ? "bg-white/15 text-white"
+                  : "bg-white/6 text-white/55 hover:bg-white/12 hover:text-white"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {loading ? (
-        <p className="py-12 text-center text-sm text-white/50">正在搜索...</p>
-      ) : results.length > 0 ? (
-        <ul className="space-y-1">
-          {results.map((tr, idx) => {
-            const active = currentTrack?.neteaseId === tr.id;
-            const liked = ncmLikedIds.includes(tr.id);
-            return (
-              <li
-                key={tr.id}
-                onClick={() => playNeteaseTracks(results, idx, null)}
-                className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
-                  active ? "bg-white/14" : "hover:bg-white/8"
-                }`}
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <CoverArt
-                    gradient={FALLBACK_GRAD}
-                    coverUrl={tr.coverUrl}
-                    title={tr.title}
-                    size="xs"
-                    rounded="rounded-lg"
-                    className="h-11 w-11 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <p
-                      className={`truncate text-sm font-semibold ${
-                        active ? "text-teal-300" : "text-white"
-                      }`}
-                    >
-                      {tr.title}
-                    </p>
-                    <p className="truncate text-xs text-white/50">
-                      {tr.artist} · {tr.album}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void ncmToggleLike(tr.id);
-                    }}
-                    className="cursor-pointer rounded-lg p-1.5 text-white/45 hover:text-rose-400"
-                  >
-                    <Heart
-                      className={`h-4 w-4 ${
-                        liked ? "fill-rose-500 text-rose-500" : ""
-                      }`}
-                    />
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openAddToPlaylist({
-                        id: `ncm-${tr.id}`,
-                        neteaseId: tr.id,
-                        title: tr.title,
-                        artist: tr.artist,
-                        album: tr.album,
-                        coverUrl: tr.coverUrl,
-                        durationSecs: tr.durationSecs,
-                        coverGradient: FALLBACK_GRAD,
-                        coverAccent: "#5eead4",
-                        palette: {
-                          primary: "#2dd4bf",
-                          secondary: "#38bdf8",
-                          accent: "#818cf8",
-                        },
-                        qualityTag:
-                          (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
-                      });
-                    }}
-                    className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:text-white"
-                  >
-                    <ListPlus className="h-4 w-4" />
-                  </button>
-                  <Play className="h-4 w-4 text-white/40" />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+      {loading && !data ? (
+        <p className="py-14 text-center text-sm text-white/50">正在搜索...</p>
+      ) : !data ? (
+        <p className="py-14 text-center text-sm text-white/50">暂无结果</p>
       ) : (
-        <div className="space-y-2">
-          {fallbackTracks.length === 0 ? (
-            <p className="text-sm text-white/50">未找到相关结果</p>
-          ) : (
-            fallbackTracks.map((tr) => (
-              <div
-                key={tr.id}
-                onClick={() => playTrack(tr)}
-                className="flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 hover:bg-white/8"
-              >
-                <p className="text-sm font-semibold text-white">{tr.title}</p>
-                <Play className="h-4 w-4 text-white/45" />
+        <div className="space-y-11">
+          {/* Artists Section */}
+          {(tab === "all" || tab === "artists") && data.artists.length > 0 && (
+            <section>
+              <h3 className="mb-4 text-xl font-extrabold text-white">艺人</h3>
+              <div className="grid grid-cols-3 gap-6 sm:grid-cols-4 lg:grid-cols-6">
+                {(tab === "all" ? data.artists.slice(0, 6) : data.artists).map(
+                  (ar) => (
+                    <div
+                      key={ar.id}
+                      onClick={() => navigate({ name: "artist", artistId: ar.id })}
+                      className="group flex cursor-pointer flex-col items-center text-center"
+                    >
+                      <div className="relative h-28 w-28 transition duration-300 group-hover:-translate-y-1">
+                        {ar.avatarUrl && (
+                          <img
+                            src={`${ar.avatarUrl}?param=240y240`}
+                            alt=""
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-1 h-full w-full rounded-full object-cover opacity-45 blur-xl"
+                          />
+                        )}
+                        <img
+                          src={`${ar.avatarUrl}?param=240y240`}
+                          alt={ar.name}
+                          loading="lazy"
+                          className="relative h-full w-full rounded-full object-cover shadow-lg ring-1 ring-white/15"
+                        />
+                      </div>
+                      <p className="mt-3 w-full truncate text-sm font-semibold text-white/95">
+                        {ar.name}
+                      </p>
+                    </div>
+                  ),
+                )}
               </div>
-            ))
+            </section>
           )}
+
+          {/* Albums Section */}
+          {(tab === "all" || tab === "albums") && data.albums.length > 0 && (
+            <section>
+              <h3 className="mb-4 text-xl font-extrabold text-white">专辑</h3>
+              <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+                {(tab === "all" ? data.albums.slice(0, 5) : data.albums).map(
+                  (al) => (
+                    <div
+                      key={al.id}
+                      onClick={() => navigate({ name: "album", albumId: al.id })}
+                      className="group cursor-pointer"
+                    >
+                      <div className="relative aspect-square transition duration-300 group-hover:-translate-y-1">
+                        <CoverArt
+                          gradient={FALLBACK_GRAD}
+                          coverUrl={al.coverUrl}
+                          title={al.name}
+                          size="md"
+                          rounded="rounded-xl"
+                          ambientShadow
+                          className="h-full w-full"
+                        />
+                      </div>
+                      <p className="mt-3 truncate text-sm font-semibold text-white/95">
+                        {al.name}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (al.artistId > 0) {
+                            navigate({ name: "artist", artistId: al.artistId });
+                          }
+                        }}
+                        className="mt-0.5 block max-w-full cursor-pointer truncate text-xs text-white/45 hover:text-white hover:underline"
+                      >
+                        {al.artist}
+                      </button>
+                    </div>
+                  ),
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Songs Section */}
+          {(tab === "all" || tab === "songs") && data.songs.length > 0 && (
+            <section>
+              <h3 className="mb-4 text-xl font-extrabold text-white">单曲</h3>
+              <ul className="space-y-1">
+                {(tab === "all" ? data.songs.slice(0, 12) : data.songs).map(
+                  (tr, idx) => {
+                    const active = currentTrack?.neteaseId === tr.id;
+                    const liked = ncmLikedIds.includes(tr.id);
+                    return (
+                      <li
+                        key={tr.id}
+                        onClick={() => playNeteaseTracks(data.songs, idx, null)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          openContextMenu({
+                            x: e.clientX,
+                            y: e.clientY,
+                            track: tr,
+                            queue: data.songs,
+                            index: idx,
+                            sourceId: null,
+                          });
+                        }}
+                        className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
+                          active ? "bg-white/14" : "hover:bg-white/8"
+                        }`}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                          <CoverArt
+                            gradient={FALLBACK_GRAD}
+                            coverUrl={tr.coverUrl}
+                            title={tr.title}
+                            size="xs"
+                            rounded="rounded-lg"
+                            className="h-11 w-11 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p
+                              className={`truncate text-sm font-semibold ${
+                                active ? "text-teal-300" : "text-white"
+                              }`}
+                            >
+                              {tr.title}
+                            </p>
+                            <div className="flex">
+                              <ArtistLinks
+                                artistText={tr.artist}
+                                artists={tr.artists}
+                                className="text-xs text-white/50"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (tr.albumId > 0) {
+                              navigate({ name: "album", albumId: tr.albumId });
+                            }
+                          }}
+                          className="hidden w-52 cursor-pointer truncate text-left text-xs text-white/45 hover:text-white hover:underline md:block"
+                        >
+                          {tr.album}
+                        </button>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void ncmToggleLike(tr.id);
+                            }}
+                            className="cursor-pointer rounded-lg p-1.5 text-white/45 hover:text-rose-400"
+                          >
+                            <Heart
+                              className={`h-4 w-4 ${
+                                liked ? "fill-rose-500 text-rose-500" : ""
+                              }`}
+                            />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openAddToPlaylist({
+                                id: `ncm-${tr.id}`,
+                                neteaseId: tr.id,
+                                title: tr.title,
+                                artist: tr.artist,
+                                artists: tr.artists,
+                                album: tr.album,
+                                albumId: tr.albumId,
+                                coverUrl: tr.coverUrl,
+                                durationSecs: tr.durationSecs,
+                                coverGradient: FALLBACK_GRAD,
+                                coverAccent: "#5eead4",
+                                palette: {
+                                  primary: "#2dd4bf",
+                                  secondary: "#38bdf8",
+                                  accent: "#818cf8",
+                                },
+                                qualityTag:
+                                  (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") ||
+                                  "HQ",
+                              });
+                            }}
+                            className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:text-white"
+                          >
+                            <ListPlus className="h-4 w-4" />
+                          </button>
+                          <Play className="h-4 w-4 text-white/40" />
+                        </div>
+                      </li>
+                    );
+                  },
+                )}
+              </ul>
+            </section>
+          )}
+
+          {/* Playlists Section */}
+          {(tab === "all" || tab === "playlists") &&
+            data.playlists.length > 0 && (
+              <section>
+                <h3 className="mb-4 text-xl font-extrabold text-white">歌单</h3>
+                <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+                  {(tab === "all"
+                    ? data.playlists.slice(0, 5)
+                    : data.playlists
+                  ).map((pl) => (
+                    <div
+                      key={pl.id}
+                      onClick={() =>
+                        navigate({
+                          name: "playlist",
+                          id: `ncm-${pl.id}`,
+                          neteaseId: pl.id,
+                        })
+                      }
+                      className="group cursor-pointer"
+                    >
+                      <div className="relative aspect-square transition duration-300 group-hover:-translate-y-1">
+                        <CoverArt
+                          gradient={FALLBACK_GRAD}
+                          coverUrl={pl.coverUrl}
+                          title={pl.title}
+                          size="md"
+                          rounded="rounded-xl"
+                          ambientShadow
+                          className="h-full w-full"
+                        />
+                      </div>
+                      <p className="mt-3 line-clamp-2 text-sm font-semibold text-white/95">
+                        {pl.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-white/45">
+                        by {pl.creator}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
         </div>
       )}
     </div>

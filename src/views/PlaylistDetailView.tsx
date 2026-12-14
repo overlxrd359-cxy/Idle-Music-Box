@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Heart, ListPlus, Play, Search } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
@@ -32,7 +33,9 @@ export function PlaylistDetailView({
   const mockTracks = useAppStore((s) => s.tracks);
   const mockLikedIds = useAppStore((s) => s.likedIds);
   const toggleMockLike = useAppStore((s) => s.toggleLikeTrack);
+  const navigate = useAppStore((s) => s.navigate);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
+  const openContextMenu = useAppStore((s) => s.openContextMenu);
   const setActiveAurora = useAppStore((s) => s.setActiveAurora);
 
   const ncmLikedIds = useNeteaseStore((s) => s.likedTrackIds);
@@ -162,6 +165,17 @@ export function PlaylistDetailView({
               <li
                 key={tr.id}
                 onClick={() => playNeteaseTracks(filtered, idx, playlist.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  openContextMenu({
+                    x: e.clientX,
+                    y: e.clientY,
+                    track: tr,
+                    queue: filtered,
+                    index: idx,
+                    sourceId: playlist.id,
+                  });
+                }}
                 className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
                   active ? "bg-white/14" : "hover:bg-white/8"
                 }`}
@@ -196,13 +210,28 @@ export function PlaylistDetailView({
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-xs text-white/50">{tr.artist}</p>
+                    <div className="flex">
+                      <ArtistLinks
+                        artistText={tr.artist}
+                        artists={tr.artists}
+                        className="text-xs text-white/50"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <p className="hidden w-52 truncate text-xs text-white/45 md:block">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (tr.albumId > 0) {
+                      navigate({ name: "album", albumId: tr.albumId });
+                    }
+                  }}
+                  className="hidden w-52 cursor-pointer truncate text-left text-xs text-white/45 hover:text-white hover:underline md:block"
+                >
                   {tr.album}
-                </p>
+                </button>
 
                 <div className="flex items-center gap-2">
                   <button

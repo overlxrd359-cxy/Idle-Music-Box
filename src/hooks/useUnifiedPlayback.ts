@@ -49,7 +49,9 @@ export function useUnifiedPlayback() {
           id: rustSnap.currentTrack.id,
           title: rustSnap.currentTrack.title,
           artist: rustSnap.currentTrack.artist,
-          album: rustSnap.currentTrack.album || "本地高解析音频",
+          artists: rustSnap.currentTrack.artists,
+          album: rustSnap.currentTrack.album || "本地音频",
+          albumId: rustSnap.currentTrack.albumId || undefined,
           coverUrl: rustSnap.currentTrack.coverUrl || undefined,
           durationSecs:
             rustSnap.durationSecs || rustSnap.currentTrack.durationSecs,

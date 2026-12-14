@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 
@@ -51,9 +52,7 @@ export function LyricsStageModal() {
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
   const lyrics = currentTrack?.lyrics ?? [
-    { time: 0, text: "纯音乐 / 本地无损音频", subText: "Pure Rust Audio Pipeline Active" },
-    { time: 10, text: "在北极极光与流星之下聆听", subText: "Listening beneath the Arctic Aurora" },
-    { time: 25, text: "Phase 3 将自动同步网易云逐字歌词", subText: "Synced NetEase lyrics coming in Phase 3" },
+    { time: 0, text: "纯音乐 / 暂无歌词", subText: "静享旋律与极光夜色" },
   ];
 
   let activeLyricIdx = 0;
@@ -196,9 +195,19 @@ export function LyricsStageModal() {
                 <h2 className="truncate text-2xl font-extrabold tracking-tight text-white">
                   {currentTrack.title}
                 </h2>
-                <p className="mt-0.5 truncate text-sm font-medium text-white/55">
-                  {currentTrack.artist} — {currentTrack.album}
-                </p>
+                <div className="mt-0.5 flex items-center gap-1.5 truncate text-sm font-medium text-white/55">
+                  <ArtistLinks
+                    artistText={currentTrack.artist}
+                    artists={currentTrack.artists}
+                    className="text-sm font-medium text-white/60"
+                  />
+                  {currentTrack.album && (
+                    <>
+                      <span className="opacity-45">—</span>
+                      <span className="truncate">{currentTrack.album}</span>
+                    </>
+                  )}
+                </div>
               </div>
               <div className="flex items-center gap-1">
                 <button

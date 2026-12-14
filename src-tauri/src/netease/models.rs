@@ -29,15 +29,69 @@ pub struct QrCheckStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct NeteaseArtistBrief {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NeteaseTrack {
     pub id: i64,
     pub title: String,
     pub artist: String,
+    #[serde(default)]
+    pub artists: Vec<NeteaseArtistBrief>,
     pub album: String,
+    #[serde(default)]
+    pub album_id: i64,
     pub cover_url: String,
     pub duration_secs: f64,
     pub fee: i64,
     pub quality_tag: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NeteaseArtistCard {
+    pub id: i64,
+    pub name: String,
+    pub avatar_url: String,
+    pub album_size: i64,
+    pub music_size: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NeteaseAlbumCard {
+    pub id: i64,
+    pub name: String,
+    pub artist: String,
+    pub artist_id: i64,
+    pub cover_url: String,
+    pub publish_time: i64,
+    pub size: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NeteaseArtistDetail {
+    pub id: i64,
+    pub name: String,
+    pub avatar_url: String,
+    pub brief_desc: String,
+    pub album_size: i64,
+    pub music_size: i64,
+    pub hot_songs: Vec<NeteaseTrack>,
+    pub albums: Vec<NeteaseAlbumCard>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NeteaseAlbumDetail {
+    pub album: NeteaseAlbumCard,
+    pub description: String,
+    pub tracks: Vec<NeteaseTrack>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -58,6 +112,15 @@ pub struct NeteasePlaylist {
 pub struct NeteasePlaylistDetail {
     pub playlist: NeteasePlaylist,
     pub tracks: Vec<NeteaseTrack>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NeteaseSearchAll {
+    pub songs: Vec<NeteaseTrack>,
+    pub artists: Vec<NeteaseArtistCard>,
+    pub albums: Vec<NeteaseAlbumCard>,
+    pub playlists: Vec<NeteasePlaylist>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

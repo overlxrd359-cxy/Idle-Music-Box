@@ -2,71 +2,126 @@
 
 # Idle Music Box
 
-**专为 Windows 游戏与高负载场景打造的超轻量化、前卫极简音乐播放器。**
+**专为 Windows 游戏与高负载场景打造的超轻量化、前卫极简网易云音乐桌面播放器。**
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
+![Release](https://img.shields.io/badge/Release-v1.0.0-10B981?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-纯原生音频引擎-DEA584?style=flat-square&logo=rust&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-纯原生音频与协议-DEA584?style=flat-square&logo=rust&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)
-![Platform](https://img.shields.io/badge/目标平台-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)
+![Platform](https://img.shields.io/badge/支持平台-Windows%2010%2F11%20%7C%20macOS-0078D6?style=flat-square&logo=windows&logoColor=white)
 
 </div>
 
 ---
 
-## 为什么做 Idle Music Box？
+## 界面预览
 
-主流音乐软件官方桌面端普遍内嵌臃肿的浏览器内核、广告、直播与社交信息流，后台常驻内存动辄 **300–600 MB**，在打游戏或运行重度程序时容易抢占系统资源造成卡顿。
+<div align="center">
 
-**Idle Music Box** 采用**前后端彻底解耦**的双态架构：
-- **交互态（打开窗口）**：借鉴 YesPlayMusic 极简高效的布局体系，融合「曜石律动 × 通透深色毛玻璃 × 专辑取色极光流体 × 音频响应粒子」与 3D Coverflow 视觉体验。
-- **潜行态（打游戏 / 最小化托盘）**：自动**彻底销毁 WebView2 渲染进程**，释放浏览器内存并将 GPU 占用压至 **0%**；仅由纯 Rust 原生音频引擎在后台极轻运行（约 10–15 MB 内存、CPU < 1%），音乐连播不断流。
+### 首页 — 原生 WebGL2 北极极光夜空与多彩流星雨
+![Idle Music Box 首页](./docs/screenshots/home.png)
 
----
+### 全屏沉浸歌词舞台 — 双语同步歌词与点击跳转
+![Idle Music Box 全屏歌词](./docs/screenshots/lyrics.png)
 
-## 核心架构与特性
-
-- **纯 Rust 自研双轨音频引擎**（`symphonia` + `cpal` + `ringbuf`）：
-  - 无锁实时音频回调管线，在高负载游戏场景下不卡顿、不爆音。
-  - 原生支持 MP3 / FLAC / WAV / OGG / M4A / AAC，内置 Catmull-Rom 立体声重采样，跨采样率切歌无变调。
-  - 支持毫秒级精准拖拽快进/后退（Seek）。
-  - 支持 **0ms Gapless 无缝连播** 与 **等功率 Crossfade 淡入淡出过渡**（0–8 秒自由调节）。
-  - 超低开销实时低频 / RMS / 峰值能量提取，驱动前端粒子律动（窗口销毁后自动休眠停止推送）。
-- **WebView 销毁与秒级状态水合**：
-  - 点击「进入潜行模式」或关闭窗口时直接销毁 WebView 释放内存，Rust 后端作为单一数据源继续播放与维护队列。
-  - 点击系统托盘图标可秒级重建界面并瞬间恢复当前播放进度、歌单与状态。
-- **研发路线图（Roadmap）**：
-  - [x] **Phase 1**：Tauri 2 + React 19 工程骨架、纯 Rust 双轨音频引擎、精准 Seek、Gapless/Crossfade 连播过渡、托盘销毁/重建机制、Windows 自动打包工作流。
-  - [x] **Phase 2 & 2.5**：完整复刻并升级 YesPlayMusic 全套无框极简布局（首页、发现、音乐库、歌单详情、底部播放条、全屏歌词页、3D Coverflow）+ 纯原生 WebGL2 北极极光帷幕着色器与 5 种特色多彩流星雨系统（窗口失焦自动 0fps 冻结）。
-  - [x] **Phase 3**：纯 Rust 原生接入网易云音乐（零 Node.js 进程，内置 `weapi` 加密、扫码登录、我的歌单、每日推荐、私人 FM、全网搜索、红心与收藏、真实高清封面、双语同步歌词、500MB 自动音频缓存与潜行级**听歌时长 / Scrobble 自动同步**）。
-  - [ ] **Phase 4**：Windows 游戏专项优化（Win32 全屏游戏自动检测休眠、自定义游戏进程名单、全局快捷键、Windows SMTC 系统媒体联动）。
+</div>
 
 ---
 
-## 技术栈
+## 为什么要做 Idle Music Box？
 
-| 层级 | 选型 |
-| :--- | :--- |
-| **桌面框架** | Tauri 2（Rust 后端 + Windows 原生 WebView2） |
-| **音频引擎** | `symphonia`（解码）+ `cpal`（音频输出）+ `ringbuf`（无锁环形缓冲）+ 自研 Catmull-Rom 重采样与双轨等功率混音器 |
-| **前端界面** | React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + Zustand |
-| **自动构建** | GitHub Actions（`windows-latest` 自动产出 NSIS `.exe` 与 `.msi` 安装包） |
+打游戏、写代码、剪视频或跑大型程序时想放点音乐，但主流官方音乐客户端（以及绝大多数 Electron 套壳第三方客户端）往往内嵌臃肿的浏览器内核、广告、直播与信息流，后台动辄吃掉 **300–600 MB 内存**，还会持续抢占 CPU / GPU 资源导致游戏掉帧。
+
+**Idle Music Box** 的初心很简单：**打破「高颜值」与「极致轻量不卡游戏」之间的二选一**。
+
+| 对比维度 | 官方 / Electron 客户端 | Idle Music Box（打开界面） | Idle Music Box（潜行 / 游戏模式） |
+| :--- | :--- | :--- | :--- |
+| **后台内存占用** | ~350–650 MB | ~50–80 MB | **~10–15 MB**（彻底销毁 WebView2） |
+| **后台显卡占用** | 2%–10% 持续渲染 | 窗口失焦立即 **0fps 冻结** | **0%**（无任何浏览器渲染进程） |
+| **Node.js 额外进程** | 需要（多占 50+ MB） | **零 Node 进程**（纯 Rust 直连） | **零 Node 进程** |
+| **网易云听歌时长同步** | 支持 | 支持 | **完整支持**（Rust 后台精准上报） |
 
 ---
 
-## 本地开发与运行
+## 这个软件可以干什么？
 
-### 环境依赖
+### 1. 为游戏而生的极致轻量与自动休眠
+- **潜行模式（销毁界面，不断音乐）**：点击右上角「潜行」或直接关闭窗口，软件会**彻底销毁 WebView2 渲染进程**以释放全部浏览器内存和显卡占用，仅由 Rust 音频核心在后台极轻播放。随时点击系统托盘即可秒级重建窗口并恢复当前进度与歌单。
+- **Windows 游戏自动感知休眠**：自动检测全屏 Direct3D 游戏以及可自定义的窗口化游戏进程（预置英雄联盟、无畏契约、CS2、赛博朋克 2077、原神、星穹铁道、黑神话悟空等），进游戏自动切入潜行模式，全程零打扰。
+- **窗口失焦 0fps 冻结 & 三档视觉切换**：亮窗时只要切去别的软件，极光与流星动画立刻冻结至 0fps；设置中心支持一键切换 **极光全效 / 静态夜空 / 极简省电**。
 
+### 2. 纯 Rust 自研双轨音频引擎
+- 基于 `symphonia` + `cpal` + 无锁环形缓冲区 `ringbuf` 与自研 Catmull-Rom 立体声重采样：
+  - 原生解码 **MP3 / FLAC / WAV / OGG / M4A / AAC**，不依赖外部解码器。
+  - 支持 **0ms Gapless 无缝衔接** 与 **等功率 Crossfade 淡入淡出连播过渡**（0–8 秒自由调节）。
+  - 内置 **500 MB 自动 LRU 磁盘音频缓存**，在线歌曲也能像本地无损一样实现零卡顿精准快进/后退（Seek）。
+  - 支持在音乐库直接导入本地音频，与网易云曲库无缝混播。
+
+### 3. 原生接入网易云音乐（零 Node.js 依赖）
+- **手机扫码登录**：纯 Rust 原生加密请求，登录凭证仅安全保存在本机应用数据目录，下次启动自动静默登录。
+- **完整音乐体验**：
+  - **首页**：个性化 `Welcome, {用户名}`、每日推荐（点击进入完整 30 首日推页）、私人 FM、推荐歌单。
+  - **发现页**：按华语 / 欧美 / 日语 / 电子 / ACG / 游戏 / 轻音乐等分类浏览精选歌单。
+  - **专辑页**：独立查看你收藏的全部专辑，点进专辑详情页浏览发行年份、简介与全部曲目。
+  - **全站可点击艺人主页**：歌曲列表、底栏、专辑页、搜索页中的任意歌手名（含合作曲目）均可点击，直达艺人简介、**热门单曲 Top 50** 与全部专辑。
+  - **全维度搜索**：一次搜索同步展示 **艺人、专辑、歌单、单曲**，支持分类筛选。
+  - **高效桌面交互**：红心喜欢、新建/收藏到歌单、听歌排行、全屏双语同步歌词（点歌词直接 Seek 跳转）、曲目右键菜单。
+- **潜行级听歌时长同步（Scrobble）**：严格按真实播放时长统计（暂停不计时、防刷防风控），单曲真实播放满 ≥ 60 秒或 ≥ 2/3 时长自动同步至网易云听歌数与听歌时长——**即使在打游戏销毁界面期间也照常同步！**
+
+### 4. 前卫极简美学与动态视觉
+- **WebGL2 北极极光夜空**：24 层体积感丝绸极光帷幕着色器 + 极地远山剪影，随音乐低频轻微呼吸。
+- **5 种特色多彩流星雨**：每隔数秒随机划过 4–8 颗大小与特效各异的流星（冰晶星芒、鎏金余烬火流星、极光丝绸双尾、幻彩棱镜彗星、银白裂空流星），带加色光学光晕与脱落火星粒子。
+- **YesPlayMusic 风格排版 × 3D Coverflow**：去框化大留白布局、封面同色系底部弥散阴影、光学深色毛玻璃与丝滑 3D Coverflow 封面流。
+
+---
+
+## 快捷键一览
+
+| 生效范围 | 快捷键 | 功能 |
+| :--- | :--- | :--- |
+| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + P` / 键盘媒体播放键 | 播放 / 暂停 |
+| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + →` / 键盘下一曲键 | 下一首（带平滑过渡） |
+| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + ←` / 键盘上一曲键 | 上一首 |
+| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + H` | 一键潜行 / 唤出主界面 |
+| **窗口内** | `Space` | 播放 / 暂停 |
+| **窗口内** | `←` / `→` | 快退 / 快进 5 秒 |
+| **窗口内** | `Ctrl + K` / `Cmd + K` | 聚焦顶部搜索框 |
+| **窗口内** | `Esc` | 关闭当前弹窗 / 沉浸歌词页 |
+
+---
+
+## 技术架构
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│  前端视觉层 (React 19 + TS + Tailwind v4 + WebGL2 北极极光/流星)    │
+│  潜行 / 游戏时直接销毁 WebView2 -> 0% GPU、浏览器内存归零           │
+└───────────────────────────────▲────────────────────────────────────┘
+                                │ Tauri IPC 与毫秒级状态水合
+┌───────────────────────────────▼────────────────────────────────────┐
+│  常驻 Rust 核心层 (~10–15 MB 内存 · CPU < 1%)                       │
+│  ├── 纯 Rust 双轨音频引擎 (symphonia + cpal + ringbuf + Crossfade) │
+│  ├── 原生网易云协议层 (weapi 加解密 + 500MB 自动磁盘音频缓存)       │
+│  ├── 后台防风控 Scrobble 听歌时长同步器                             │
+│  ├── Windows 游戏守护 (全屏 Direct3D + 游戏进程名单自动潜行)        │
+│  └── 系统托盘 + 全局快捷键 + 硬件媒体键                             │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 本地运行与打包
+
+### 环境要求
 - **Node.js** >= 20 与 **pnpm** >= 10
 - **Rust**（stable 工具链）
 - **Windows**：Visual Studio C++ Build Tools 与 WebView2 Runtime（Windows 10/11 默认内置）
-- **macOS**（开发预览）：Xcode Command Line Tools
+- **macOS**：Xcode Command Line Tools
 
-### 启动开发调试
-
+### 启动开发预览
 ```bash
 git clone https://github.com/overlxrd359-cxy/Idle-Music-Box.git
 cd Idle-Music-Box
@@ -74,14 +129,14 @@ pnpm install
 pnpm tauri dev
 ```
 
-### 打包正式版
-
+### 打包安装程序
 ```bash
 pnpm tauri build
 ```
+*(推送 `v*` 标签也会自动触发 GitHub Actions 中的 `.github/workflows/build-windows.yml`，在云端自动编译产出 Windows `.exe` 与 `.msi` 安装包。)*
 
 ---
 
 ## 免责声明
 
-本项目仅用于个人学习、技术研究与轻量化音频播放体验。后续接入的第三方音乐平台接口严格受限于用户自身账号权限，与任何官方音乐平台无隶属关系。
+本项目仅用于个人学习、技术研究与轻量化音乐播放体验。所有网易云音乐相关功能均严格遵循用户自身账号权限与会员权益，与网易云音乐官方无任何隶属关系。

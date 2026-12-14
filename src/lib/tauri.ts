@@ -22,15 +22,64 @@ export interface QrCheckStatus {
   avatarUrl: string | null;
 }
 
+export interface NeteaseArtistBriefDto {
+  id: number;
+  name: string;
+}
+
 export interface NeteaseTrackDto {
   id: number;
   title: string;
   artist: string;
+  artists: NeteaseArtistBriefDto[];
   album: string;
+  albumId: number;
   coverUrl: string;
   durationSecs: number;
   fee: number;
   qualityTag: string;
+}
+
+export interface NeteaseArtistCardDto {
+  id: number;
+  name: string;
+  avatarUrl: string;
+  albumSize: number;
+  musicSize: number;
+}
+
+export interface NeteaseAlbumCardDto {
+  id: number;
+  name: string;
+  artist: string;
+  artistId: number;
+  coverUrl: string;
+  publishTime: number;
+  size: number;
+}
+
+export interface NeteaseArtistDetailDto {
+  id: number;
+  name: string;
+  avatarUrl: string;
+  briefDesc: string;
+  albumSize: number;
+  musicSize: number;
+  hotSongs: NeteaseTrackDto[];
+  albums: NeteaseAlbumCardDto[];
+}
+
+export interface NeteaseAlbumDetailDto {
+  album: NeteaseAlbumCardDto;
+  description: string;
+  tracks: NeteaseTrackDto[];
+}
+
+export interface NeteaseSearchAllDto {
+  songs: NeteaseTrackDto[];
+  artists: NeteaseArtistCardDto[];
+  albums: NeteaseAlbumCardDto[];
+  playlists: NeteasePlaylistDto[];
 }
 
 export interface NeteasePlaylistDto {
@@ -53,6 +102,25 @@ export interface LyricLineDto {
   time: number;
   text: string;
   subText?: string | null;
+}
+
+export interface AppSettingsDto {
+  autoStealthOnGame: boolean;
+  detectFullscreen: boolean;
+  gameProcesses: string[];
+  defaultCrossfadeSecs: number;
+}
+
+export interface PlatformInfoDto {
+  os: string;
+  gameGuardSupported: boolean;
+  lastAutoStealthReason: string | null;
+}
+
+export interface CacheStatsDto {
+  fileCount: number;
+  totalBytes: number;
+  maxBytes: number;
 }
 
 export const isTauriEnv = () =>
@@ -132,6 +200,14 @@ export const neteaseApi = {
     invoke<NeteasePlaylistDto>("netease_create_playlist", { name }),
   searchSongs: (keywords: string, limit = 30) =>
     invoke<NeteaseTrackDto[]>("netease_search_songs", { keywords, limit }),
+  searchAll: (keywords: string) =>
+    invoke<NeteaseSearchAllDto>("netease_search_all", { keywords }),
+  getSubscribedAlbums: () =>
+    invoke<NeteaseAlbumCardDto[]>("netease_subscribed_albums"),
+  getAlbumDetail: (albumId: number) =>
+    invoke<NeteaseAlbumDetailDto>("netease_album_detail", { albumId }),
+  getArtistDetail: (artistId: number) =>
+    invoke<NeteaseArtistDetailDto>("netease_artist_detail", { artistId }),
   getLyric: (trackId: number) =>
     invoke<LyricLineDto[]>("netease_lyric", { trackId }),
   getUserRecord: (uid: number, weekOnly: boolean) =>
@@ -140,4 +216,13 @@ export const neteaseApi = {
   setCustomApiBase: (base: string | null) =>
     invoke<void>("netease_set_custom_api_base", { base }),
   getCustomApiBase: () => invoke<string | null>("netease_get_custom_api_base"),
+};
+
+export const settingsApi = {
+  getSettings: () => invoke<AppSettingsDto>("get_app_settings"),
+  saveSettings: (settings: AppSettingsDto) =>
+    invoke<AppSettingsDto>("save_app_settings", { settings }),
+  getPlatformInfo: () => invoke<PlatformInfoDto>("get_platform_info"),
+  getCacheStats: () => invoke<CacheStatsDto>("get_cache_stats"),
+  clearAudioCache: () => invoke<CacheStatsDto>("clear_audio_cache"),
 };
