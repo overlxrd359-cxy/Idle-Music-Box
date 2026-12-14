@@ -1,0 +1,135 @@
+import { create } from "zustand";
+import { listen } from "@tauri-apps/api/event";
+import { playerApi } from "@/lib/tauri";
+import type { AudioEnergy, PlayerSnapshot, PlayMode } from "@/types/player";
+
+interface PlayerStore {
+  snapshot: PlayerSnapshot;
+  energy: AudioEnergy;
+  error: string | null;
+  hydrated: boolean;
+  init: () => Promise<() => void>;
+  pickAndAddFiles: () => Promise<void>;
+  playIndex: (index: number) => Promise<void>;
+  togglePlay: () => Promise<void>;
+  nextTrack: () => Promise<void>;
+  prevTrack: () => Promise<void>;
+  seek: (seconds: number) => Promise<void>;
+  setVolume: (volume: number) => Promise<void>;
+  setCrossfade: (seconds: number) => Promise<void>;
+  cyclePlayMode: () => Promise<void>;
+  toggleLike: (trackId: string) => Promise<void>;
+  clearQueue: () => Promise<void>;
+  enterStealthMode: () => Promise<void>;
+}
+
+const DEFAULT_SNAPSHOT: PlayerSnapshot = {
+  queue: [],
+  currentIndex: null,
+  currentTrack: null,
+  isPlaying: false,
+  positionSecs: 0,
+  durationSecs: 0,
+  volume: 0.8,
+  crossfadeSecs: 3.0,
+  playMode: "repeatAll",
+  stealthCount: 0,
+};
+
+const MODE_ORDER: PlayMode[] = ["repeatAll", "sequence", "repeatOne", "shuffle"];
+
+export const usePlayerStore = create<PlayerStore>((set, get) => ({
+  snapshot: DEFAULT_SNAPSHOT,
+  energy: { bass: 0, rms: 0, peak: 0 },
+  error: null,
+  hydrated: false,
+
+  init: async () => {
+    // Immediately hydrate state from Rust backend (crucial when recreated from Stealth Mode!)
+    try {
+      const snap = await playerApi.getState();
+      set({ snapshot: snap, hydrated: true });
+    } catch (err) {
+      set({ error: String(err), hydrated: true });
+    }
+
+    const unlistenState = await listen<PlayerSnapshot>("player://state", (e) => {
+      set({ snapshot: e.payload });
+    });
+    const unlistenEnergy = await listen<AudioEnergy>("player://energy", (e) => {
+      set({ energy: e.payload });
+    });
+    const unlistenError = await listen<string>("player://error", (e) => {
+      set({ error: e.payload });
+    });
+
+    return () => {
+      unlistenState();
+      unlistenEnergy();
+      unlistenError();
+    };
+  },
+
+  pickAndAddFiles: async () => {
+    const paths = await playerApi.pickLocalAudioFiles();
+    if (paths.length === 0) return;
+    const snap = await playerApi.addLocalFiles(paths);
+    set({ snapshot: snap, error: null });
+  },
+
+  playIndex: async (index) => {
+    const snap = await playerApi.playIndex(index);
+    set({ snapshot: snap, error: null });
+  },
+
+  togglePlay: async () => {
+    const snap = await playerApi.togglePlay();
+    set({ snapshot: snap });
+  },
+
+  nextTrack: async () => {
+    const snap = await playerApi.nextTrack();
+    set({ snapshot: snap });
+  },
+
+  prevTrack: async () => {
+    const snap = await playerApi.prevTrack();
+    set({ snapshot: snap });
+  },
+
+  seek: async (seconds) => {
+    const snap = await playerApi.seekTrack(seconds);
+    set({ snapshot: snap });
+  },
+
+  setVolume: async (volume) => {
+    const snap = await playerApi.setVolume(volume);
+    set({ snapshot: snap });
+  },
+
+  setCrossfade: async (seconds) => {
+    const snap = await playerApi.setCrossfade(seconds);
+    set({ snapshot: snap });
+  },
+
+  cyclePlayMode: async () => {
+    const cur = get().snapshot.playMode;
+    const next = MODE_ORDER[(MODE_ORDER.indexOf(cur) + 1) % MODE_ORDER.length];
+    const snap = await playerApi.setPlayMode(next);
+    set({ snapshot: snap });
+  },
+
+  toggleLike: async (trackId) => {
+    const snap = await playerApi.toggleLike(trackId);
+    set({ snapshot: snap });
+  },
+
+  clearQueue: async () => {
+    const snap = await playerApi.clearQueue();
+    set({ snapshot: snap });
+  },
+
+  enterStealthMode: async () => {
+    await playerApi.enterStealthMode();
+  },
+}));
