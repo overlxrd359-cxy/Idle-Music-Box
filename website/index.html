@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Idle Music Box — 专为游戏与专注打造的超轻量极光音乐盒</title>
+    <link rel="icon" type="image/png" href="./assets/icon.png" />
+    <style>
+      :root {
+        --bg: #040711;
+        --text: #f3f6fb;
+        --muted: rgba(243, 246, 251, 0.62);
+        --glass: rgba(10, 16, 30, 0.56);
+        --border: rgba(255, 255, 255, 0.09);
+        --teal: #5eead4;
+        --sky: #38bdf8;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        overflow-x: hidden;
+        -webkit-font-smoothing: antialiased;
+      }
+      .aurora-bg {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background:
+          radial-gradient(60% 45% at 22% 18%, rgba(16, 185, 129, 0.22) 0%, transparent 70%),
+          radial-gradient(50% 45% at 78% 16%, rgba(56, 189, 248, 0.18) 0%, transparent 70%),
+          radial-gradient(55% 45% at 50% 85%, rgba(139, 92, 246, 0.14) 0%, transparent 75%),
+          linear-gradient(180deg, #040711 0%, #071020 55%, #050812 100%);
+      }
+      canvas#stars {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+      }
+      .container {
+        position: relative;
+        z-index: 2;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 36px 24px 80px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 64px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 700;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+      }
+      .brand img {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+      }
+      .nav-link {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 14px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.06);
+        transition: all 0.2s;
+      }
+      .nav-link:hover {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .hero {
+        text-align: center;
+        max-width: 760px;
+        margin: 0 auto 64px;
+      }
+      .hero-icon {
+        width: 92px;
+        height: 92px;
+        margin: 0 auto 24px;
+        display: block;
+        filter: drop-shadow(0 18px 36px rgba(45, 212, 191, 0.28));
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(94, 234, 212, 0.12);
+        border: 1px solid rgba(94, 234, 212, 0.28);
+        color: var(--teal);
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 20px;
+      }
+      h1 {
+        font-size: clamp(34px, 5.5vw, 54px);
+        font-weight: 800;
+        line-height: 1.12;
+        letter-spacing: -0.03em;
+        margin-bottom: 18px;
+        background: linear-gradient(180deg, #ffffff 30%, #99f6e4 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      .subtitle {
+        font-size: 16px;
+        line-height: 1.7;
+        color: var(--muted);
+        margin-bottom: 34px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 14px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 14px 28px;
+        border-radius: 14px;
+        font-size: 15px;
+        font-weight: 700;
+        text-decoration: none;
+        transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+      }
+      .btn:hover {
+        transform: translateY(-2px);
+      }
+      .btn-primary {
+        background: #ffffff;
+        color: #060913;
+        box-shadow: 0 14px 36px -8px rgba(94, 234, 212, 0.35);
+      }
+      .btn-secondary {
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+        border: 1px solid var(--border);
+        backdrop-filter: blur(18px);
+      }
+      .btn-secondary:hover {
+        background: rgba(255, 255, 255, 0.17);
+      }
+      .meta-line {
+        margin-top: 16px;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.45);
+      }
+      .showcase {
+        display: grid;
+        gap: 24px;
+        margin-bottom: 72px;
+      }
+      .shot-card {
+        border-radius: 22px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background: var(--glass);
+        box-shadow: 0 28px 70px -24px rgba(0, 0, 0, 0.85);
+      }
+      .shot-card img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 18px;
+        margin-bottom: 64px;
+      }
+      .feat {
+        padding: 24px;
+        border-radius: 20px;
+        background: var(--glass);
+        border: 1px solid var(--border);
+        backdrop-filter: blur(20px);
+      }
+      .feat h3 {
+        font-size: 16px;
+        font-weight: 700;
+        margin-bottom: 8px;
+        color: #fff;
+      }
+      .feat p {
+        font-size: 13px;
+        line-height: 1.65;
+        color: var(--muted);
+      }
+      .tips {
+        padding: 24px 28px;
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border);
+        font-size: 13px;
+        line-height: 1.8;
+        color: var(--muted);
+        margin-bottom: 48px;
+      }
+      .tips h3 {
+        font-size: 15px;
+        color: #fff;
+        margin-bottom: 10px;
+      }
+      code {
+        background: rgba(255, 255, 255, 0.1);
+        padding: 2px 7px;
+        border-radius: 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: var(--teal);
+        font-size: 12px;
+      }
+      footer {
+        text-align: center;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.4);
+        line-height: 1.8;
+      }
+      footer a {
+        color: rgba(255, 255, 255, 0.65);
+        text-decoration: none;
+      }
+      footer a:hover {
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="aurora-bg"></div>
+    <canvas id="stars"></canvas>
+
+    <div class="container">
+      <header>
+        <div class="brand">
+          <img src="./assets/icon.png" alt="Idle Music Box" />
+          <span>Idle Music Box</span>
+        </div>
+        <a
+          class="nav-link"
+          href="https://github.com/overlxrd359-cxy/Idle-Music-Box"
+          target="_blank"
+          rel="noopener"
+        >
+          GitHub 开源仓库 →
+        </a>
+      </header>
+
+      <section class="hero">
+        <img class="hero-icon" src="./assets/icon.png" alt="Idle Music Box Logo" />
+        <div class="badge" id="version-badge">✨ 最新正式版 · v1.0.0 · 免费开源</div>
+        <h1>为游戏与专注而生的<br />超轻量化极光音乐盒</h1>
+        <p class="subtitle">
+          原生连接网易云音乐，打开界面是流动的北极极光与流星雨；<br />
+          切入游戏自动销毁界面进入潜行模式，后台内存仅 <strong>~10–15 MB、0% GPU 占用</strong>，同时持续同步网易云听歌时长。
+        </p>
+
+        <div class="actions" id="download-actions">
+          <a id="btn-win" class="btn btn-primary" href="/download/win">
+            ⬇ 下载 Windows 版 (.exe)
+          </a>
+          <a id="btn-mac" class="btn btn-secondary" href="/download/mac">
+            ⬇ 下载 macOS 通用版 (.dmg)
+          </a>
+        </div>
+        <p class="meta-line" id="release-meta">
+          无需访问 GitHub · 全球边缘直链高速下载 · 支持 Windows 10/11 与 macOS (Apple Silicon / Intel)
+        </p>
+      </section>
+
+      <section class="showcase">
+        <div class="shot-card">
+          <img src="./assets/home.png" alt="Idle Music Box 首页极光与流星雨界面" />
+        </div>
+        <div class="shot-card">
+          <img src="./assets/lyrics.png" alt="Idle Music Box 全屏双语沉浸歌词界面" />
+        </div>
+      </section>
+
+      <section class="features">
+        <div class="feat">
+          <h3>👻 进游戏自动潜行休眠</h3>
+          <p>自动识别全屏游戏与常见游戏进程，销毁渲染进程释放全部浏览器内存与显卡占用，音乐在后台零卡顿连播。</p>
+        </div>
+        <div class="feat">
+          <h3>🎵 网易云完整生态 + 时长同步</h3>
+          <p>手机扫码登录，支持日推、私人 FM、歌单、专辑、艺人主页、全维度搜索与潜行级听歌时长自动同步。</p>
+        </div>
+        <div class="feat">
+          <h3>🎚️ 无缝连播 & 全局热键</h3>
+          <p>支持 0ms 无缝衔接与 0–8s 等功率淡入淡出过渡；游戏内直接按 <code>Alt+Shift+P/←/→/H</code> 或多媒体键切歌。</p>
+        </div>
+        <div class="feat">
+          <h3>🌌 北极极光 × 3D Coverflow</h3>
+          <p>WebGL2 极光帷幕着色器叠加 5 种多彩流星雨，窗口失焦自动 0fps 冻结，高颜值与低消耗兼得。</p>
+        </div>
+      </section>
+
+      <section class="tips">
+        <h3>安装小贴士（首次打开必看）</h3>
+        <p>
+          • <strong>Windows 用户</strong>：因个人开源软件未购买商业代码签名，首次双击 <code>.exe</code> 如弹出蓝色 SmartScreen 提示，点击「更多信息 → 仍要运行」即可正常安装。<br />
+          • <strong>macOS 用户</strong>：拖入「应用程序」后首次打开如提示“无法验证开发者 / 已损坏”，在终端运行一行
+          <code>xattr -cr "/Applications/Idle Music Box.app"</code> 即可正常使用。
+        </p>
+      </section>
+
+      <footer>
+        <p>
+          Idle Music Box · 开源学习与轻量化音频播放项目 · 严格遵循用户自身账号权限
+        </p>
+        <p>
+          <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box" target="_blank" rel="noopener">GitHub</a>
+          ·
+          <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases" target="_blank" rel="noopener">全部历史版本</a>
+        </p>
+      </footer>
+    </div>
+
+    <script>
+      // Highlight visitor's OS primary download button
+      if (/Mac|iPhone|iPad/i.test(navigator.userAgent)) {
+        const winBtn = document.getElementById("btn-win");
+        const macBtn = document.getElementById("btn-mac");
+        const box = document.getElementById("download-actions");
+        if (winBtn && macBtn && box) {
+          macBtn.className = "btn btn-primary";
+          winBtn.className = "btn btn-secondary";
+          box.prepend(macBtn);
+        }
+      }
+
+      // Load latest release metadata from Pages Function
+      fetch("/download/latest")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data || !data.tag) return;
+          const badge = document.getElementById("version-badge");
+          if (badge) badge.textContent = `✨ 最新正式版 · ${data.tag} · 免费开源`;
+          const fmt = (b) => (b ? ` (${(b / 1048576).toFixed(1)} MB)` : "");
+          if (data.win) {
+            document.getElementById("btn-win").textContent =
+              `⬇ 下载 Windows 版 (.exe)${fmt(data.win.size)}`;
+          }
+          if (data.mac) {
+            document.getElementById("btn-mac").textContent =
+              `⬇ 下载 macOS 通用版 (.dmg)${fmt(data.mac.size)}`;
+          }
+        })
+        .catch(() => {});
+
+      // Lightweight starfield & occasional shooting star
+      const canvas = document.getElementById("stars");
+      const ctx = canvas.getContext("2d");
+      let w = (canvas.width = window.innerWidth);
+      let h = (canvas.height = window.innerHeight);
+      window.addEventListener("resize", () => {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      });
+      const stars = Array.from({ length: 85 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 0.5 + Math.random() * 1.1,
+        a: 0.25 + Math.random() * 0.55,
+        p: Math.random() * Math.PI * 2,
+      }));
+      function loop() {
+        ctx.clearRect(0, 0, w, h);
+        for (const s of stars) {
+          s.p += 0.015;
+          ctx.globalAlpha = s.a * (0.65 + 0.35 * Math.sin(s.p));
+          ctx.fillStyle = "#e0f2fe";
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        requestAnimationFrame(loop);
+      }
+      loop();
+    </script>
+  </body>
+</html>
