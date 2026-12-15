@@ -16,9 +16,7 @@ async function fetchLatestRelease() {
   return resp.json();
 }
 
-export async function onRequestGet(context) {
-  const platform = String(context.params.platform || "").toLowerCase();
-
+async function handleDownload(platform) {
   try {
     const release = await fetchLatestRelease();
     const assets = Array.isArray(release.assets) ? release.assets : [];
@@ -33,12 +31,8 @@ export async function onRequestGet(context) {
         JSON.stringify({
           tag: release.tag_name || "v1.0.0",
           publishedAt: release.published_at || null,
-          win: winExe
-            ? { name: winExe.name, size: winExe.size }
-            : null,
-          mac: macDmg
-            ? { name: macDmg.name, size: macDmg.size }
-            : null,
+          win: winExe ? { name: winExe.name, size: winExe.size } : null,
+          mac: macDmg ? { name: macDmg.name, size: macDmg.size } : null,
         }),
         {
           headers: {
@@ -58,7 +52,7 @@ export async function onRequestGet(context) {
 
     if (!target || !target.browser_download_url) {
       return new Response(
-        "安装包正在云端构建中，请稍候 2 分钟后刷新重试（或前往 GitHub Releases 查看）。",
+        "安装包正在云端构建中，请稍候片刻后刷新重试。",
         {
           status: 404,
           headers: { "Content-Type": "text/plain; charset=utf-8" },
@@ -66,7 +60,6 @@ export async function onRequestGet(context) {
       );
     }
 
-    // Stream binary directly through Cloudflare edge so users never need GitHub access
     const fileResp = await fetch(target.browser_download_url, {
       headers: { "User-Agent": "Idle-Music-Box-Download-Proxy" },
       redirect: "follow",
@@ -90,10 +83,7 @@ export async function onRequestGet(context) {
     }
     headers.set("Cache-Control", "public, max-age=3600");
 
-    return new Response(fileResp.body, {
-      status: 200,
-      headers,
-    });
+    return new Response(fileResp.body, { status: 200, headers });
   } catch (err) {
     return new Response(`获取最新版本失败：${err.message}`, {
       status: 502,
@@ -101,3 +91,17 @@ export async function onRequestGet(context) {
     });
   }
 }
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/download/")) {
+      const platform = url.pathname
+        .slice("/download/".length)
+        .replace(/\/+$/, "")
+        .toLowerCase();
+      return handleDownload(platform);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};
