@@ -3,6 +3,7 @@ mod game_guard;
 mod netease;
 mod state;
 mod tray;
+mod updater;
 
 use std::sync::Arc;
 
@@ -467,6 +468,28 @@ async fn listen_together_leave(
     Ok(lt.inner().leave_room().await)
 }
 
+// ---------- Privacy-First Update Checker Commands ----------
+
+#[tauri::command]
+fn get_app_version() -> String {
+    updater::current_app_version()
+}
+
+#[tauri::command]
+async fn check_for_updates(
+    force: bool,
+    guard: State<'_, Arc<GameGuard>>,
+) -> Result<Option<updater::UpdateCheckResult>, String> {
+    updater::check_for_updates(force, guard.inner())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_release_page(url: String) -> Result<(), String> {
+    updater::open_official_release_page(&url).map_err(|e| e.to_string())
+}
+
 fn register_global_shortcuts(app: &AppHandle) {
     let sc_play = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyP);
     let sc_next = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::ArrowRight);
@@ -603,6 +626,9 @@ pub fn run() {
             listen_together_join,
             listen_together_attach,
             listen_together_leave,
+            get_app_version,
+            check_for_updates,
+            open_release_page,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Idle Music Box");

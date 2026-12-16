@@ -10,6 +10,7 @@ import { QrLoginModal } from "@/components/QrLoginModal";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TrackContextMenu } from "@/components/TrackContextMenu";
 import { ListenTogetherModal } from "@/components/ListenTogetherModal";
+import { UpdateModal } from "@/components/UpdateModal";
 import { ToastHost } from "@/components/ToastHost";
 import { HomeView } from "@/views/HomeView";
 import { ExploreView } from "@/views/ExploreView";
@@ -25,6 +26,7 @@ import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
+import { useUpdateStore } from "@/stores/useUpdateStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import type { VisualMode } from "@/types/music";
 
@@ -33,6 +35,9 @@ export function App() {
   const initNetease = useNeteaseStore((s) => s.initNetease);
   const initListenTogether = useListenTogetherStore((s) => s.init);
   const setLtModalOpen = useListenTogetherStore((s) => s.setModalOpen);
+  const loadAppVersion = useUpdateStore((s) => s.loadVersion);
+  const checkUpdates = useUpdateStore((s) => s.checkUpdates);
+  const setUpdateModalOpen = useUpdateStore((s) => s.setModalOpen);
   const route = useAppStore((s) => s.currentRoute());
   const goBack = useAppStore((s) => s.goBack);
   const goForward = useAppStore((s) => s.goForward);
@@ -61,6 +66,8 @@ export function App() {
     });
     void initNetease();
     if (isTauriEnv()) {
+      void loadAppVersion();
+      void checkUpdates(false);
       void settingsApi
         .getSettings()
         .then((cfg) => {
@@ -78,7 +85,7 @@ export function App() {
       cleanupPlayer?.();
       cleanupLt?.();
     };
-  }, [initRustPlayer, initListenTogether, initNetease, setVisualMode]);
+  }, [initRustPlayer, initListenTogether, initNetease, setVisualMode, loadAppVersion, checkUpdates]);
 
   // Freeze WebGL2 aurora & meteors to 0fps when window loses focus
   useEffect(() => {
@@ -111,6 +118,7 @@ export function App() {
         setQueueOpen(false);
         setSettingsOpen(false);
         setLtModalOpen(false);
+        setUpdateModalOpen(false);
         openAddToPlaylist(null);
         openContextMenu(null);
         return;
@@ -139,6 +147,7 @@ export function App() {
     setQueueOpen,
     setSettingsOpen,
     setLtModalOpen,
+    setUpdateModalOpen,
     openAddToPlaylist,
     openContextMenu,
     togglePlay,
@@ -201,6 +210,7 @@ export function App() {
       <QrLoginModal />
       <SettingsModal />
       <ListenTogetherModal />
+      <UpdateModal />
       <TrackContextMenu />
       <ToastHost />
     </div>

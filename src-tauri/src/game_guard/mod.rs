@@ -32,6 +32,12 @@ pub struct AppSettings {
     pub persist_playback_state: bool,
     #[serde(default = "default_visual_mode")]
     pub visual_mode: String,
+    /// Opt-in startup update check (strictly FALSE by default: zero silent network requests).
+    #[serde(default)]
+    pub auto_check_updates: bool,
+    /// Last update check timestamp in epoch ms (throttles opt-in auto check to once per 24h).
+    #[serde(default)]
+    pub last_update_check_ms: u64,
 }
 
 impl Default for AppSettings {
@@ -54,6 +60,8 @@ impl Default for AppSettings {
             default_crossfade_secs: 3.0,
             persist_playback_state: true,
             visual_mode: default_visual_mode(),
+            auto_check_updates: false,
+            last_update_check_ms: 0,
         }
     }
 }

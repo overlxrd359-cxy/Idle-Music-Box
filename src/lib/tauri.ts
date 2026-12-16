@@ -111,6 +111,17 @@ export interface AppSettingsDto {
   defaultCrossfadeSecs: number;
   persistPlaybackState: boolean;
   visualMode: string;
+  autoCheckUpdates: boolean;
+  lastUpdateCheckMs: number;
+}
+
+export interface UpdateCheckResultDto {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseUrl: string;
+  notes: string;
+  publishedAt: string | null;
 }
 
 export interface PlatformInfoDto {
@@ -269,4 +280,12 @@ export const listenTogetherApi = {
     invoke<ListenTogetherStateDto>("listen_together_join", { inviteInput }),
   attachExisting: () => invoke<ListenTogetherStateDto>("listen_together_attach"),
   leaveRoom: () => invoke<ListenTogetherStateDto>("listen_together_leave"),
+};
+
+export const updaterApi = {
+  getAppVersion: () => invoke<string>("get_app_version"),
+  checkForUpdates: (force: boolean) =>
+    invoke<UpdateCheckResultDto | null>("check_for_updates", { force }),
+  openReleasePage: (url: string) =>
+    invoke<void>("open_release_page", { url }),
 };

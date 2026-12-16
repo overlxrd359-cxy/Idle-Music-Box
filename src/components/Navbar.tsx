@@ -15,6 +15,7 @@ import { isTauriEnv } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useUpdateStore } from "@/stores/useUpdateStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 
 function detectIsMac(): boolean {
@@ -72,6 +73,7 @@ export function Navbar() {
 
   const ltInRoom = useListenTogetherStore((s) => s.state.inRoom);
   const setLtModalOpen = useListenTogetherStore((s) => s.setModalOpen);
+  const hasAppUpdate = useUpdateStore((s) => Boolean(s.result?.hasUpdate));
 
   const { enterStealthMode } = useUnifiedPlayback();
 
@@ -223,10 +225,13 @@ export function Navbar() {
 
         <button
           onClick={() => setSettingsOpen(true)}
-          title="设置"
-          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
+          title={hasAppUpdate ? "设置（发现新版本）" : "设置"}
+          className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
         >
           <Settings className="h-4 w-4" />
+          {hasAppUpdate && (
+            <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-teal-300 shadow-[0_0_6px_rgba(94,234,212,0.9)]" />
+          )}
         </button>
 
         <button

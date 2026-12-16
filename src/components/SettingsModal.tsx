@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowUpCircle,
   Gamepad2,
   HardDrive,
   Keyboard,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   X,
@@ -20,6 +22,7 @@ import {
 import { useAppStore } from "@/stores/useAppStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useToastStore } from "@/stores/useToastStore";
+import { useUpdateStore } from "@/stores/useUpdateStore";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -39,6 +42,8 @@ const DEFAULT_SETTINGS: AppSettingsDto = {
   defaultCrossfadeSecs: 3.0,
   persistPlaybackState: true,
   visualMode: "full",
+  autoCheckUpdates: false,
+  lastUpdateCheckMs: 0,
 };
 
 export function SettingsModal() {
@@ -49,6 +54,11 @@ export function SettingsModal() {
   const scrobble = usePlayerStore((s) => s.snapshot.scrobbleStatus);
   const stealthCount = usePlayerStore((s) => s.snapshot.stealthCount);
   const showToast = useToastStore((s) => s.showToast);
+  const appVersion = useUpdateStore((s) => s.appVersion);
+  const updateResult = useUpdateStore((s) => s.result);
+  const checkingUpdates = useUpdateStore((s) => s.checking);
+  const checkUpdates = useUpdateStore((s) => s.checkUpdates);
+  const openDownloadPage = useUpdateStore((s) => s.openDownloadPage);
 
   const [settings, setSettings] = useState<AppSettingsDto>(DEFAULT_SETTINGS);
   const [platform, setPlatform] = useState<PlatformInfoDto | null>(null);
@@ -380,6 +390,72 @@ export function SettingsModal() {
                   保存
                 </button>
               </div>
+            </div>
+          </section>
+
+          {/* 5. Version & Privacy-First Update Checker */}
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-teal-300 uppercase">
+              <ArrowUpCircle className="h-4 w-4" />
+              版本与软件更新
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
+              <div>
+                <p className="font-semibold text-white">
+                  当前版本 <span className="font-mono text-teal-300">v{appVersion}</span>
+                  {updateResult?.hasUpdate && (
+                    <span className="ml-2 rounded-md bg-teal-400/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-teal-200">
+                      发现 v{updateResult.latestVersion}
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-white/50">
+                  仅查询公开版本号，更新跳转浏览器下载覆盖安装，不丢登录与设置
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {updateResult?.hasUpdate && (
+                  <button
+                    onClick={() => void openDownloadPage()}
+                    className="cursor-pointer rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:brightness-95"
+                  >
+                    去下载
+                  </button>
+                )}
+                <button
+                  disabled={checkingUpdates}
+                  onClick={() => void checkUpdates(true)}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90 transition hover:bg-white/18 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${checkingUpdates ? "animate-spin" : ""}`}
+                  />
+                  {checkingUpdates ? "检查中..." : "检查更新"}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
+              <div>
+                <p className="font-semibold text-white">
+                  启动时自动提醒新版本（默认关闭）
+                </p>
+                <p className="text-xs text-white/50">
+                  开启后启动时每 24 小时最多检查 1 次 GitHub 公开版本；关闭即零静默联网
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.autoCheckUpdates}
+                onChange={(e) =>
+                  void persist({
+                    ...settings,
+                    autoCheckUpdates: e.target.checked,
+                  })
+                }
+                className="h-4 w-4 cursor-pointer accent-teal-400"
+              />
             </div>
           </section>
         </div>

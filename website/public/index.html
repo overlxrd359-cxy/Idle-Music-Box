@@ -336,7 +336,7 @@
 
       <section class="hero">
         <img class="hero-icon" src="./assets/icon.png" alt="Idle Music Box Logo" />
-        <div class="badge" id="version-badge">✨ 最新正式版 · v1.2.0 · 免费开源</div>
+        <div class="badge" id="version-badge">✨ 最新正式版 · v1.2.1 · 免费开源</div>
         <h1>为游戏与专注而生的<br />超轻量化极光音乐盒</h1>
         <p class="subtitle">
           原生连接网易云音乐，打开界面是流动的北极极光与流星雨；<br />
@@ -386,10 +386,18 @@
 
       <section class="changelog" id="changelog">
         <div class="changelog-head">
-          <h2>v1.2.0 更新说明</h2>
-          <span class="changelog-tag">2026-12-16 · 零新增依赖</span>
+          <h2>v1.2.1 &amp; v1.2.0 更新说明</h2>
+          <span class="changelog-tag">v1.2.1 最新 · 零新增依赖</span>
         </div>
         <div class="changelog-grid">
+          <div class="changelog-col">
+            <h4>🔔 v1.2.1 隐私优先版本检查</h4>
+            <ul>
+              <li>设置中心新增当前版本号与一键手动「检查更新」，发现新版弹出日志并直达官方下载页。</li>
+              <li>支持可选的「启动时自动提醒新版本」开关（默认关闭、零静默外联，开启后 24 小时最多检查 1 次）。</li>
+              <li>绝不后台静默下载执行安装包，安全轻量且不触发杀软误报。</li>
+            </ul>
+          </div>
           <div class="changelog-col">
             <h4>🎨 无边框一体化与界面精简</h4>
             <ul>
@@ -399,29 +407,22 @@
             </ul>
           </div>
           <div class="changelog-col">
-            <h4>🎧 新增：网易云「一起听」</h4>
+            <h4>🎧 网易云「一起听」与底层减负</h4>
             <ul>
-              <li>纯 Rust 实现 <code>eapi</code> 加密与隔离房间模块，支持建房复制邀请链接、粘贴链接/房间号加入、一键接管手机端房间。</li>
-              <li>支持切歌、播控、歌单与进度同步，潜行模式销毁界面后依然不断线。</li>
-              <li>未进房间 0 后台轮询，内置 4 秒低频心跳、防回环与异常自动熔断，绝不读取私信。</li>
-            </ul>
-          </div>
-          <div class="changelog-col">
-            <h4>⚡ 播放体验与底层减负</h4>
-            <ul>
-              <li>拆分高频进度 IPC，降低大歌单 CPU 与内存抖动；新增系统托盘动态显示当前曲目。</li>
-              <li>队列升级真封面展示、下一首播放、加入队尾、单曲移除、定位当前与清空队列。</li>
-              <li>新增本地断点续播与一键隐私清除、全局 Toast 提示 + 连续 3 首灰歌熔断跳过，以及歌词翻译开关/字号调节。</li>
+              <li>纯 Rust 实现 <code>eapi</code> 加密与隔离房间模块，支持建房分享、链接/房间号加入、一键接管手机端，潜行不断线、未进房 0 轮询。</li>
+              <li>拆分高频进度 IPC 降低大歌单开销；队列支持真封面、下一首播放、加入队尾、单曲移除与定位当前。</li>
+              <li>新增本地断点续播与一键隐私清除、全局 Toast + 连续 3 首灰歌熔断、歌词翻译开关/字号调节与托盘动态曲目。</li>
             </ul>
           </div>
         </div>
       </section>
 
       <section class="tips">
-        <h3>安装小贴士（首次打开必看）</h3>
+        <h3>安装与升级小贴士（必看）</h3>
         <p>
-          • <strong>Windows 用户</strong>：因个人开源软件未购买商业代码签名，首次双击 <code>.exe</code> 如弹出蓝色 SmartScreen 提示，点击「更多信息 → 仍要运行」即可正常安装。<br />
-          • <strong>macOS 用户</strong>：拖入「应用程序」后首次打开如提示“无法验证开发者 / 已损坏”，在终端运行一行
+          • <strong>老版本如何升级？</strong>：先在右下角托盘彻底退出旧版，直接下载最新版覆盖安装（macOS 拖入应用程序选替换）即可——<strong>网易云登录态、歌单缓存与所有设置都会完整保留，无需重新登录</strong>。<br />
+          • <strong>Windows 首次安装</strong>：因个人开源软件未购买商业代码签名，首次双击 <code>.exe</code> 如弹出蓝色 SmartScreen 提示，点击「更多信息 → 仍要运行」即可正常安装。<br />
+          • <strong>macOS 首次打开</strong>：拖入「应用程序」后如提示“无法验证开发者 / 已损坏”，在终端运行一行
           <code>xattr -cr "/Applications/Idle Music Box.app"</code> 即可正常使用。
         </p>
       </section>
