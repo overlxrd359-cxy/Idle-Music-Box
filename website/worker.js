@@ -29,7 +29,7 @@ async function handleDownload(platform) {
     if (platform === "latest") {
       return new Response(
         JSON.stringify({
-          tag: release.tag_name || "v1.0.0",
+          tag: release.tag_name || "v1.2.0",
           publishedAt: release.published_at || null,
           win: winExe ? { name: winExe.name, size: winExe.size } : null,
           mac: macDmg ? { name: macDmg.name, size: macDmg.size } : null,

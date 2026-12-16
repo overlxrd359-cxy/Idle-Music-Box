@@ -13,6 +13,14 @@ use tauri::Manager;
 #[cfg(target_os = "windows")]
 use crate::tray;
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_visual_mode() -> String {
+    "full".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -20,6 +28,10 @@ pub struct AppSettings {
     pub detect_fullscreen: bool,
     pub game_processes: Vec<String>,
     pub default_crossfade_secs: f32,
+    #[serde(default = "default_true")]
+    pub persist_playback_state: bool,
+    #[serde(default = "default_visual_mode")]
+    pub visual_mode: String,
 }
 
 impl Default for AppSettings {
@@ -40,6 +52,8 @@ impl Default for AppSettings {
                 "NarakaBladepoint.exe".into(),
             ],
             default_crossfade_secs: 3.0,
+            persist_playback_state: true,
+            visual_mode: default_visual_mode(),
         }
     }
 }

@@ -8,7 +8,7 @@
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
-![Release](https://img.shields.io/badge/Release-v1.0.0-10B981?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v1.2.0-10B981?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-纯原生音频与协议-DEA584?style=flat-square&logo=rust&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
@@ -70,7 +70,9 @@
   - **专辑页**：独立查看你收藏的全部专辑，点进专辑详情页浏览发行年份、简介与全部曲目。
   - **全站可点击艺人主页**：歌曲列表、底栏、专辑页、搜索页中的任意歌手名（含合作曲目）均可点击，直达艺人简介、**热门单曲 Top 50** 与全部专辑。
   - **全维度搜索**：一次搜索同步展示 **艺人、专辑、歌单、单曲**，支持分类筛选。
-  - **高效桌面交互**：红心喜欢、新建/收藏到歌单、听歌排行、全屏双语同步歌词（点歌词直接 Seek 跳转）、曲目右键菜单。
+  - **高效桌面交互**：红心喜欢、新建/收藏到歌单、听歌排行、全屏双语同步歌词（支持翻译开关/字号调节与点词跳转）、曲目右键菜单（下一首播放/加入队尾）、断点续播与一键隐私清除。
+  - **网易云「一起听」（纯 Rust 原生）**：支持创建房间生成邀请链接、粘贴链接/房间号加入或一键接管手机端房间；**潜行打游戏销毁窗口后依然不断线**，未进房间 0 后台轮询且绝不读取私信。
+  - **无边框一体化视觉**：Windows 去除多余系统黑框并融入极简窗口控制，macOS 原生 Overlay 融合顶栏，底栏支持弹出式竖向音量调节与滚轮微调。
 - **潜行级听歌时长同步（Scrobble）**：严格按真实播放时长统计（暂停不计时、防刷防风控），单曲真实播放满 ≥ 60 秒或 ≥ 2/3 时长自动同步至网易云听歌数与听歌时长——**即使在打游戏销毁界面期间也照常同步！**
 
 ### 4. 前卫极简美学与动态视觉

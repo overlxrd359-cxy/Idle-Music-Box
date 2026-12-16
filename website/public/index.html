@@ -207,6 +207,75 @@
         line-height: 1.65;
         color: var(--muted);
       }
+      .changelog {
+        padding: 28px 30px;
+        border-radius: 22px;
+        background: var(--glass);
+        border: 1px solid rgba(94, 234, 212, 0.22);
+        backdrop-filter: blur(22px);
+        margin-bottom: 56px;
+        box-shadow: 0 24px 64px -28px rgba(16, 185, 129, 0.22);
+      }
+      .changelog-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 18px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      .changelog-head h2 {
+        font-size: 19px;
+        font-weight: 800;
+        color: #fff;
+        letter-spacing: -0.01em;
+      }
+      .changelog-tag {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--teal);
+        background: rgba(94, 234, 212, 0.12);
+        border: 1px solid rgba(94, 234, 212, 0.28);
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+      .changelog-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 18px;
+      }
+      .changelog-col h4 {
+        font-size: 14px;
+        font-weight: 700;
+        color: #fff;
+        margin-bottom: 8px;
+      }
+      .changelog-col ul {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .changelog-col li {
+        font-size: 13px;
+        line-height: 1.65;
+        color: var(--muted);
+        padding-left: 14px;
+        position: relative;
+      }
+      .changelog-col li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 9px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--teal);
+        opacity: 0.85;
+      }
       .tips {
         padding: 24px 28px;
         border-radius: 20px;
@@ -267,7 +336,7 @@
 
       <section class="hero">
         <img class="hero-icon" src="./assets/icon.png" alt="Idle Music Box Logo" />
-        <div class="badge" id="version-badge">✨ 最新正式版 · v1.0.0 · 免费开源</div>
+        <div class="badge" id="version-badge">✨ 最新正式版 · v1.2.0 · 免费开源</div>
         <h1>为游戏与专注而生的<br />超轻量化极光音乐盒</h1>
         <p class="subtitle">
           原生连接网易云音乐，打开界面是流动的北极极光与流星雨；<br />
@@ -302,16 +371,49 @@
           <p>自动识别全屏游戏与常见游戏进程，销毁渲染进程释放全部浏览器内存与显卡占用，音乐在后台零卡顿连播。</p>
         </div>
         <div class="feat">
-          <h3>🎵 网易云完整生态 + 时长同步</h3>
-          <p>手机扫码登录，支持日推、私人 FM、歌单、专辑、艺人主页、全维度搜索与潜行级听歌时长自动同步。</p>
+          <h3>🎧 网易云「一起听」+ 时长同步</h3>
+          <p>纯 Rust 原生支持扫码登录、日推/FM/歌单/专辑/艺人主页，以及创建/加入网易云「一起听」房间——潜行打游戏期间照常同步不掉线。</p>
         </div>
         <div class="feat">
-          <h3>🎚️ 无缝连播 & 全局热键</h3>
-          <p>支持 0ms 无缝衔接与 0–8s 等功率淡入淡出过渡；游戏内直接按 <code>Alt+Shift+P/←/→/H</code> 或多媒体键切歌。</p>
+          <h3>✨ 无边框一体化极光美学</h3>
+          <p>Windows 去除多余黑框融入极简三键，macOS 原生 Overlay 融合顶栏；搭配弹出式竖向音量、VIP 金冠徽章与 WebGL2 流星极光。</p>
         </div>
         <div class="feat">
-          <h3>🌌 北极极光 × 3D Coverflow</h3>
-          <p>WebGL2 极光帷幕着色器叠加 5 种多彩流星雨，窗口失焦自动 0fps 冻结，高颜值与低消耗兼得。</p>
+          <h3>⚡ 极致轻量与隐私可控</h3>
+          <p>高频进度 IPC 减负、队列管理与断点续播（可随时关闭并一键清除记录），未进一起听房间 0 后台轮询，绝不读取私信。</p>
+        </div>
+      </section>
+
+      <section class="changelog" id="changelog">
+        <div class="changelog-head">
+          <h2>v1.2.0 更新说明</h2>
+          <span class="changelog-tag">2026-12-16 · 零新增依赖</span>
+        </div>
+        <div class="changelog-grid">
+          <div class="changelog-col">
+            <h4>🎨 无边框一体化与界面精简</h4>
+            <ul>
+              <li>Windows 移除多余黑色系统标题栏，顶栏融入极简三键与拖拽/双击最大化；macOS 启用原生 Overlay 融合顶栏。</li>
+              <li>前进/后退下放主内容区；潜行按钮改为纯图标 + 悬停气泡提示；用户名旁新增轻奢金冠「V」VIP 徽章。</li>
+              <li>底栏音量收起为单图标按钮，点击弹出竖向滑块并支持鼠标悬停滚轮微调。</li>
+            </ul>
+          </div>
+          <div class="changelog-col">
+            <h4>🎧 新增：网易云「一起听」</h4>
+            <ul>
+              <li>纯 Rust 实现 <code>eapi</code> 加密与隔离房间模块，支持建房复制邀请链接、粘贴链接/房间号加入、一键接管手机端房间。</li>
+              <li>支持切歌、播控、歌单与进度同步，潜行模式销毁界面后依然不断线。</li>
+              <li>未进房间 0 后台轮询，内置 4 秒低频心跳、防回环与异常自动熔断，绝不读取私信。</li>
+            </ul>
+          </div>
+          <div class="changelog-col">
+            <h4>⚡ 播放体验与底层减负</h4>
+            <ul>
+              <li>拆分高频进度 IPC，降低大歌单 CPU 与内存抖动；新增系统托盘动态显示当前曲目。</li>
+              <li>队列升级真封面展示、下一首播放、加入队尾、单曲移除、定位当前与清空队列。</li>
+              <li>新增本地断点续播与一键隐私清除、全局 Toast 提示 + 连续 3 首灰歌熔断跳过，以及歌词翻译开关/字号调节。</li>
+            </ul>
+          </div>
         </div>
       </section>
 

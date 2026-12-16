@@ -3,12 +3,14 @@ import {
   ChevronDown,
   Ghost,
   Heart,
+  Languages,
   Layers,
   ListPlus,
   Pause,
   Play,
   SkipBack,
   SkipForward,
+  Type,
 } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
@@ -48,12 +50,22 @@ export function LyricsStageModal() {
   } = useUnifiedPlayback();
 
   const [coverflowMode, setCoverflowMode] = useState(false);
+  const [showTranslation, setShowTranslation] = useState(true);
+  const [fontScale, setFontScale] = useState<"sm" | "md" | "lg">("md");
   const [draggingPos, setDraggingPos] = useState<number | null>(null);
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
   const lyrics = currentTrack?.lyrics ?? [
     { time: 0, text: "纯音乐 / 暂无歌词", subText: "静享旋律与极光夜色" },
   ];
+  const hasTranslation = lyrics.some((l) => Boolean(l.subText));
+
+  const lyricFontClass =
+    fontScale === "sm"
+      ? "text-lg sm:text-xl"
+      : fontScale === "lg"
+        ? "text-2xl sm:text-[34px]"
+        : "text-xl sm:text-[28px]";
 
   let activeLyricIdx = 0;
   for (let i = 0; i < lyrics.length; i++) {
@@ -87,7 +99,33 @@ export function LyricsStageModal() {
           <ChevronDown className="h-5 w-5" />
         </button>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          {hasTranslation && (
+            <button
+              onClick={() => setShowTranslation((v) => !v)}
+              title={showTranslation ? "隐藏翻译歌词" : "显示翻译歌词"}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold backdrop-blur-md transition ${
+                showTranslation
+                  ? "bg-teal-400/20 text-teal-200 ring-1 ring-teal-300/35"
+                  : "bg-white/8 text-white/65 hover:bg-white/16 hover:text-white"
+              }`}
+            >
+              <Languages className="h-3.5 w-3.5" />
+              译
+            </button>
+          )}
+
+          <button
+            onClick={() =>
+              setFontScale((s) => (s === "sm" ? "md" : s === "md" ? "lg" : "sm"))
+            }
+            title="切换歌词字号"
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/8 px-3 py-2 text-xs font-semibold text-white/75 backdrop-blur-md transition hover:bg-white/16 hover:text-white"
+          >
+            <Type className="h-3.5 w-3.5" />
+            {fontScale === "sm" ? "小" : fontScale === "lg" ? "大" : "中"}
+          </button>
+
           <button
             onClick={() => setCoverflowMode((v) => !v)}
             className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold backdrop-blur-md transition ${
@@ -100,20 +138,25 @@ export function LyricsStageModal() {
             {coverflowMode ? "单封面视图" : "3D Coverflow 队列"}
           </button>
 
-          <button
-            onClick={enterStealthMode}
-            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/10 px-3.5 py-2 text-xs font-semibold text-white/90 backdrop-blur-md transition hover:bg-white/18"
-          >
-            <Ghost className="h-3.5 w-3.5 text-teal-300" />
-            潜行模式
-          </button>
+          <div className="group relative">
+            <button
+              onClick={enterStealthMode}
+              aria-label="潜行模式"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-white/10 text-teal-300 backdrop-blur-md transition hover:bg-white/18"
+            >
+              <Ghost className="h-4 w-4" />
+            </button>
+            <div className="pointer-events-none absolute top-full right-0 z-40 mt-2 whitespace-nowrap rounded-lg border border-white/12 bg-slate-950/92 px-2.5 py-1 text-[11px] font-medium text-white/95 opacity-0 shadow-xl backdrop-blur-md transition duration-150 group-hover:opacity-100">
+              潜行模式
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Main Split Stage */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 items-center gap-10 px-12 pb-12 lg:grid-cols-12">
+      {/* Main Split Stage (supports 900px min desktop width cleanly via md:grid-cols-12) */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 items-center gap-8 px-8 pb-10 md:grid-cols-12 md:px-12">
         {/* Left: Editorial Cover / 3D Coverflow + Controls */}
-        <div className="flex flex-col items-center justify-center lg:col-span-6">
+        <div className="flex flex-col items-center justify-center md:col-span-5 lg:col-span-6">
           {coverflowMode ? (
             <div className="w-full max-w-xl">
               <Coverflow3D
@@ -284,7 +327,7 @@ export function LyricsStageModal() {
 
         {/* Right: Synced Click-to-Seek Lyrics */}
         <div
-          className="hidden h-full max-h-[70vh] flex-col justify-start overflow-y-auto pl-4 pr-6 lg:col-span-6 lg:flex"
+          className="hidden h-full max-h-[70vh] flex-col justify-start overflow-y-auto pl-2 pr-4 md:col-span-7 md:flex lg:col-span-6 lg:pl-4 lg:pr-6"
           style={{
             maskImage:
               "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
@@ -306,10 +349,10 @@ export function LyricsStageModal() {
                       : "text-white/70 opacity-30 blur-[0.4px] hover:opacity-75 hover:blur-0"
                   }`}
                 >
-                  <p className="text-2xl font-extrabold leading-snug tracking-tight sm:text-[30px]">
+                  <p className={`${lyricFontClass} font-extrabold leading-snug tracking-tight`}>
                     {line.text}
                   </p>
-                  {line.subText && (
+                  {showTranslation && line.subText && (
                     <p className="mt-1.5 text-sm font-medium text-white/60">
                       {line.subText}
                     </p>

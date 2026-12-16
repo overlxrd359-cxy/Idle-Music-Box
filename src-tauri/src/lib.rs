@@ -9,9 +9,10 @@ use std::sync::Arc;
 use game_guard::{AppSettings, GameGuard, PlatformInfo};
 use netease::cache::{clear_audio_cache as clear_cache_files, get_cache_stats as read_cache_stats, CacheStats};
 use netease::{
-    LyricLineDto, NeteaseAlbumCard, NeteaseAlbumDetail, NeteaseArtistDetail, NeteaseClient,
-    NeteasePlaylist, NeteasePlaylistDetail, NeteaseSearchAll, NeteaseTrack, NeteaseUser,
-    QrCheckStatus, QrKeyInfo, ScrobbleStatus,
+    ListenTogetherManager, ListenTogetherState, LyricLineDto, NeteaseAlbumCard,
+    NeteaseAlbumDetail, NeteaseArtistDetail, NeteaseClient, NeteasePlaylist,
+    NeteasePlaylistDetail, NeteaseSearchAll, NeteaseTrack, NeteaseUser, QrCheckStatus, QrKeyInfo,
+    ScrobbleStatus,
 };
 use state::{PlayMode, PlayerController, PlayerSnapshot};
 use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
@@ -38,33 +39,123 @@ fn play_netease_queue(
     start_index: usize,
     source_id: Option<i64>,
     ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
-    ctrl.inner().play_netease_queue(tracks, start_index, source_id)
+    let snap = ctrl.inner().play_netease_queue(tracks, start_index, source_id);
+    if lt.is_active() {
+        lt.inner().notify_local_queue_replaced(ctrl.inner());
+    }
+    snap
 }
 
 #[tauri::command]
-fn play_index(index: usize, ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
-    ctrl.inner().play_index(index, true)
+fn play_next_netease(
+    track: NeteaseTrack,
+    source_id: Option<i64>,
+    ctrl: State<'_, Arc<PlayerController>>,
+) -> PlayerSnapshot {
+    ctrl.inner().play_next_netease(track, source_id)
 }
 
 #[tauri::command]
-fn toggle_play(ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
-    ctrl.inner().toggle_play()
+fn enqueue_netease(
+    track: NeteaseTrack,
+    source_id: Option<i64>,
+    ctrl: State<'_, Arc<PlayerController>>,
+) -> PlayerSnapshot {
+    ctrl.inner().enqueue_netease(track, source_id)
 }
 
 #[tauri::command]
-fn next_track(ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
-    ctrl.inner().next_track()
+fn remove_from_queue(index: usize, ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
+    ctrl.inner().remove_from_queue(index)
 }
 
 #[tauri::command]
-fn prev_track(ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
-    ctrl.inner().prev_track()
+fn clear_persisted_playback_state(ctrl: State<'_, Arc<PlayerController>>) {
+    ctrl.clear_persisted_state();
 }
 
 #[tauri::command]
-fn seek_track(seconds: f64, ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
-    ctrl.seek(seconds)
+fn play_index(
+    index: usize,
+    ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> PlayerSnapshot {
+    let former_id = ctrl
+        .snapshot()
+        .current_track
+        .and_then(|t| t.netease_id)
+        .unwrap_or(-1);
+    let snap = ctrl.inner().play_index(index, true);
+    if lt.is_active() {
+        lt.inner()
+            .notify_local_play_action(ctrl.inner(), "GOTO", former_id);
+    }
+    snap
+}
+
+#[tauri::command]
+fn toggle_play(
+    ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> PlayerSnapshot {
+    let snap = ctrl.inner().toggle_play();
+    if lt.is_active() {
+        let cmd = if snap.is_playing { "PLAY" } else { "PAUSE" };
+        lt.inner().notify_local_play_action(ctrl.inner(), cmd, -1);
+    }
+    snap
+}
+
+#[tauri::command]
+fn next_track(
+    ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> PlayerSnapshot {
+    let former_id = ctrl
+        .snapshot()
+        .current_track
+        .and_then(|t| t.netease_id)
+        .unwrap_or(-1);
+    let snap = ctrl.inner().next_track();
+    if lt.is_active() {
+        lt.inner()
+            .notify_local_play_action(ctrl.inner(), "GOTO", former_id);
+    }
+    snap
+}
+
+#[tauri::command]
+fn prev_track(
+    ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> PlayerSnapshot {
+    let former_id = ctrl
+        .snapshot()
+        .current_track
+        .and_then(|t| t.netease_id)
+        .unwrap_or(-1);
+    let snap = ctrl.inner().prev_track();
+    if lt.is_active() {
+        lt.inner()
+            .notify_local_play_action(ctrl.inner(), "GOTO", former_id);
+    }
+    snap
+}
+
+#[tauri::command]
+fn seek_track(
+    seconds: f64,
+    ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> PlayerSnapshot {
+    let snap = ctrl.seek(seconds);
+    if lt.is_active() {
+        lt.inner()
+            .notify_local_play_action(ctrl.inner(), "SEEK", -1);
+    }
+    snap
 }
 
 #[tauri::command]
@@ -111,6 +202,7 @@ fn save_app_settings(
     ctrl: State<'_, Arc<PlayerController>>,
 ) -> AppSettings {
     ctrl.set_crossfade(settings.default_crossfade_secs);
+    ctrl.set_persist_enabled(settings.persist_playback_state);
     guard.update_settings(settings)
 }
 
@@ -327,6 +419,54 @@ fn netease_get_custom_api_base(ncm: State<'_, Arc<NeteaseClient>>) -> Option<Str
     ncm.get_custom_api_base()
 }
 
+// ---------- NetEase Listen Together (一起听) Commands ----------
+
+#[tauri::command]
+fn listen_together_state(lt: State<'_, Arc<ListenTogetherManager>>) -> ListenTogetherState {
+    lt.snapshot()
+}
+
+#[tauri::command]
+async fn listen_together_create(
+    ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> Result<ListenTogetherState, String> {
+    lt.inner()
+        .create_room(Arc::clone(ctrl.inner()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn listen_together_join(
+    invite_input: String,
+    ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> Result<ListenTogetherState, String> {
+    lt.inner()
+        .join_room(invite_input, Arc::clone(ctrl.inner()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn listen_together_attach(
+    ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> Result<ListenTogetherState, String> {
+    lt.inner()
+        .attach_existing_room(Arc::clone(ctrl.inner()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn listen_together_leave(
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> Result<ListenTogetherState, String> {
+    Ok(lt.inner().leave_room().await)
+}
+
 fn register_global_shortcuts(app: &AppHandle) {
     let sc_play = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyP);
     let sc_next = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::ArrowRight);
@@ -387,15 +527,26 @@ pub fn run() {
                 NeteaseClient::new()
                     .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?,
             );
-            let controller = PlayerController::new(app.handle().clone(), Arc::clone(&netease))
-                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
             let guard = GameGuard::start(app.handle().clone());
-            controller.set_crossfade(guard.get_settings().default_crossfade_secs);
+            let initial_settings = guard.get_settings();
+            let controller = PlayerController::new(
+                app.handle().clone(),
+                Arc::clone(&netease),
+                initial_settings.persist_playback_state,
+            )
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+            controller.set_crossfade(initial_settings.default_crossfade_secs);
+
+            let listen_together =
+                ListenTogetherManager::new(app.handle().clone(), Arc::clone(&netease));
 
             app.manage(netease);
-            app.manage(controller);
+            app.manage(Arc::clone(&controller));
+            app.manage(listen_together);
             app.manage(guard);
             tray::setup_tray(app.handle())?;
+            tray::show_or_recreate_main_window(app.handle());
+            controller.sync_tray_tooltip();
             register_global_shortcuts(app.handle());
             Ok(())
         })
@@ -403,6 +554,10 @@ pub fn run() {
             get_player_state,
             add_local_files,
             play_netease_queue,
+            play_next_netease,
+            enqueue_netease,
+            remove_from_queue,
+            clear_persisted_playback_state,
             play_index,
             toggle_play,
             next_track,
@@ -443,6 +598,11 @@ pub fn run() {
             netease_scrobble_status,
             netease_set_custom_api_base,
             netease_get_custom_api_base,
+            listen_together_state,
+            listen_together_create,
+            listen_together_join,
+            listen_together_attach,
+            listen_together_leave,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Idle Music Box");

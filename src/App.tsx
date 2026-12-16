@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ArcticAuroraSky } from "@/components/visuals/ArcticAuroraSky";
 import { Navbar } from "@/components/Navbar";
 import { PlayerBar } from "@/components/PlayerBar";
@@ -8,6 +9,8 @@ import { LyricsStageModal } from "@/components/LyricsStageModal";
 import { QrLoginModal } from "@/components/QrLoginModal";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TrackContextMenu } from "@/components/TrackContextMenu";
+import { ListenTogetherModal } from "@/components/ListenTogetherModal";
+import { ToastHost } from "@/components/ToastHost";
 import { HomeView } from "@/views/HomeView";
 import { ExploreView } from "@/views/ExploreView";
 import { AlbumsView } from "@/views/AlbumsView";
@@ -17,16 +20,26 @@ import { DailyTracksView } from "@/views/DailyTracksView";
 import { LibraryView } from "@/views/LibraryView";
 import { PlaylistDetailView } from "@/views/PlaylistDetailView";
 import { SearchView } from "@/views/SearchView";
+import { isTauriEnv, settingsApi } from "@/lib/tauri";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import type { VisualMode } from "@/types/music";
 
 export function App() {
   const initRustPlayer = usePlayerStore((s) => s.init);
   const initNetease = useNeteaseStore((s) => s.initNetease);
+  const initListenTogether = useListenTogetherStore((s) => s.init);
+  const setLtModalOpen = useListenTogetherStore((s) => s.setModalOpen);
   const route = useAppStore((s) => s.currentRoute());
+  const goBack = useAppStore((s) => s.goBack);
+  const goForward = useAppStore((s) => s.goForward);
+  const canGoBack = useAppStore((s) => s.canGoBack());
+  const canGoForward = useAppStore((s) => s.canGoForward());
   const visualMode = useAppStore((s) => s.visualMode);
+  const setVisualMode = useAppStore((s) => s.setVisualMode);
   const setWindowFocused = useAppStore((s) => s.setWindowFocused);
   const setLyricsOpen = useAppStore((s) => s.setLyricsOpen);
   const setQueueOpen = useAppStore((s) => s.setQueueOpen);
@@ -38,13 +51,34 @@ export function App() {
   const { togglePlay, seek, positionSecs, durationSecs } = useUnifiedPlayback();
 
   useEffect(() => {
-    let cleanup: (() => void) | undefined;
+    let cleanupPlayer: (() => void) | undefined;
+    let cleanupLt: (() => void) | undefined;
     initRustPlayer().then((fn) => {
-      cleanup = fn;
+      cleanupPlayer = fn;
+    });
+    initListenTogether().then((fn) => {
+      cleanupLt = fn;
     });
     void initNetease();
-    return () => cleanup?.();
-  }, [initRustPlayer, initNetease]);
+    if (isTauriEnv()) {
+      void settingsApi
+        .getSettings()
+        .then((cfg) => {
+          if (
+            cfg.visualMode === "full" ||
+            cfg.visualMode === "balanced" ||
+            cfg.visualMode === "lite"
+          ) {
+            setVisualMode(cfg.visualMode as VisualMode);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cleanupPlayer?.();
+      cleanupLt?.();
+    };
+  }, [initRustPlayer, initListenTogether, initNetease, setVisualMode]);
 
   // Freeze WebGL2 aurora & meteors to 0fps when window loses focus
   useEffect(() => {
@@ -76,6 +110,7 @@ export function App() {
         setLyricsOpen(false);
         setQueueOpen(false);
         setSettingsOpen(false);
+        setLtModalOpen(false);
         openAddToPlaylist(null);
         openContextMenu(null);
         return;
@@ -103,6 +138,7 @@ export function App() {
     setLyricsOpen,
     setQueueOpen,
     setSettingsOpen,
+    setLtModalOpen,
     openAddToPlaylist,
     openContextMenu,
     togglePlay,
@@ -120,7 +156,27 @@ export function App() {
       <ArcticAuroraSky />
       <Navbar />
 
-      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto px-8 pt-8 md:px-14">
+      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto px-8 pt-6 md:px-14">
+        {(canGoBack || canGoForward) && (
+          <div className="mx-auto mb-4 flex max-w-[1200px] items-center gap-1.5">
+            <button
+              onClick={goBack}
+              disabled={!canGoBack}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-white/7 text-white/80 transition hover:bg-white/14 hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
+              title="后退"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              onClick={goForward}
+              disabled={!canGoForward}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-white/7 text-white/80 transition hover:bg-white/14 hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
+              title="前进"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
         {route.name === "home" && <HomeView />}
         {route.name === "explore" && <ExploreView />}
         {route.name === "albums" && <AlbumsView />}
@@ -144,7 +200,9 @@ export function App() {
       <LyricsStageModal />
       <QrLoginModal />
       <SettingsModal />
+      <ListenTogetherModal />
       <TrackContextMenu />
+      <ToastHost />
     </div>
   );
 }

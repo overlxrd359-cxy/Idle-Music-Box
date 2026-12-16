@@ -1,7 +1,9 @@
 pub mod cache;
 pub mod client;
 pub mod crypto;
+pub mod listen_together;
 pub mod models;
 
 pub use client::NeteaseClient;
+pub use listen_together::{ListenTogetherManager, ListenTogetherState};
 pub use models::*;

@@ -8,7 +8,7 @@
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
-![Release](https://img.shields.io/badge/Release-v1.0.0-10B981?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v1.2.0-10B981?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-Native%20Audio%20%26%20API-DEA584?style=flat-square&logo=rust&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
@@ -70,7 +70,9 @@ Have you ever wanted to listen to your favorite NetEase Cloud Music playlists wh
   - **Albums**: Dedicated subscribed albums page + full Album Detail views.
   - **Artist Profiles**: Click any artist anywhere (including multi-artist collaborations) to view bio, Top 50 Hot Songs, and full discography.
   - **Multi-Dimension Search**: Search **Artists, Albums, Playlists, and Songs** simultaneously.
-  - **Library & Actions**: Liked songs, custom playlists, create/collect tracks, weekly listening charts, bilingual synced lyrics with click-to-seek, and right-click context menus.
+  - **Library & Actions**: Liked songs, custom playlists, create/collect tracks, weekly listening charts, bilingual synced lyrics (with translation toggle, font sizing, and click-to-seek), right-click context menus (Play Next / Enqueue), and opt-in local breakpoint resume.
+  - **Native NetEase "Listen Together"**: Pure Rust `eapi` room creation, invite-link joining, and mobile session attach—stays synced even in Stealth/Gaming mode with zero idle polling and zero private-message access.
+  - **Frameless Unified Chrome**: Native-feeling frameless top bar on Windows & Overlay titlebar on macOS, sleek VIP crown badge, compact stealth hover icon, and vertical popover volume slider.
 - **Stealth-Safe Listening Time Sync (Scrobble)**: Accurately counts genuine listening time in Rust and reports valid plays (≥ 60s or ≥ 2/3 duration) to NetEase Cloud Music—even while you're in a fullscreen game with the UI destroyed!
 
 ### 4. Avant-Garde Visual Craft

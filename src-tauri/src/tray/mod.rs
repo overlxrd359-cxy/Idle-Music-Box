@@ -2,11 +2,22 @@ use std::sync::Arc;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+use crate::netease::ListenTogetherManager;
 use crate::state::PlayerController;
 
 pub const MAIN_WINDOW_LABEL: &str = "main";
+pub const TRAY_ID: &str = "idle-tray";
+pub const DEFAULT_TRAY_TOOLTIP: &str = "Idle Music Box · 潜行极轻音乐盒";
+
+/// Update the system tray hover tooltip on discrete playback changes (zero polling).
+pub fn update_tray_tooltip(app: &AppHandle, text: &str) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(text));
+    }
+}
 
 /// Completely destroy the WebView window to reclaim all browser engine RAM & GPU resources.
 /// Audio playback, queue state, and system tray continue uninterrupted in Rust.
@@ -28,12 +39,28 @@ pub fn show_or_recreate_main_window(app: &AppHandle) {
         return;
     }
 
-    let builder = WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::App("index.html".into()))
-        .title("Idle Music Box")
-        .inner_size(1160.0, 760.0)
-        .min_inner_size(900.0, 620.0)
-        .center()
-        .resizable(true);
+    let mut builder =
+        WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::App("index.html".into()))
+            .title("Idle Music Box")
+            .inner_size(1160.0, 760.0)
+            .min_inner_size(900.0, 620.0)
+            .center()
+            .resizable(true)
+            .transparent(false)
+            .background_color(Color(9, 10, 15, 255));
+
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .decorations(true)
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        builder = builder.decorations(false).shadow(true);
+    }
 
     match builder.build() {
         Ok(win) => {
@@ -60,9 +87,9 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
 
-    let mut tray_builder = TrayIconBuilder::with_id("idle-tray")
+    let mut tray_builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
-        .tooltip("Idle Music Box · 潜行极轻音乐盒")
+        .tooltip(DEFAULT_TRAY_TOOLTIP)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_or_recreate_main_window(app),
@@ -86,6 +113,12 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
             "quit" => {
+                if let Some(lt) = app.try_state::<Arc<ListenTogetherManager>>() {
+                    lt.shutdown_sync();
+                }
+                if let Some(ctrl) = app.try_state::<Arc<PlayerController>>() {
+                    ctrl.save_persisted_now();
+                }
                 app.exit(0);
             }
             _ => {}

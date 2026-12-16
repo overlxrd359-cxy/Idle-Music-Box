@@ -49,3 +49,9 @@ export interface AudioEnergy {
   rms: number;
   peak: number;
 }
+
+export interface PlayerProgressTick {
+  isPlaying: boolean;
+  positionSecs: number;
+  durationSecs: number;
+}

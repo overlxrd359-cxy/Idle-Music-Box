@@ -5,8 +5,10 @@ import {
   playerApi,
   type NeteaseTrackDto,
 } from "@/lib/tauri";
+import { useToastStore } from "@/stores/useToastStore";
 import type {
   AudioEnergy,
+  PlayerProgressTick,
   PlayerSnapshot,
   PlayMode,
   ScrobbleStatus,
@@ -24,6 +26,15 @@ interface PlayerStore {
     startIndex: number,
     sourceId?: number | null,
   ) => Promise<void>;
+  playNextNetease: (
+    track: NeteaseTrackDto,
+    sourceId?: number | null,
+  ) => Promise<void>;
+  enqueueNetease: (
+    track: NeteaseTrackDto,
+    sourceId?: number | null,
+  ) => Promise<void>;
+  removeFromQueue: (index: number) => Promise<void>;
   playIndex: (index: number) => Promise<void>;
   togglePlay: () => Promise<void>;
   nextTrack: () => Promise<void>;
@@ -80,11 +91,22 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     const unlistenState = await listen<PlayerSnapshot>("player://state", (e) => {
       set({ snapshot: e.payload });
     });
+    const unlistenTick = await listen<PlayerProgressTick>("player://tick", (e) => {
+      set((s) => ({
+        snapshot: {
+          ...s.snapshot,
+          isPlaying: e.payload.isPlaying,
+          positionSecs: e.payload.positionSecs,
+          durationSecs: e.payload.durationSecs,
+        },
+      }));
+    });
     const unlistenEnergy = await listen<AudioEnergy>("player://energy", (e) => {
       set({ energy: e.payload });
     });
     const unlistenError = await listen<string>("player://error", (e) => {
       set({ error: e.payload });
+      useToastStore.getState().showToast(e.payload, "error", 3800);
     });
     const unlistenScrobble = await listen<ScrobbleStatus>(
       "player://scrobble",
@@ -97,6 +119,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
 
     return () => {
       unlistenState();
+      unlistenTick();
       unlistenEnergy();
       unlistenError();
       unlistenScrobble();
@@ -114,6 +137,24 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     if (!isTauriEnv() || tracks.length === 0) return;
     const snap = await playerApi.playNeteaseQueue(tracks, startIndex, sourceId);
     set({ snapshot: snap, error: null });
+  },
+
+  playNextNetease: async (track, sourceId) => {
+    if (!isTauriEnv()) return;
+    const snap = await playerApi.playNextNetease(track, sourceId);
+    set({ snapshot: snap, error: null });
+  },
+
+  enqueueNetease: async (track, sourceId) => {
+    if (!isTauriEnv()) return;
+    const snap = await playerApi.enqueueNetease(track, sourceId);
+    set({ snapshot: snap, error: null });
+  },
+
+  removeFromQueue: async (index) => {
+    if (!isTauriEnv()) return;
+    const snap = await playerApi.removeFromQueue(index);
+    set({ snapshot: snap });
   },
 
   playIndex: async (index) => {

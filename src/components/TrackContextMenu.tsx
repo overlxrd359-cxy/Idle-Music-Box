@@ -1,7 +1,16 @@
 import { useEffect } from "react";
-import { Disc3, Heart, ListPlus, Play, User } from "lucide-react";
+import {
+  Disc3,
+  Heart,
+  ListEnd,
+  ListPlus,
+  ListStart,
+  Play,
+  User,
+} from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useToastStore } from "@/stores/useToastStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 
 const FALLBACK_GRAD =
@@ -15,8 +24,10 @@ export function TrackContextMenu() {
 
   const likedIds = useNeteaseStore((s) => s.likedTrackIds);
   const toggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
+  const showToast = useToastStore((s) => s.showToast);
 
-  const { playNeteaseTracks } = useUnifiedPlayback();
+  const { playNeteaseTracks, playNextNetease, enqueueNetease } =
+    useUnifiedPlayback();
 
   useEffect(() => {
     if (!menu) return;
@@ -36,8 +47,8 @@ export function TrackContextMenu() {
   const primaryArtist = track.artists?.[0];
 
   // Keep menu cleanly inside viewport bounds
-  const left = Math.min(menu.x, window.innerWidth - 220);
-  const top = Math.min(menu.y, window.innerHeight - 230);
+  const left = Math.min(menu.x, window.innerWidth - 224);
+  const top = Math.min(menu.y, window.innerHeight - 310);
 
   return (
     <div
@@ -64,6 +75,30 @@ export function TrackContextMenu() {
         >
           <Play className="h-3.5 w-3.5 text-teal-300" />
           立即播放
+        </button>
+
+        <button
+          onClick={() => {
+            playNextNetease(track, sourceId ?? null);
+            showToast(`已将《${track.title}》设为下一首播放`, "success");
+            openContextMenu(null);
+          }}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+        >
+          <ListStart className="h-3.5 w-3.5 text-sky-300" />
+          下一首播放
+        </button>
+
+        <button
+          onClick={() => {
+            enqueueNetease(track, sourceId ?? null);
+            showToast(`已将《${track.title}》加入队列末尾`, "success");
+            openContextMenu(null);
+          }}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+        >
+          <ListEnd className="h-3.5 w-3.5 text-white/70" />
+          加入队尾
         </button>
 
         <button

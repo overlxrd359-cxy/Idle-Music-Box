@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Heart, ListPlus, Play, Search } from "lucide-react";
+import { Heart, ListPlus, Play, Search, X } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { useAppStore } from "@/stores/useAppStore";
@@ -143,15 +143,32 @@ export function PlaylistDetailView({
                 播放全部
               </button>
 
-              <div className="relative ml-auto">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
-                <input
-                  type="text"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  placeholder="搜索歌单内音乐"
-                  className="w-48 rounded-lg bg-white/8 py-2 pr-3 pl-8 text-xs text-white placeholder-white/40 focus:bg-white/12 focus:outline-none"
-                />
+              <div className="relative ml-auto flex items-center gap-2">
+                {filter.trim() && (
+                  <span className="text-[11px] font-medium text-teal-300/85">
+                    {filtered.length} / {tracks.length} 首
+                  </span>
+                )}
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
+                  <input
+                    type="text"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                    placeholder="搜索歌单内音乐"
+                    className="w-52 rounded-lg bg-white/8 py-2 pr-7 pl-8 text-xs text-white placeholder-white/40 focus:bg-white/12 focus:outline-none"
+                  />
+                  {filter && (
+                    <button
+                      type="button"
+                      onClick={() => setFilter("")}
+                      className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-white/45 hover:text-white"
+                      aria-label="清空筛选"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>

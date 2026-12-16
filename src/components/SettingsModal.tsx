@@ -11,6 +11,7 @@ import {
 import {
   isTauriEnv,
   neteaseApi,
+  playerApi,
   settingsApi,
   type AppSettingsDto,
   type CacheStatsDto,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
+import { useToastStore } from "@/stores/useToastStore";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -35,6 +37,8 @@ const DEFAULT_SETTINGS: AppSettingsDto = {
     "GenshinImpact.exe",
   ],
   defaultCrossfadeSecs: 3.0,
+  persistPlaybackState: true,
+  visualMode: "full",
 };
 
 export function SettingsModal() {
@@ -44,6 +48,7 @@ export function SettingsModal() {
   const setVisualMode = useAppStore((s) => s.setVisualMode);
   const scrobble = usePlayerStore((s) => s.snapshot.scrobbleStatus);
   const stealthCount = usePlayerStore((s) => s.snapshot.stealthCount);
+  const showToast = useToastStore((s) => s.showToast);
 
   const [settings, setSettings] = useState<AppSettingsDto>(DEFAULT_SETTINGS);
   const [platform, setPlatform] = useState<PlatformInfoDto | null>(null);
@@ -138,7 +143,10 @@ export function SettingsModal() {
               ).map((item) => (
                 <button
                   key={item.key}
-                  onClick={() => setVisualMode(item.key)}
+                  onClick={() => {
+                    setVisualMode(item.key);
+                    void persist({ ...settings, visualMode: item.key });
+                  }}
                   className={`cursor-pointer rounded-2xl p-3 text-left transition ${
                     visualMode === item.key
                       ? "bg-white/16 ring-1 ring-teal-300/50"
@@ -287,11 +295,52 @@ export function SettingsModal() {
                   if (!isTauriEnv()) return;
                   const updated = await settingsApi.clearAudioCache();
                   setCache(updated);
+                  showToast("已清理本地音频缓存", "success");
                 }}
                 className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85 transition hover:bg-rose-500/25 hover:text-rose-200"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 清理缓存
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
+              <div>
+                <p className="font-semibold text-white">记住上次播放队列与进度（断点续播）</p>
+                <p className="text-xs text-white/50">
+                  仅保存在本机应用目录、绝不上传；关闭后会立即清除本地播放记录
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.persistPlaybackState}
+                onChange={(e) =>
+                  void persist({
+                    ...settings,
+                    persistPlaybackState: e.target.checked,
+                  })
+                }
+                className="h-4 w-4 cursor-pointer accent-teal-400"
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
+              <div>
+                <p className="font-semibold text-white">本地播放记录隐私清理</p>
+                <p className="text-xs text-white/50">
+                  立即删除本机保存的上次队列、音量与进度记录
+                </p>
+              </div>
+              <button
+                onClick={async () => {
+                  if (!isTauriEnv()) return;
+                  await playerApi.clearPersistedPlaybackState();
+                  showToast("已清除本地播放记录", "success");
+                }}
+                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85 transition hover:bg-rose-500/25 hover:text-rose-200"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                清除记录
               </button>
             </div>
           </section>

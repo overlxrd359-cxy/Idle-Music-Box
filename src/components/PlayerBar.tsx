@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronUp,
   Ghost,
@@ -13,6 +13,7 @@ import {
   SkipBack,
   SkipForward,
   SlidersHorizontal,
+  Volume1,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -59,6 +60,40 @@ export function PlayerBar() {
   const [draggingPos, setDraggingPos] = useState<number | null>(null);
   const [hoverPercent, setHoverPercent] = useState<number | null>(null);
   const [showCrossfade, setShowCrossfade] = useState(false);
+  const [showVolume, setShowVolume] = useState(false);
+  const [lastNonZeroVol, setLastNonZeroVol] = useState(0.8);
+  const popoverAreaRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (volume > 0.01) {
+      setLastNonZeroVol(volume);
+    }
+  }, [volume]);
+
+  useEffect(() => {
+    if (!showCrossfade && !showVolume) return;
+    const onOutsideClick = (e: MouseEvent) => {
+      if (
+        popoverAreaRef.current &&
+        !popoverAreaRef.current.contains(e.target as Node)
+      ) {
+        setShowCrossfade(false);
+        setShowVolume(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowCrossfade(false);
+        setShowVolume(false);
+      }
+    };
+    window.addEventListener("mousedown", onOutsideClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onOutsideClick);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [showCrossfade, showVolume]);
 
   const displayPos = draggingPos ?? positionSecs;
   const progressPct = Math.min(100, Math.max(0, (displayPos / durationSecs) * 100));
@@ -253,8 +288,11 @@ export function PlayerBar() {
           </div>
         </div>
 
-        {/* Right: Scrobble Status Dot + Crossfade Popover + Queue + Volume + Stealth */}
-        <div className="relative flex w-[32%] items-center justify-end gap-2">
+        {/* Right: Scrobble Status Dot + Crossfade Popover + Queue + Vertical Volume Popover + Stealth */}
+        <div
+          ref={popoverAreaRef}
+          className="relative flex w-[32%] items-center justify-end gap-1.5"
+        >
           <div
             title={
               scrobbleStatus.syncedCount > 0
@@ -276,10 +314,14 @@ export function PlayerBar() {
                 : "SYNC"}
             </span>
           </div>
+
           {/* Crossfade quick control */}
           <div className="relative">
             <button
-              onClick={() => setShowCrossfade((v) => !v)}
+              onClick={() => {
+                setShowVolume(false);
+                setShowCrossfade((v) => !v);
+              }}
               title="连播过渡 (Gapless / Crossfade)"
               className={`flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-xs transition ${
                 showCrossfade
@@ -331,37 +373,95 @@ export function PlayerBar() {
             <ListMusic className="h-4 w-4" />
           </button>
 
-          {/* Volume */}
-          <div className="flex items-center gap-1.5">
+          {/* Compact Volume Button + Vertical Popover (NetEase native style) */}
+          <div
+            className="relative"
+            onWheel={(e) => {
+              e.preventDefault();
+              const delta = e.deltaY < 0 ? 0.05 : -0.05;
+              const next = Math.min(1, Math.max(0, Number((volume + delta).toFixed(2))));
+              setVolume(next);
+            }}
+          >
             <button
-              onClick={() => setVolume(volume > 0 ? 0 : 0.8)}
-              className="cursor-pointer p-1 text-slate-400 hover:text-white"
+              onClick={() => {
+                setShowCrossfade(false);
+                setShowVolume((v) => !v);
+              }}
+              title={`音量 ${Math.round(volume * 100)}%（点击展开 / 滚轮调节）`}
+              className={`cursor-pointer rounded-lg p-2 transition ${
+                showVolume
+                  ? "bg-indigo-500/25 text-indigo-200"
+                  : "text-slate-400 hover:bg-white/10 hover:text-white"
+              }`}
+              aria-label="音量调节"
             >
-              {volume === 0 ? (
+              {volume <= 0.001 ? (
                 <VolumeX className="h-4 w-4" />
+              ) : volume < 0.5 ? (
+                <Volume1 className="h-4 w-4" />
               ) : (
                 <Volume2 className="h-4 w-4" />
               )}
             </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={volume}
-              onChange={(e) => setVolume(Number(e.target.value))}
-              className="w-20 cursor-pointer accent-indigo-400"
-              aria-label="音量"
-            />
+
+            {showVolume && (
+              <div className="glass-panel absolute bottom-12 left-1/2 flex w-12 -translate-x-1/2 flex-col items-center gap-2.5 rounded-2xl py-3 shadow-2xl">
+                <span className="font-mono text-[10px] font-semibold text-white/75">
+                  {Math.round(volume * 100)}%
+                </span>
+
+                {/* Vertical Slider Track */}
+                <div className="relative flex h-28 w-6 items-center justify-center">
+                  <div className="relative h-full w-1.5 overflow-hidden rounded-full bg-white/14">
+                    <div
+                      className="absolute right-0 bottom-0 left-0 rounded-full bg-gradient-to-t from-indigo-400 via-sky-400 to-teal-300"
+                      style={{ height: `${Math.round(volume * 100)}%` }}
+                    />
+                  </div>
+                  <div
+                    className="pointer-events-none absolute left-1/2 h-3 w-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-white shadow-md ring-2 ring-teal-300/60"
+                    style={{ bottom: `${Math.round(volume * 100)}%` }}
+                  />
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={volume}
+                    onChange={(e) => setVolume(Number(e.target.value))}
+                    aria-label="音量"
+                    className="absolute h-6 w-28 -rotate-90 cursor-pointer opacity-0"
+                  />
+                </div>
+
+                <button
+                  onClick={() => setVolume(volume > 0.001 ? 0 : lastNonZeroVol || 0.8)}
+                  title={volume > 0.001 ? "静音" : "恢复音量"}
+                  className="cursor-pointer rounded-lg p-1 text-white/65 transition hover:bg-white/10 hover:text-white"
+                >
+                  {volume <= 0.001 ? (
+                    <VolumeX className="h-3.5 w-3.5 text-rose-300" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
-          <button
-            onClick={enterStealthMode}
-            title="一键进入潜行模式"
-            className="cursor-pointer rounded-lg p-2 text-slate-400 transition hover:bg-indigo-500/20 hover:text-indigo-200"
-          >
-            <Ghost className="h-4 w-4" />
-          </button>
+          <div className="group relative">
+            <button
+              onClick={enterStealthMode}
+              aria-label="潜行模式"
+              className="cursor-pointer rounded-lg p-2 text-slate-400 transition hover:bg-indigo-500/20 hover:text-teal-300"
+            >
+              <Ghost className="h-4 w-4" />
+            </button>
+            <div className="pointer-events-none absolute right-0 bottom-full z-40 mb-2 whitespace-nowrap rounded-lg border border-white/12 bg-slate-950/92 px-2.5 py-1 text-[11px] font-medium text-white/95 opacity-0 shadow-xl backdrop-blur-md transition duration-150 group-hover:opacity-100">
+              潜行模式
+            </div>
+          </div>
         </div>
       </div>
     </footer>

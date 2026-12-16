@@ -11,12 +11,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::cache::ensure_cached_audio;
-use super::crypto::weapi_encrypt;
+use super::crypto::{eapi_decrypt, eapi_encrypt, weapi_encrypt};
 use super::models::*;
 
 const NCM_BASE: &str = "https://music.163.com";
+const NCM_EAPI_BASE: &str = "https://interface.music.163.com";
 const DEFAULT_UA: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const EAPI_UA: &str =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 CloudMusic/0.1.1 NeteaseMusic/8.10.90";
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct PersistedSession {
@@ -89,6 +92,15 @@ impl NeteaseClient {
         let _ = save_session(&s);
     }
 
+    pub fn has_login_cookie(&self) -> bool {
+        self.session
+            .lock()
+            .cookies
+            .get("MUSIC_U")
+            .map(|v| !v.is_empty())
+            .unwrap_or(false)
+    }
+
     fn cookie_header(&self) -> (String, String) {
         let s = self.session.lock();
         let csrf = s.cookies.get("__csrf").cloned().unwrap_or_default();
@@ -149,6 +161,83 @@ impl NeteaseClient {
         let val: Value = serde_json::from_str(&text)
             .map_err(|e| anyhow!("Invalid NetEase JSON from {path}: {e}"))?;
         Ok(val)
+    }
+
+    /// Perform an encrypted `eapi` POST directly to interface.music.163.com (zero Node.js process).
+    /// `api_path` should start with `/api/...`, e.g. `/api/listen/together/room/create`.
+    pub async fn eapi_post(&self, api_path: &str, mut payload: Value) -> Result<Value> {
+        let (cookie_str, csrf, music_u) = {
+            let s = self.session.lock();
+            let csrf = s.cookies.get("__csrf").cloned().unwrap_or_default();
+            let music_u = s.cookies.get("MUSIC_U").cloned().unwrap_or_default();
+            let header = s
+                .cookies
+                .iter()
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect::<Vec<_>>()
+                .join("; ");
+            (header, csrf, music_u)
+        };
+
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let req_id = format!("{now_ms}_{:04}", (now_ms % 10000));
+
+        let eapi_header = json!({
+            "osver": "17.4",
+            "appver": "8.10.90",
+            "versioncode": "140",
+            "os": "ios",
+            "channel": "appstore",
+            "requestId": req_id,
+            "__csrf": csrf,
+            "MUSIC_U": music_u,
+            "e_r": false
+        });
+
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert(
+                "header".into(),
+                Value::String(serde_json::to_string(&eapi_header)?),
+            );
+            obj.insert("e_r".into(), Value::Bool(false));
+        }
+
+        let json_str = serde_json::to_string(&payload)?;
+        let params = eapi_encrypt(api_path, &json_str);
+        let eapi_route = api_path.trim_start_matches("/api/");
+        let url = format!("{NCM_EAPI_BASE}/eapi/{eapi_route}");
+
+        let resp = self
+            .http
+            .post(&url)
+            .header(USER_AGENT, EAPI_UA)
+            .header(REFERER, "https://music.163.com/")
+            .header(COOKIE, cookie_str)
+            .form(&[("params", params)])
+            .send()
+            .await?;
+
+        self.absorb_set_cookies(resp.headers());
+        let raw_bytes = resp.bytes().await?;
+
+        if let Ok(val) = serde_json::from_slice::<Value>(&raw_bytes) {
+            return Ok(val);
+        }
+
+        if let Some(decrypted) = eapi_decrypt(&raw_bytes) {
+            let val: Value = serde_json::from_slice(&decrypted)
+                .map_err(|e| anyhow!("Invalid decrypted EAPI JSON from {api_path}: {e}"))?;
+            return Ok(val);
+        }
+
+        let preview = String::from_utf8_lossy(&raw_bytes);
+        Err(anyhow!(
+            "Unexpected EAPI response from {api_path}: {}",
+            &preview[..preview.len().min(180)]
+        ))
     }
 
     // ---------- Auth & QR Login ----------

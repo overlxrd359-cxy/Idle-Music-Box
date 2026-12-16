@@ -109,6 +109,8 @@ export interface AppSettingsDto {
   detectFullscreen: boolean;
   gameProcesses: string[];
   defaultCrossfadeSecs: number;
+  persistPlaybackState: boolean;
+  visualMode: string;
 }
 
 export interface PlatformInfoDto {
@@ -121,6 +123,25 @@ export interface CacheStatsDto {
   fileCount: number;
   totalBytes: number;
   maxBytes: number;
+}
+
+export interface ListenTogetherMemberDto {
+  userId: number;
+  nickname: string;
+  avatarUrl: string;
+  isCreator: boolean;
+}
+
+export interface ListenTogetherStateDto {
+  inRoom: boolean;
+  roomId: string | null;
+  creatorId: number | null;
+  inviterId: number | null;
+  status: string;
+  shareUrl: string | null;
+  members: ListenTogetherMemberDto[];
+  lastSyncAtMs: number | null;
+  lastError: string | null;
 }
 
 export const isTauriEnv = () =>
@@ -141,6 +162,20 @@ export const playerApi = {
       startIndex,
       sourceId: sourceId ?? null,
     }),
+  playNextNetease: (track: NeteaseTrackDto, sourceId?: number | null) =>
+    invoke<PlayerSnapshot>("play_next_netease", {
+      track,
+      sourceId: sourceId ?? null,
+    }),
+  enqueueNetease: (track: NeteaseTrackDto, sourceId?: number | null) =>
+    invoke<PlayerSnapshot>("enqueue_netease", {
+      track,
+      sourceId: sourceId ?? null,
+    }),
+  removeFromQueue: (index: number) =>
+    invoke<PlayerSnapshot>("remove_from_queue", { index }),
+  clearPersistedPlaybackState: () =>
+    invoke<void>("clear_persisted_playback_state"),
   playIndex: (index: number) =>
     invoke<PlayerSnapshot>("play_index", { index }),
   togglePlay: () => invoke<PlayerSnapshot>("toggle_play"),
@@ -225,4 +260,13 @@ export const settingsApi = {
   getPlatformInfo: () => invoke<PlatformInfoDto>("get_platform_info"),
   getCacheStats: () => invoke<CacheStatsDto>("get_cache_stats"),
   clearAudioCache: () => invoke<CacheStatsDto>("clear_audio_cache"),
+};
+
+export const listenTogetherApi = {
+  getState: () => invoke<ListenTogetherStateDto>("listen_together_state"),
+  createRoom: () => invoke<ListenTogetherStateDto>("listen_together_create"),
+  joinRoom: (inviteInput: string) =>
+    invoke<ListenTogetherStateDto>("listen_together_join", { inviteInput }),
+  attachExisting: () => invoke<ListenTogetherStateDto>("listen_together_attach"),
+  leaveRoom: () => invoke<ListenTogetherStateDto>("listen_together_leave"),
 };

@@ -21,6 +21,10 @@ export function useUnifiedPlayback() {
   const rustCycleMode = usePlayerStore((s) => s.cyclePlayMode);
   const rustPlayIndex = usePlayerStore((s) => s.playIndex);
   const rustPlayNeteaseQueue = usePlayerStore((s) => s.playNeteaseQueue);
+  const rustPlayNextNetease = usePlayerStore((s) => s.playNextNetease);
+  const rustEnqueueNetease = usePlayerStore((s) => s.enqueueNetease);
+  const rustRemoveFromQueue = usePlayerStore((s) => s.removeFromQueue);
+  const rustClearQueue = usePlayerStore((s) => s.clearQueue);
   const rustToggleLike = usePlayerStore((s) => s.toggleLike);
   const rustPickFiles = usePlayerStore((s) => s.pickAndAddFiles);
   const rustEnterStealth = usePlayerStore((s) => s.enterStealthMode);
@@ -104,6 +108,16 @@ export function useUnifiedPlayback() {
     void rustPlayNeteaseQueue(tracks, startIndex, sourceId);
   };
 
+  const playNextNetease = (track: NeteaseTrackDto, sourceId?: number | null) => {
+    app.clearDemoActive();
+    void rustPlayNextNetease(track, sourceId);
+  };
+
+  const enqueueNetease = (track: NeteaseTrackDto, sourceId?: number | null) => {
+    app.clearDemoActive();
+    void rustEnqueueNetease(track, sourceId);
+  };
+
   const playTrack = (track: MusicTrack, queueIds?: string[]) => {
     if (track.localPath || track.neteaseId) {
       const idx = rustSnap.queue.findIndex((q) => q.id === track.id);
@@ -177,8 +191,14 @@ export function useUnifiedPlayback() {
     stealthCount: rustSnap.stealthCount,
     scrobbleStatus: rustSnap.scrobbleStatus,
     rustQueue: rustSnap.queue,
+    rustCurrentIndex: rustSnap.currentIndex,
     playTrack,
     playNeteaseTracks,
+    playNextNetease,
+    enqueueNetease,
+    removeFromQueue: rustRemoveFromQueue,
+    clearQueue: rustClearQueue,
+    playRustIndex: rustPlayIndex,
     togglePlay,
     next,
     prev,
