@@ -111,6 +111,7 @@ export interface AppSettingsDto {
   defaultCrossfadeSecs: number;
   persistPlaybackState: boolean;
   visualMode: string;
+  auroraAudioReactive: boolean;
   autoCheckUpdates: boolean;
   lastUpdateCheckMs: number;
 }
@@ -194,10 +195,9 @@ export const playerApi = {
   prevTrack: () => invoke<PlayerSnapshot>("prev_track"),
   seekTrack: (seconds: number) =>
     invoke<PlayerSnapshot>("seek_track", { seconds }),
-  setVolume: (volume: number) =>
-    invoke<PlayerSnapshot>("set_volume", { volume }),
+  setVolume: (volume: number) => invoke<number>("set_volume", { volume }),
   setCrossfade: (seconds: number) =>
-    invoke<PlayerSnapshot>("set_crossfade", { seconds }),
+    invoke<number>("set_crossfade", { seconds }),
   setPlayMode: (mode: PlayMode) =>
     invoke<PlayerSnapshot>("set_play_mode", { mode }),
   toggleLike: (trackId: string) =>

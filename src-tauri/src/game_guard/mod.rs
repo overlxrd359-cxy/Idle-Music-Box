@@ -1,10 +1,11 @@
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 #[cfg(target_os = "windows")]
 use std::time::Duration;
 
-use parking_lot::Mutex;
+use parking_lot::{Condvar, Mutex};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 #[cfg(target_os = "windows")]
@@ -32,6 +33,9 @@ pub struct AppSettings {
     pub persist_playback_state: bool,
     #[serde(default = "default_visual_mode")]
     pub visual_mode: String,
+    /// Opt-in aurora audio reactivity (strictly FALSE by default for calm visuals).
+    #[serde(default)]
+    pub aurora_audio_reactive: bool,
     /// Opt-in startup update check (strictly FALSE by default: zero silent network requests).
     #[serde(default)]
     pub auto_check_updates: bool,
@@ -60,6 +64,7 @@ impl Default for AppSettings {
             default_crossfade_secs: 3.0,
             persist_playback_state: true,
             visual_mode: default_visual_mode(),
+            aurora_audio_reactive: false,
             auto_check_updates: false,
             last_update_check_ms: 0,
         }
@@ -74,9 +79,64 @@ pub struct PlatformInfo {
     pub last_auto_stealth_reason: Option<String>,
 }
 
+/// Pure state transition for one Game Guard polling tick (unit-testable across all OSes).
+#[cfg(any(target_os = "windows", test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuardTickState {
+    pub was_in_game: bool,
+    pub manual_wake_override: bool,
+}
+
+#[cfg(any(target_os = "windows", test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuardAction {
+    None,
+    TriggerAutoStealth,
+}
+
+#[cfg(any(target_os = "windows", test))]
+pub fn evaluate_guard_step(
+    state: GuardTickState,
+    game_detected: bool,
+) -> (GuardTickState, GuardAction) {
+    if game_detected {
+        if state.manual_wake_override {
+            // Respect user's explicit wake-up during the current game session.
+            (
+                GuardTickState {
+                    was_in_game: true,
+                    manual_wake_override: true,
+                },
+                GuardAction::None,
+            )
+        } else if !state.was_in_game {
+            (
+                GuardTickState {
+                    was_in_game: true,
+                    manual_wake_override: false,
+                },
+                GuardAction::TriggerAutoStealth,
+            )
+        } else {
+            (state, GuardAction::None)
+        }
+    } else {
+        // No game active: re-arm auto-stealth for the next game session.
+        (
+            GuardTickState {
+                was_in_game: false,
+                manual_wake_override: false,
+            },
+            GuardAction::None,
+        )
+    }
+}
+
 pub struct GameGuard {
     settings: Mutex<AppSettings>,
+    settings_cvar: Condvar,
     last_reason: Mutex<Option<String>>,
+    manual_wake_override: AtomicBool,
 }
 
 impl GameGuard {
@@ -84,7 +144,9 @@ impl GameGuard {
         let initial = load_settings().unwrap_or_default();
         let guard = Arc::new(Self {
             settings: Mutex::new(initial),
+            settings_cvar: Condvar::new(),
             last_reason: Mutex::new(None),
+            manual_wake_override: AtomicBool::new(false),
         });
 
         #[cfg(target_os = "windows")]
@@ -95,13 +157,35 @@ impl GameGuard {
                 .spawn(move || {
                     let mut was_in_game = false;
                     loop {
+                        let cfg = {
+                            let mut s = guard_clone.settings.lock();
+                            // Park with zero wakeups while auto-stealth is turned off.
+                            while !s.auto_stealth_on_game {
+                                was_in_game = false;
+                                guard_clone
+                                    .manual_wake_override
+                                    .store(false, Ordering::Release);
+                                guard_clone.settings_cvar.wait(&mut s);
+                            }
+                            s.clone()
+                        };
+
                         std::thread::sleep(Duration::from_secs(3));
 
-                        let cfg = guard_clone.settings.lock().clone();
-                        if !cfg.auto_stealth_on_game {
-                            was_in_game = false;
-                            continue;
-                        }
+                        // Re-check after sleep in case user toggled it off
+                        let cfg = {
+                            let s = guard_clone.settings.lock();
+                            if !s.auto_stealth_on_game {
+                                continue;
+                            }
+                            if s.detect_fullscreen != cfg.detect_fullscreen
+                                || s.game_processes != cfg.game_processes
+                            {
+                                s.clone()
+                            } else {
+                                cfg
+                            }
+                        };
 
                         // Only scan when the main WebView window is actually alive
                         if app.get_webview_window(tray::MAIN_WINDOW_LABEL).is_none() {
@@ -109,15 +193,26 @@ impl GameGuard {
                         }
 
                         let reason = detect_windows_game(&cfg);
-                        if let Some(r) = reason {
-                            if !was_in_game {
+                        let manual = guard_clone.manual_wake_override.load(Ordering::Acquire);
+                        let (next_state, action) = evaluate_guard_step(
+                            GuardTickState {
+                                was_in_game,
+                                manual_wake_override: manual,
+                            },
+                            reason.is_some(),
+                        );
+
+                        was_in_game = next_state.was_in_game;
+                        guard_clone
+                            .manual_wake_override
+                            .store(next_state.manual_wake_override, Ordering::Release);
+
+                        if action == GuardAction::TriggerAutoStealth {
+                            if let Some(r) = reason {
                                 log::info!("Game Guard triggered auto-stealth: {r}");
                                 *guard_clone.last_reason.lock() = Some(r);
                                 tray::enter_stealth_mode(&app);
-                                was_in_game = true;
                             }
-                        } else {
-                            was_in_game = false;
                         }
                     }
                 })
@@ -130,6 +225,13 @@ impl GameGuard {
         guard
     }
 
+    /// Called whenever the user explicitly opens or wakes the main window (tray click,
+    /// global hotkey, or re-launching the desktop shortcut). Prevents Game Guard from
+    /// immediately kicking the window back into stealth while the current game is running.
+    pub fn mark_manual_wake(&self) {
+        self.manual_wake_override.store(true, Ordering::Release);
+    }
+
     pub fn get_settings(&self) -> AppSettings {
         self.settings.lock().clone()
     }
@@ -138,6 +240,7 @@ impl GameGuard {
         let mut s = self.settings.lock();
         *s = next.clone();
         let _ = save_settings(&s);
+        self.settings_cvar.notify_one();
         next
     }
 
@@ -228,4 +331,53 @@ fn detect_windows_game(cfg: &AppSettings) -> Option<String> {
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guard_triggers_stealth_on_new_game_but_respects_manual_wake() {
+        let init = GuardTickState {
+            was_in_game: false,
+            manual_wake_override: false,
+        };
+
+        // 1. Game starts while window is open -> triggers auto-stealth once
+        let (s1, act1) = evaluate_guard_step(init, true);
+        assert_eq!(act1, GuardAction::TriggerAutoStealth);
+        assert!(s1.was_in_game);
+
+        // 2. Subsequent tick while same game runs -> does not re-trigger
+        let (_s2, act2) = evaluate_guard_step(s1, true);
+        assert_eq!(act2, GuardAction::None);
+
+        // 3. User entered stealth manually before game (was_in_game=false), then wakes window during game
+        let manual_woke = GuardTickState {
+            was_in_game: false,
+            manual_wake_override: true,
+        };
+        let (s3, act3) = evaluate_guard_step(manual_woke, true);
+        assert_eq!(act3, GuardAction::None);
+        assert!(s3.was_in_game);
+        assert!(s3.manual_wake_override);
+
+        // 4. Game exits -> override clears and auto-stealth re-arms
+        let (s4, act4) = evaluate_guard_step(s3, false);
+        assert_eq!(act4, GuardAction::None);
+        assert!(!s4.was_in_game);
+        assert!(!s4.manual_wake_override);
+
+        // 5. Next game starts -> auto-stealth triggers cleanly again
+        let (_, act5) = evaluate_guard_step(s4, true);
+        assert_eq!(act5, GuardAction::TriggerAutoStealth);
+    }
+
+    #[test]
+    fn default_settings_disable_audio_reactive_aurora_and_auto_update() {
+        let s = AppSettings::default();
+        assert!(!s.aurora_audio_reactive);
+        assert!(!s.auto_check_updates);
+    }
 }

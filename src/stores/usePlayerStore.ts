@@ -69,6 +69,33 @@ const DEFAULT_SNAPSHOT: PlayerSnapshot = {
 
 const MODE_ORDER: PlayMode[] = ["repeatAll", "sequence", "repeatOne", "shuffle"];
 
+// Lightweight trailing-edge throttler for 0ms optimistic slider dragging
+let pendingVolume: number | null = null;
+let volumeTimer: ReturnType<typeof setTimeout> | null = null;
+let lastVolumeSentAt = 0;
+
+let pendingCrossfade: number | null = null;
+let crossfadeTimer: ReturnType<typeof setTimeout> | null = null;
+let lastCrossfadeSentAt = 0;
+
+const SLIDER_IPC_THROTTLE_MS = 25;
+
+function flushVolumeIpc(value: number) {
+  lastVolumeSentAt = Date.now();
+  pendingVolume = null;
+  if (isTauriEnv()) {
+    void playerApi.setVolume(value).catch(() => {});
+  }
+}
+
+function flushCrossfadeIpc(value: number) {
+  lastCrossfadeSentAt = Date.now();
+  pendingCrossfade = null;
+  if (isTauriEnv()) {
+    void playerApi.setCrossfade(value).catch(() => {});
+  }
+}
+
 export const usePlayerStore = create<PlayerStore>((set, get) => ({
   snapshot: DEFAULT_SNAPSHOT,
   energy: { bass: 0, rms: 0, peak: 0 },
@@ -183,13 +210,60 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   },
 
   setVolume: async (volume) => {
-    const snap = await playerApi.setVolume(volume);
-    set({ snapshot: snap });
+    const clamped = Math.min(1, Math.max(0, Number.isFinite(volume) ? volume : 0.8));
+    // Optimistic local state update: 0ms slider response with zero queue cloning
+    set((s) => ({
+      snapshot: { ...s.snapshot, volume: clamped },
+    }));
+
+    if (!isTauriEnv()) return;
+
+    const elapsed = Date.now() - lastVolumeSentAt;
+    if (elapsed >= SLIDER_IPC_THROTTLE_MS) {
+      if (volumeTimer !== null) {
+        clearTimeout(volumeTimer);
+        volumeTimer = null;
+      }
+      flushVolumeIpc(clamped);
+    } else {
+      pendingVolume = clamped;
+      if (volumeTimer === null) {
+        volumeTimer = setTimeout(() => {
+          volumeTimer = null;
+          if (pendingVolume !== null) {
+            flushVolumeIpc(pendingVolume);
+          }
+        }, SLIDER_IPC_THROTTLE_MS - elapsed);
+      }
+    }
   },
 
   setCrossfade: async (seconds) => {
-    const snap = await playerApi.setCrossfade(seconds);
-    set({ snapshot: snap });
+    const clamped = Math.min(8, Math.max(0, Number.isFinite(seconds) ? seconds : 3.0));
+    set((s) => ({
+      snapshot: { ...s.snapshot, crossfadeSecs: clamped },
+    }));
+
+    if (!isTauriEnv()) return;
+
+    const elapsed = Date.now() - lastCrossfadeSentAt;
+    if (elapsed >= SLIDER_IPC_THROTTLE_MS) {
+      if (crossfadeTimer !== null) {
+        clearTimeout(crossfadeTimer);
+        crossfadeTimer = null;
+      }
+      flushCrossfadeIpc(clamped);
+    } else {
+      pendingCrossfade = clamped;
+      if (crossfadeTimer === null) {
+        crossfadeTimer = setTimeout(() => {
+          crossfadeTimer = null;
+          if (pendingCrossfade !== null) {
+            flushCrossfadeIpc(pendingCrossfade);
+          }
+        }, SLIDER_IPC_THROTTLE_MS - elapsed);
+      }
+    }
   },
 
   cyclePlayMode: async () => {

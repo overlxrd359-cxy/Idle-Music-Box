@@ -5,6 +5,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+use crate::game_guard::GameGuard;
 use crate::netease::ListenTogetherManager;
 use crate::state::PlayerController;
 
@@ -32,6 +33,10 @@ pub fn enter_stealth_mode(app: &AppHandle) {
 
 /// Show the main window if alive, or recreate the WebView from scratch and hydrate state.
 pub fn show_or_recreate_main_window(app: &AppHandle) {
+    if let Some(guard) = app.try_state::<Arc<GameGuard>>() {
+        guard.mark_manual_wake();
+    }
+
     if let Some(win) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         let _ = win.show();
         let _ = win.unminimize();
@@ -72,7 +77,13 @@ pub fn show_or_recreate_main_window(app: &AppHandle) {
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let show_i = MenuItem::with_id(app, "show", "打开 Idle Music Box", true, None::<&str>)?;
-    let stealth_i = MenuItem::with_id(app, "stealth", "进入潜行模式 (销毁界面)", true, None::<&str>)?;
+    let stealth_i = MenuItem::with_id(
+        app,
+        "stealth",
+        "进入潜行模式 (销毁界面)",
+        true,
+        None::<&str>,
+    )?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let toggle_i = MenuItem::with_id(app, "toggle", "播放 / 暂停", true, None::<&str>)?;
     let prev_i = MenuItem::with_id(app, "prev", "上一首", true, None::<&str>)?;

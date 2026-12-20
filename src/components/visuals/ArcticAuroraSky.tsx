@@ -365,7 +365,9 @@ export function ArcticAuroraSky() {
       smoothTint[2] += (targetTint[2] - smoothTint[2]) * 0.025;
 
       const rustPlaying = usePlayerStore.getState().snapshot.isPlaying;
-      const targetBass = rustPlaying ? usePlayerStore.getState().energy.bass : 0.05;
+      const audioReactive = useAppStore.getState().auroraAudioReactive;
+      const targetBass =
+        audioReactive && rustPlaying ? usePlayerStore.getState().energy.bass : 0.05;
       smoothBass += (targetBass - smoothBass) * 0.08;
 
       gl.uniform2f(resLoc, canvas.width, canvas.height);

@@ -45,6 +45,7 @@ export function App() {
   const canGoForward = useAppStore((s) => s.canGoForward());
   const visualMode = useAppStore((s) => s.visualMode);
   const setVisualMode = useAppStore((s) => s.setVisualMode);
+  const setAuroraAudioReactive = useAppStore((s) => s.setAuroraAudioReactive);
   const setWindowFocused = useAppStore((s) => s.setWindowFocused);
   const setLyricsOpen = useAppStore((s) => s.setLyricsOpen);
   const setQueueOpen = useAppStore((s) => s.setQueueOpen);
@@ -78,6 +79,7 @@ export function App() {
           ) {
             setVisualMode(cfg.visualMode as VisualMode);
           }
+          setAuroraAudioReactive(Boolean(cfg.auroraAudioReactive));
         })
         .catch(() => {});
     }
@@ -85,7 +87,15 @@ export function App() {
       cleanupPlayer?.();
       cleanupLt?.();
     };
-  }, [initRustPlayer, initListenTogether, initNetease, setVisualMode, loadAppVersion, checkUpdates]);
+  }, [
+    initRustPlayer,
+    initListenTogether,
+    initNetease,
+    setVisualMode,
+    setAuroraAudioReactive,
+    loadAppVersion,
+    checkUpdates,
+  ]);
 
   // Freeze WebGL2 aurora & meteors to 0fps when window loses focus
   useEffect(() => {
@@ -204,9 +214,9 @@ export function App() {
 
       <PlayerBar />
 
+      <LyricsStageModal />
       <QueueDrawer />
       <AddToPlaylistModal />
-      <LyricsStageModal />
       <QrLoginModal />
       <SettingsModal />
       <ListenTogetherModal />

@@ -70,7 +70,7 @@ export function QueueDrawer() {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-black/35"
+      className="fixed inset-0 z-50 flex justify-end bg-black/35"
       onClick={() => setQueueOpen(false)}
     >
       <aside

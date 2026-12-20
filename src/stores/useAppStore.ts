@@ -40,6 +40,8 @@ interface AppStore {
   visualMode: VisualMode;
   setVisualMode: (mode: VisualMode) => void;
   cycleVisualMode: () => void;
+  auroraAudioReactive: boolean;
+  setAuroraAudioReactive: (enabled: boolean) => void;
   isWindowFocused: boolean;
   setWindowFocused: (focused: boolean) => void;
   activeAurora: AuroraPalette;
@@ -113,6 +115,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const next = VISUAL_ORDER[(VISUAL_ORDER.indexOf(cur) + 1) % VISUAL_ORDER.length];
     set({ visualMode: next });
   },
+  auroraAudioReactive: false,
+  setAuroraAudioReactive: (auroraAudioReactive) => set({ auroraAudioReactive }),
   isWindowFocused: true,
   setWindowFocused: (isWindowFocused) => set({ isWindowFocused }),
   activeAurora: DEFAULT_AURORA,

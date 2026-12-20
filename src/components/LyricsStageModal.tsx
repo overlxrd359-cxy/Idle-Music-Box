@@ -1,33 +1,46 @@
 import { useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ChevronDown,
+  Copy,
   Ghost,
   Heart,
   Languages,
   Layers,
+  ListMusic,
   ListPlus,
+  Minus,
   Pause,
   Play,
   SkipBack,
   SkipForward,
+  Square,
   Type,
+  X,
 } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
 import { ArtistLinks } from "@/components/ArtistLinks";
+import {
+  CrossfadeControlPopover,
+  PlayModeButton,
+  VolumeControlPopover,
+} from "@/components/PlaybackControlPopovers";
+import { isTauriEnv } from "@/lib/tauri";
+import { findActiveLyricIndex, formatTime } from "@/lib/format";
 import { useAppStore } from "@/stores/useAppStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 
-function formatTime(secs: number): string {
-  if (!Number.isFinite(secs) || secs < 0) return "0:00";
-  const m = Math.floor(secs / 60);
-  const s = Math.floor(secs % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
+function detectIsMac(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Mac|iPod|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 }
 
 export function LyricsStageModal() {
   const isLyricsOpen = useAppStore((s) => s.isLyricsOpen);
   const setLyricsOpen = useAppStore((s) => s.setLyricsOpen);
+  const isQueueOpen = useAppStore((s) => s.isQueueOpen);
+  const setQueueOpen = useAppStore((s) => s.setQueueOpen);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const tracks = useAppStore((s) => s.tracks);
 
@@ -37,13 +50,18 @@ export function LyricsStageModal() {
     positionSecs,
     durationSecs,
     isLiked,
-    energy,
+    volume,
+    crossfadeSecs,
+    playMode,
     usingRust,
     rustQueue,
     togglePlay,
     next,
     prev,
     seek,
+    setVolume,
+    setCrossfade,
+    cyclePlayMode,
     playTrack,
     toggleCurrentLike,
     enterStealthMode,
@@ -53,7 +71,16 @@ export function LyricsStageModal() {
   const [showTranslation, setShowTranslation] = useState(true);
   const [fontScale, setFontScale] = useState<"sm" | "md" | "lg">("md");
   const [draggingPos, setDraggingPos] = useState<number | null>(null);
+  const [showCrossfade, setShowCrossfade] = useState(false);
+  const [showVolume, setShowVolume] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
+
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
+  const popoverAreaRef = useRef<HTMLDivElement | null>(null);
+
+  const inTauri = isTauriEnv();
+  const isMac = detectIsMac();
+  const showWinControls = inTauri && !isMac;
 
   const lyrics = currentTrack?.lyrics ?? [
     { time: 0, text: "纯音乐 / 暂无歌词", subText: "静享旋律与极光夜色" },
@@ -67,10 +94,7 @@ export function LyricsStageModal() {
         ? "text-2xl sm:text-[34px]"
         : "text-xl sm:text-[28px]";
 
-  let activeLyricIdx = 0;
-  for (let i = 0; i < lyrics.length; i++) {
-    if (positionSecs >= lyrics[i].time) activeLyricIdx = i;
-  }
+  const activeLyricIdx = findActiveLyricIndex(lyrics, positionSecs);
 
   useEffect(() => {
     if (isLyricsOpen) {
@@ -81,25 +105,87 @@ export function LyricsStageModal() {
     }
   }, [activeLyricIdx, isLyricsOpen]);
 
+  // Close popovers when clicking outside or closing modal
+  useEffect(() => {
+    if (!showCrossfade && !showVolume) return;
+    const onOutsideClick = (e: MouseEvent) => {
+      if (
+        popoverAreaRef.current &&
+        !popoverAreaRef.current.contains(e.target as Node)
+      ) {
+        setShowCrossfade(false);
+        setShowVolume(false);
+      }
+    };
+    window.addEventListener("mousedown", onOutsideClick);
+    return () => window.removeEventListener("mousedown", onOutsideClick);
+  }, [showCrossfade, showVolume]);
+
+  useEffect(() => {
+    if (!isLyricsOpen) {
+      setShowCrossfade(false);
+      setShowVolume(false);
+    }
+  }, [isLyricsOpen]);
+
+  useEffect(() => {
+    if (!showWinControls || !isLyricsOpen) return;
+    const win = getCurrentWindow();
+    let mounted = true;
+    const syncMax = () => {
+      win
+        .isMaximized()
+        .then((v) => {
+          if (mounted) setIsMaximized(v);
+        })
+        .catch(() => {});
+    };
+    syncMax();
+    window.addEventListener("resize", syncMax);
+    return () => {
+      mounted = false;
+      window.removeEventListener("resize", syncMax);
+    };
+  }, [showWinControls, isLyricsOpen]);
+
   if (!isLyricsOpen || !currentTrack) return null;
 
   const displayPos = draggingPos ?? positionSecs;
-  const breathScale = 1 + (usingRust ? energy.bass * 0.04 : 0);
+
+  const handleHeaderDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
+    if (!inTauri) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button, input, form, a")) return;
+    void getCurrentWindow().toggleMaximize();
+  };
 
   return (
     /* Translucent scrim lets the live WebGL2 Arctic Aurora + shooting stars shine right through! */
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#040711]/52 backdrop-blur-md">
-      {/* Top Action Bar */}
-      <div className="flex items-center justify-between px-10 py-6">
+    <div className="fixed inset-0 z-40 flex flex-col bg-[#040711]/52 backdrop-blur-md">
+      {/* Top Action Bar — draggable window titlebar matching Navbar on macOS & Windows */}
+      <header
+        data-tauri-drag-region
+        onDoubleClick={handleHeaderDoubleClick}
+        className={`flex h-16 shrink-0 items-center justify-between gap-3 ${
+          inTauri && isMac
+            ? "pl-[84px] pr-6"
+            : showWinControls
+              ? "pl-6 pr-2.5"
+              : "px-10"
+        }`}
+      >
         <button
           onClick={() => setLyricsOpen(false)}
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/8 text-white/80 backdrop-blur-md transition hover:bg-white/16 hover:text-white"
+          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/8 text-white/80 backdrop-blur-md transition hover:bg-white/16 hover:text-white"
           title="收起沉浸播放页 (Esc)"
         >
           <ChevronDown className="h-5 w-5" />
         </button>
 
-        <div className="flex items-center gap-2">
+        {/* Explicit flex-1 drag spacer so dragging works smoothly across the entire header */}
+        <div data-tauri-drag-region className="h-full flex-1" />
+
+        <div className="flex shrink-0 items-center gap-2">
           {hasTranslation && (
             <button
               onClick={() => setShowTranslation((v) => !v)}
@@ -150,17 +236,53 @@ export function LyricsStageModal() {
               潜行模式
             </div>
           </div>
+
+          {showWinControls && (
+            <div className="ml-1 flex items-center gap-0.5 border-l border-white/10 pl-2">
+              <button
+                onClick={() => void getCurrentWindow().minimize()}
+                title="最小化"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => {
+                  void getCurrentWindow()
+                    .toggleMaximize()
+                    .then(() => getCurrentWindow().isMaximized())
+                    .then(setIsMaximized);
+                }}
+                title={isMaximized ? "向下还原" : "最大化"}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
+              >
+                {isMaximized ? (
+                  <Copy className="h-3.5 w-3.5" />
+                ) : (
+                  <Square className="h-3 w-3" />
+                )}
+              </button>
+              <button
+                onClick={() => void getCurrentWindow().close()}
+                title="关闭窗口（进入潜行后台播放）"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-rose-500/80 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
-      </div>
+      </header>
 
       {/* Main Split Stage (supports 900px min desktop width cleanly via md:grid-cols-12) */}
       <div className="grid min-h-0 flex-1 grid-cols-1 items-center gap-8 px-8 pb-10 md:grid-cols-12 md:px-12">
-        {/* Left: Editorial Cover / 3D Coverflow + Controls */}
+        {/* Left: Editorial Cover / 3D Coverflow + Full Playback Controls */}
         <div className="flex flex-col items-center justify-center md:col-span-5 lg:col-span-6">
           {coverflowMode ? (
             <div className="w-full max-w-xl">
               <Coverflow3D
                 compact
+                activeItemId={currentTrack.id}
                 items={
                   usingRust && rustQueue.length > 0
                     ? rustQueue.map((q) => ({
@@ -214,10 +336,7 @@ export function LyricsStageModal() {
               />
             </div>
           ) : (
-            <div
-              className="relative h-72 w-72 transition-transform duration-150 sm:h-84 sm:w-84"
-              style={{ transform: `scale(${breathScale})` }}
-            >
+            <div className="relative h-72 w-72 sm:h-84 sm:w-84">
               <CoverArt
                 gradient={currentTrack.coverGradient}
                 coverUrl={currentTrack.coverUrl}
@@ -231,8 +350,8 @@ export function LyricsStageModal() {
             </div>
           )}
 
-          {/* Track Meta & Transport */}
-          <div className="mt-8 w-full max-w-sm">
+          {/* Track Meta, Seekbar, Transport & Utility Controls */}
+          <div className="mt-7 w-full max-w-sm">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="truncate text-2xl font-extrabold tracking-tight text-white">
@@ -255,6 +374,7 @@ export function LyricsStageModal() {
               <div className="flex items-center gap-1">
                 <button
                   onClick={toggleCurrentLike}
+                  title={isLiked ? "取消红心" : "喜欢这首歌"}
                   className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-rose-400"
                 >
                   <Heart
@@ -265,6 +385,7 @@ export function LyricsStageModal() {
                 </button>
                 <button
                   onClick={() => openAddToPlaylist(currentTrack)}
+                  title="添加到收藏歌单"
                   className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-white"
                 >
                   <ListPlus className="h-5 w-5" />
@@ -290,7 +411,14 @@ export function LyricsStageModal() {
                     setDraggingPos(null);
                   }
                 }}
+                onTouchEnd={() => {
+                  if (draggingPos !== null) {
+                    seek(draggingPos);
+                    setDraggingPos(null);
+                  }
+                }}
                 className="h-1 flex-1 cursor-pointer accent-teal-300"
+                aria-label="播放进度"
               />
               <span className="w-9 text-right font-mono text-[11px] text-white/50">
                 {formatTime(durationSecs)}
@@ -301,12 +429,14 @@ export function LyricsStageModal() {
             <div className="mt-5 flex items-center justify-center gap-7">
               <button
                 onClick={prev}
+                title="上一首"
                 className="cursor-pointer rounded-full p-2.5 text-white/80 transition hover:bg-white/10 hover:text-white"
               >
                 <SkipBack className="h-6 w-6" />
               </button>
               <button
                 onClick={togglePlay}
+                title={isPlaying ? "暂停" : "播放"}
                 className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 shadow-xl transition hover:scale-105"
               >
                 {isPlaying ? (
@@ -317,9 +447,51 @@ export function LyricsStageModal() {
               </button>
               <button
                 onClick={next}
+                title="下一首"
                 className="cursor-pointer rounded-full p-2.5 text-white/80 transition hover:bg-white/10 hover:text-white"
               >
                 <SkipForward className="h-6 w-6" />
+              </button>
+            </div>
+
+            {/* Playback Utility Controls: Play Mode + Crossfade + Volume + Queue */}
+            <div
+              ref={popoverAreaRef}
+              className="mt-4 flex items-center justify-center gap-2"
+            >
+              <PlayModeButton playMode={playMode} onCycle={cyclePlayMode} />
+
+              <CrossfadeControlPopover
+                crossfadeSecs={crossfadeSecs}
+                onChange={setCrossfade}
+                isOpen={showCrossfade}
+                align="center"
+                onToggle={() => {
+                  setShowVolume(false);
+                  setShowCrossfade((v) => !v);
+                }}
+              />
+
+              <VolumeControlPopover
+                volume={volume}
+                onChange={setVolume}
+                isOpen={showVolume}
+                onToggle={() => {
+                  setShowCrossfade(false);
+                  setShowVolume((v) => !v);
+                }}
+              />
+
+              <button
+                onClick={() => setQueueOpen(!isQueueOpen)}
+                title="播放队列"
+                className={`cursor-pointer rounded-lg p-2 transition ${
+                  isQueueOpen
+                    ? "bg-indigo-500/25 text-indigo-200"
+                    : "text-slate-400 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <ListMusic className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -349,7 +521,9 @@ export function LyricsStageModal() {
                       : "text-white/70 opacity-30 blur-[0.4px] hover:opacity-75 hover:blur-0"
                   }`}
                 >
-                  <p className={`${lyricFontClass} font-extrabold leading-snug tracking-tight`}>
+                  <p
+                    className={`${lyricFontClass} font-extrabold leading-snug tracking-tight`}
+                  >
                     {line.text}
                   </p>
                   {showTranslation && line.subText && (

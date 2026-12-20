@@ -42,6 +42,7 @@ const DEFAULT_SETTINGS: AppSettingsDto = {
   defaultCrossfadeSecs: 3.0,
   persistPlaybackState: true,
   visualMode: "full",
+  auroraAudioReactive: false,
   autoCheckUpdates: false,
   lastUpdateCheckMs: 0,
 };
@@ -51,6 +52,8 @@ export function SettingsModal() {
   const setOpen = useAppStore((s) => s.setSettingsOpen);
   const visualMode = useAppStore((s) => s.visualMode);
   const setVisualMode = useAppStore((s) => s.setVisualMode);
+  const auroraAudioReactive = useAppStore((s) => s.auroraAudioReactive);
+  const setAuroraAudioReactive = useAppStore((s) => s.setAuroraAudioReactive);
   const scrobble = usePlayerStore((s) => s.snapshot.scrobbleStatus);
   const stealthCount = usePlayerStore((s) => s.snapshot.stealthCount);
   const showToast = useToastStore((s) => s.showToast);
@@ -70,7 +73,10 @@ export function SettingsModal() {
   useEffect(() => {
     if (!isOpen || !isTauriEnv()) return;
     void Promise.all([
-      settingsApi.getSettings().then(setSettings),
+      settingsApi.getSettings().then((cfg) => {
+        setSettings(cfg);
+        setAuroraAudioReactive(Boolean(cfg.auroraAudioReactive));
+      }),
       settingsApi.getPlatformInfo().then(setPlatform),
       settingsApi.getCacheStats().then(setCache),
       neteaseApi.getCustomApiBase().then((v) => setCustomApi(v ?? "")),
@@ -111,7 +117,7 @@ export function SettingsModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       onClick={() => setOpen(false)}
     >
       <div
@@ -167,6 +173,27 @@ export function SettingsModal() {
                   <p className="mt-0.5 text-[11px] text-white/45">{item.desc}</p>
                 </button>
               ))}
+            </div>
+            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
+              <div>
+                <p className="font-semibold text-white">极光随音乐节奏律动</p>
+                <p className="text-xs text-white/50">
+                  开启后背景极光将随歌曲低频鼓点起伏；默认关闭以保持静谧柔和的视觉观感
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={auroraAudioReactive}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  setAuroraAudioReactive(enabled);
+                  void persist({
+                    ...settings,
+                    auroraAudioReactive: enabled,
+                  });
+                }}
+                className="h-4 w-4 cursor-pointer accent-teal-400"
+              />
             </div>
           </section>
 

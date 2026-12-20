@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
 import { useAppStore } from "@/stores/useAppStore";
@@ -17,22 +17,47 @@ export interface CoverflowItem {
 interface Coverflow3DProps {
   items: CoverflowItem[];
   initialIndex?: number;
+  /** When provided, automatically centers the matching item whenever it changes (e.g. track switch). */
+  activeItemId?: string;
   onPlayItem: (item: CoverflowItem) => void;
   onOpenItem?: (item: CoverflowItem) => void;
   compact?: boolean;
 }
 
+const WHEEL_COOLDOWN_MS = 110;
+const WHEEL_DELTA_THRESHOLD = 14;
+
 export function Coverflow3D({
   items,
   initialIndex = 0,
+  activeItemId,
   onPlayItem,
   onOpenItem,
   compact = false,
 }: Coverflow3DProps) {
-  const [activeIndex, setActiveIndex] = useState(
-    Math.min(Math.max(0, initialIndex), Math.max(0, items.length - 1)),
-  );
+  const [activeIndex, setActiveIndex] = useState(() => {
+    if (activeItemId) {
+      const found = items.findIndex((it) => it.id === activeItemId);
+      if (found >= 0) return found;
+    }
+    return Math.min(Math.max(0, initialIndex), Math.max(0, items.length - 1));
+  });
   const setActiveAurora = useAppStore((s) => s.setActiveAurora);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const itemsLenRef = useRef(items.length);
+  const lastWheelAtRef = useRef(0);
+
+  itemsLenRef.current = items.length;
+
+  // Automatically follow external active item switches (e.g. next/prev/auto-advance/Listen Together)
+  useEffect(() => {
+    if (!activeItemId) return;
+    const found = items.findIndex((it) => it.id === activeItemId);
+    if (found >= 0) {
+      setActiveIndex(found);
+    }
+    // Intentionally sync when activeItemId or list membership changes
+  }, [activeItemId, items.length]);
 
   const safeIndex =
     items.length === 0 ? 0 : Math.min(Math.max(0, activeIndex), items.length - 1);
@@ -47,6 +72,34 @@ export function Coverflow3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
+  // Native non-passive wheel listener: completely traps page scrolling while hovering Coverflow
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const len = itemsLenRef.current;
+      if (len <= 1) return;
+
+      const primaryDelta =
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(primaryDelta) < WHEEL_DELTA_THRESHOLD) return;
+
+      const now = performance.now();
+      if (now - lastWheelAtRef.current < WHEEL_COOLDOWN_MS) return;
+      lastWheelAtRef.current = now;
+
+      const delta = primaryDelta > 0 ? 1 : -1;
+      setActiveIndex((prev) => (prev + delta + len) % len);
+    };
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, []);
+
   const step = (delta: number) => {
     if (items.length === 0) return;
     setActiveIndex((prev) => (prev + delta + items.length) % items.length);
@@ -59,13 +112,9 @@ export function Coverflow3D({
 
   return (
     <div
+      ref={containerRef}
       className="relative flex flex-col items-center select-none"
-      onWheel={(e) => {
-        if (Math.abs(e.deltaY) > 15 || Math.abs(e.deltaX) > 15) {
-          e.preventDefault();
-          step(e.deltaY + e.deltaX > 0 ? 1 : -1);
-        }
-      }}
+      style={{ overscrollBehavior: "contain" }}
     >
       {/* Safe GPU-composited 3D perspective stage (compatible with macOS WKWebView & Windows WebView2) */}
       <div

@@ -131,9 +131,7 @@ impl PlayerController {
 
         if persist_enabled {
             if let Ok(saved) = load_persisted_state() {
-                engine.send(AudioCommand::SetVolume {
-                    volume: saved.volume.clamp(0.0, 1.0),
-                });
+                engine.set_volume(saved.volume.clamp(0.0, 1.0));
                 initial_mode = saved.play_mode;
 
                 // Filter out missing local files and clear transient NetEase cache paths
@@ -221,7 +219,7 @@ impl PlayerController {
                         let _ = win.emit("player://energy", &energy);
 
                         // Emit tiny progress tick (~48 bytes) instead of full queue snapshot every 200ms!
-                        if tick_count % 6 == 0 {
+                        if tick_count.is_multiple_of(6) {
                             let tick = ctrl_tick.progress_tick();
                             let _ = win.emit("player://tick", &tick);
                         }
@@ -255,7 +253,10 @@ impl PlayerController {
         let st = self.state.lock();
         let current_track = st.current_index.and_then(|i| st.queue.get(i).cloned());
         let engine_duration = self.engine.duration_secs();
-        let fallback_duration = current_track.as_ref().map(|t| t.duration_secs).unwrap_or(0.0);
+        let fallback_duration = current_track
+            .as_ref()
+            .map(|t| t.duration_secs)
+            .unwrap_or(0.0);
         let position_secs = if st.engine_loaded {
             self.engine.position_secs()
         } else {
@@ -370,9 +371,7 @@ impl PlayerController {
                 item
             })
             .collect();
-        let current_index = st
-            .current_index
-            .filter(|&i| i < queue.len());
+        let current_index = st.current_index.filter(|&i| i < queue.len());
         let position_secs = if st.engine_loaded {
             self.engine.position_secs()
         } else {
@@ -921,15 +920,14 @@ impl PlayerController {
         self.snapshot()
     }
 
-    pub fn set_volume(&self, volume: f32) -> PlayerSnapshot {
-        self.engine.send(AudioCommand::SetVolume { volume });
+    pub fn set_volume(&self, volume: f32) -> f32 {
+        let clamped = self.engine.set_volume(volume);
         self.mark_dirty();
-        self.snapshot()
+        clamped
     }
 
-    pub fn set_crossfade(&self, seconds: f32) -> PlayerSnapshot {
-        self.engine.send(AudioCommand::SetCrossfade { seconds });
-        self.snapshot()
+    pub fn set_crossfade(&self, seconds: f32) -> f32 {
+        self.engine.set_crossfade(seconds)
     }
 
     pub fn set_play_mode(self: &Arc<Self>, mode: PlayMode) -> PlayerSnapshot {
@@ -1096,7 +1094,7 @@ impl PlayerController {
             let mut st = self.state.lock();
             if let Some(sess) = st.listen_session.as_mut() {
                 // Only report genuine listening: >= 60s OR >= 2/3 of track duration (and >= 25s)
-                let threshold = (sess.duration_secs * 0.66).min(60.0).max(25.0);
+                let threshold = (sess.duration_secs * 0.66).clamp(25.0, 60.0);
                 if !sess.scrobbled && sess.accumulated_secs >= threshold {
                     sess.scrobbled = true;
                     Some((
@@ -1117,7 +1115,10 @@ impl PlayerController {
             let netease = Arc::clone(&self.netease);
             let app = self.app.clone();
             tauri::async_runtime::spawn(async move {
-                match netease.scrobble(track_id, source_id, played_secs, &title).await {
+                match netease
+                    .scrobble(track_id, source_id, played_secs, &title)
+                    .await
+                {
                     Ok(true) => {
                         log::info!("Scrobbled '{title}' ({played_secs}s) to NetEase Cloud Music");
                         if let Some(win) = app.get_webview_window("main") {
@@ -1194,6 +1195,83 @@ fn compute_next_index(st: &QueueState, is_manual: bool) -> Option<usize> {
                 }
                 Some(next)
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_track(id: &str) -> TrackItem {
+        TrackItem {
+            id: id.into(),
+            title: id.into(),
+            artist: "Artist".into(),
+            artists: vec![],
+            album: "Album".into(),
+            album_id: 0,
+            cover_url: String::new(),
+            path: String::new(),
+            duration_secs: 180.0,
+            sample_rate: 44100,
+            quality_tag: "HQ".into(),
+            liked: false,
+            netease_id: None,
+            source_id: None,
+            is_trial: false,
+        }
+    }
+
+    fn make_queue_state(
+        count: usize,
+        current_index: Option<usize>,
+        play_mode: PlayMode,
+    ) -> QueueState {
+        let queue = (0..count).map(|i| make_track(&format!("t-{i}"))).collect();
+        QueueState {
+            queue,
+            current_index,
+            play_mode,
+            stealth_count: 0,
+            listen_session: None,
+            engine_loaded: false,
+            resume_position_secs: None,
+            consecutive_resolve_failures: 0,
+        }
+    }
+
+    #[test]
+    fn compute_next_index_handles_all_play_modes_and_boundaries() {
+        // Empty queue always returns None
+        let empty = make_queue_state(0, None, PlayMode::RepeatAll);
+        assert_eq!(compute_next_index(&empty, false), None);
+        assert_eq!(compute_next_index(&empty, true), None);
+
+        // Sequence: stops at end on auto-advance, wraps on manual next
+        let seq_mid = make_queue_state(3, Some(1), PlayMode::Sequence);
+        assert_eq!(compute_next_index(&seq_mid, false), Some(2));
+        let seq_end = make_queue_state(3, Some(2), PlayMode::Sequence);
+        assert_eq!(compute_next_index(&seq_end, false), None);
+        assert_eq!(compute_next_index(&seq_end, true), Some(0));
+
+        // RepeatAll: wraps around on both auto and manual
+        let rep_all = make_queue_state(3, Some(2), PlayMode::RepeatAll);
+        assert_eq!(compute_next_index(&rep_all, false), Some(0));
+        assert_eq!(compute_next_index(&rep_all, true), Some(0));
+
+        // RepeatOne: repeats current on auto, advances on manual skip
+        let rep_one = make_queue_state(3, Some(1), PlayMode::RepeatOne);
+        assert_eq!(compute_next_index(&rep_one, false), Some(1));
+        assert_eq!(compute_next_index(&rep_one, true), Some(2));
+
+        // Shuffle: single track stays 0; multi-track never picks current index
+        let shuf_one = make_queue_state(1, Some(0), PlayMode::Shuffle);
+        assert_eq!(compute_next_index(&shuf_one, false), Some(0));
+        let shuf_many = make_queue_state(5, Some(2), PlayMode::Shuffle);
+        for _ in 0..30 {
+            let next = compute_next_index(&shuf_many, false).expect("non-empty");
+            assert!(next < 5 && next != 2);
         }
     }
 }
