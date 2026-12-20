@@ -8,7 +8,8 @@
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
-![Release](https://img.shields.io/badge/Release-v1.2.1-10B981?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v1.2.2-10B981?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-Native%20Audio%20%26%20API-DEA584?style=flat-square&logo=rust&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
@@ -41,10 +42,12 @@ Have you ever wanted to listen to your favorite NetEase Cloud Music playlists wh
 
 | Metric | Official / Electron Clients | Idle Music Box (Interactive) | Idle Music Box (Stealth / Gaming Mode) |
 | :--- | :--- | :--- | :--- |
-| **Background RAM** | ~350–650 MB | ~50–80 MB | **~10–15 MB** (WebView2 destroyed) |
+| **Background RAM** | ~350–650 MB | ~50–80 MB | **~10–15 MB*** (WebView2 destroyed) |
 | **Background GPU** | 2%–10% continuous | Auto-freezes to **0fps** on blur | **0%** (no browser process alive) |
 | **Node.js Sidecar** | Required (~50+ MB extra) | **None** (100% Pure Rust API) | **None** |
 | **Listening Time Sync** | Yes | Yes | **Yes** (runs natively in Rust) |
+
+*\*Typical Stealth Mode footprint observed during local/cached MP3 playback after destroying the WebView. Actual RSS varies by OS allocator, audio codec, and cache activity—measure on your own machine with [`scripts/bench-stealth.ps1`](./scripts/bench-stealth.ps1) (Windows) or [`scripts/bench-stealth.sh`](./scripts/bench-stealth.sh) (macOS).*
 
 ---
 
@@ -63,7 +66,7 @@ Have you ever wanted to listen to your favorite NetEase Cloud Music playlists wh
   - Supports mixing your **local lossless library** right alongside NetEase Cloud Music.
 
 ### 3. Native NetEase Cloud Music Integration (Zero Node.js)
-- **QR Code Login**: Pure Rust `weapi` encryption (`AES-128-CBC` + `RSA-1024`) with encrypted local session persistence—no Node.js proxy required.
+- **QR Code Login**: Pure Rust `weapi` encryption (`AES-128-CBC` + `RSA-1024`) with OS-protected local session encryption (**Windows DPAPI** / **macOS Keychain + AES-256-CBC-EtM**, falling back to `0o600` atomic files)—no Node.js proxy required.
 - **Complete Music Ecosystem**:
   - **Home**: Personalized `Welcome, {Username}`, Daily Tracks (full 30-song view), Personal FM, Recommended Playlists.
   - **Explore**: Category-filtered curated playlists.
@@ -76,7 +79,7 @@ Have you ever wanted to listen to your favorite NetEase Cloud Music playlists wh
 - **Stealth-Safe Listening Time Sync (Scrobble)**: Accurately counts genuine listening time in Rust and reports valid plays (≥ 60s or ≥ 2/3 duration) to NetEase Cloud Music—even while you're in a fullscreen game with the UI destroyed!
 
 ### 4. Avant-Garde Visual Craft
-- **Volumetric WebGL2 Arctic Aurora Sky**: 24-layer GLSL aurora curtain shader with distant polar ridge silhouette and gentle bass-reactive breathing.
+- **Volumetric WebGL2 Arctic Aurora Sky**: 24-layer GLSL aurora curtain shader with distant polar ridge silhouette and an optional bass-reactive toggle (off by default for calm visuals).
 - **5-Archetype Multi-Colored Meteor Shower**: Cascading waves of 4–8 distinct shooting stars (Glacier Starburst, Solar Ember, Aurora Ribbon, Prism Comet, Silver Lance) rendered with additive optical glow and particle sparks.
 - **YesPlayMusic-Inspired Minimalism & 3D Coverflow**: Borderless high-res artwork with cover-colored ambient shadows, optical dark frosted glass, and GPU-composited 3D Coverflow browsing.
 
@@ -137,7 +140,13 @@ pnpm tauri dev
 ```bash
 pnpm tauri build
 ```
-*(Pushing a `v*` tag also triggers `.github/workflows/build-windows.yml` to automatically build Windows NSIS `.exe` and `.msi` installers on GitHub Actions.)*
+*(Pushing a `v*` tag also triggers `.github/workflows/release.yml`—gated by CI checks—to automatically build Windows NSIS `.exe` / `.msi` and macOS Universal `.dmg` installers on GitHub Actions.)*
+
+---
+
+## License
+
+Licensed under the [MIT License](./LICENSE).
 
 ---
 

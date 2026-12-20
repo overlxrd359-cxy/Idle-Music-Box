@@ -8,7 +8,8 @@
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
-![Release](https://img.shields.io/badge/Release-v1.2.1-10B981?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v1.2.2-10B981?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-纯原生音频与协议-DEA584?style=flat-square&logo=rust&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
@@ -41,10 +42,12 @@
 
 | 对比维度 | 官方 / Electron 客户端 | Idle Music Box（打开界面） | Idle Music Box（潜行 / 游戏模式） |
 | :--- | :--- | :--- | :--- |
-| **后台内存占用** | ~350–650 MB | ~50–80 MB | **~10–15 MB**（彻底销毁 WebView2） |
+| **后台内存占用** | ~350–650 MB | ~50–80 MB | **~10–15 MB***（彻底销毁 WebView2） |
 | **后台显卡占用** | 2%–10% 持续渲染 | 窗口失焦立即 **0fps 冻结** | **0%**（无任何浏览器渲染进程） |
 | **Node.js 额外进程** | 需要（多占 50+ MB） | **零 Node 进程**（纯 Rust 直连） | **零 Node 进程** |
 | **网易云听歌时长同步** | 支持 | 支持 | **完整支持**（Rust 后台精准上报） |
+
+*\*为潜行销毁 WebView 后播放本地/缓存曲目时的典型参考区间，实际常驻内存随系统内存分配器与解码格式略有波动；可使用仓库自带的 [`scripts/bench-stealth.ps1`](./scripts/bench-stealth.ps1)（Windows）或 [`scripts/bench-stealth.sh`](./scripts/bench-stealth.sh)（macOS）在你的机器上复现 60 秒实测采样。*
 
 ---
 
@@ -63,7 +66,7 @@
   - 支持在音乐库直接导入本地音频，与网易云曲库无缝混播。
 
 ### 3. 原生接入网易云音乐（零 Node.js 依赖）
-- **手机扫码登录**：纯 Rust 原生加密请求，登录凭证仅安全保存在本机应用数据目录，下次启动自动静默登录。
+- **手机扫码登录**：纯 Rust 原生加密请求，登录凭证经由系统级保护加密落盘（**Windows DPAPI** / **macOS Keychain + AES-256-CBC-EtM**，不可用时回退至 `0o600` 原子写盘），下次启动自动静默登录。
 - **完整音乐体验**：
   - **首页**：个性化 `Welcome, {用户名}`、每日推荐（点击进入完整 30 首日推页）、私人 FM、推荐歌单。
   - **发现页**：按华语 / 欧美 / 日语 / 电子 / ACG / 游戏 / 轻音乐等分类浏览精选歌单。
@@ -76,7 +79,7 @@
 - **潜行级听歌时长同步（Scrobble）**：严格按真实播放时长统计（暂停不计时、防刷防风控），单曲真实播放满 ≥ 60 秒或 ≥ 2/3 时长自动同步至网易云听歌数与听歌时长——**即使在打游戏销毁界面期间也照常同步！**
 
 ### 4. 前卫极简美学与动态视觉
-- **WebGL2 北极极光夜空**：24 层体积感丝绸极光帷幕着色器 + 极地远山剪影，随音乐低频轻微呼吸。
+- **WebGL2 北极极光夜空**：24 层体积感丝绸极光帷幕着色器 + 极地远山剪影，支持在设置中按需开启「极光随音乐节奏律动」（默认关闭以保持静谧柔和观感）。
 - **5 种特色多彩流星雨**：每隔数秒随机划过 4–8 颗大小与特效各异的流星（冰晶星芒、鎏金余烬火流星、极光丝绸双尾、幻彩棱镜彗星、银白裂空流星），带加色光学光晕与脱落火星粒子。
 - **YesPlayMusic 风格排版 × 3D Coverflow**：去框化大留白布局、封面同色系底部弥散阴影、光学深色毛玻璃与丝滑 3D Coverflow 封面流。
 
@@ -137,7 +140,13 @@ pnpm tauri dev
 ```bash
 pnpm tauri build
 ```
-*(推送 `v*` 标签也会自动触发 GitHub Actions 中的 `.github/workflows/build-windows.yml`，在云端自动编译产出 Windows `.exe` 与 `.msi` 安装包。)*
+*(推送 `v*` 标签也会自动触发 GitHub Actions 中的 `.github/workflows/release.yml`，通过 CI 门禁后自动编译产出 Windows `.exe` / `.msi` 与 macOS Universal `.dmg` 安装包。)*
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](./LICENSE) 开源。
 
 ---
 
