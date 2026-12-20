@@ -1,6 +1,4 @@
 use std::collections::HashMap;
-use std::fs;
-use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, Result};
@@ -13,6 +11,7 @@ use serde_json::{json, Value};
 use super::cache::ensure_cached_audio;
 use super::crypto::{eapi_decrypt, eapi_encrypt, weapi_encrypt};
 use super::models::*;
+use super::session_store;
 
 const NCM_BASE: &str = "https://music.163.com";
 const NCM_EAPI_BASE: &str = "https://interface.music.163.com";
@@ -39,7 +38,7 @@ impl NeteaseClient {
             .timeout(std::time::Duration::from_secs(15))
             .build()?;
 
-        let mut persisted = load_session().unwrap_or_default();
+        let mut persisted = session_store::load_session::<PersistedSession>().unwrap_or_default();
         // Ensure standard PC/web baseline cookies exist
         persisted
             .cookies
@@ -60,11 +59,6 @@ impl NeteaseClient {
                 last_synced_at_ms: None,
             }),
         })
-    }
-
-    #[allow(dead_code)]
-    pub fn http(&self) -> &Client {
-        &self.http
     }
 
     pub fn scrobble_status(&self) -> ScrobbleStatus {
@@ -353,17 +347,10 @@ impl NeteaseClient {
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        Ok(arr
-            .iter()
-            .filter_map(|p| parse_playlist(p, None))
-            .collect())
+        Ok(arr.iter().filter_map(|p| parse_playlist(p, None)).collect())
     }
 
-    pub async fn get_top_playlists(
-        &self,
-        cat: &str,
-        limit: i64,
-    ) -> Result<Vec<NeteasePlaylist>> {
+    pub async fn get_top_playlists(&self, cat: &str, limit: i64) -> Result<Vec<NeteasePlaylist>> {
         let res = self
             .weapi_post(
                 "/weapi/playlist/list",
@@ -381,10 +368,7 @@ impl NeteaseClient {
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        Ok(arr
-            .iter()
-            .filter_map(|p| parse_playlist(p, None))
-            .collect())
+        Ok(arr.iter().filter_map(|p| parse_playlist(p, None)).collect())
     }
 
     // ---------- Library, Playlists & Favorites ----------
@@ -523,7 +507,10 @@ impl NeteaseClient {
     pub async fn get_user_record(&self, uid: i64, week_only: bool) -> Result<Vec<NeteaseTrack>> {
         let rtype = if week_only { 1 } else { 0 };
         let res = self
-            .weapi_post("/weapi/v1/play/record", json!({ "uid": uid, "type": rtype }))
+            .weapi_post(
+                "/weapi/v1/play/record",
+                json!({ "uid": uid, "type": rtype }),
+            )
             .await?;
         let key = if week_only { "weekData" } else { "allData" };
         let arr = res
@@ -583,7 +570,11 @@ impl NeteaseClient {
 
         let songs = r_songs
             .ok()
-            .and_then(|v| v.pointer("/result/songs").and_then(|x| x.as_array()).cloned())
+            .and_then(|v| {
+                v.pointer("/result/songs")
+                    .and_then(|x| x.as_array())
+                    .cloned()
+            })
             .unwrap_or_default()
             .iter()
             .filter_map(parse_track)
@@ -591,7 +582,11 @@ impl NeteaseClient {
 
         let artists = r_artists
             .ok()
-            .and_then(|v| v.pointer("/result/artists").and_then(|x| x.as_array()).cloned())
+            .and_then(|v| {
+                v.pointer("/result/artists")
+                    .and_then(|x| x.as_array())
+                    .cloned()
+            })
             .unwrap_or_default()
             .iter()
             .filter_map(parse_artist_card)
@@ -599,7 +594,11 @@ impl NeteaseClient {
 
         let albums = r_albums
             .ok()
-            .and_then(|v| v.pointer("/result/albums").and_then(|x| x.as_array()).cloned())
+            .and_then(|v| {
+                v.pointer("/result/albums")
+                    .and_then(|x| x.as_array())
+                    .cloned()
+            })
             .unwrap_or_default()
             .iter()
             .filter_map(parse_album_card)
@@ -607,7 +606,11 @@ impl NeteaseClient {
 
         let playlists = r_playlists
             .ok()
-            .and_then(|v| v.pointer("/result/playlists").and_then(|x| x.as_array()).cloned())
+            .and_then(|v| {
+                v.pointer("/result/playlists")
+                    .and_then(|x| x.as_array())
+                    .cloned()
+            })
             .unwrap_or_default()
             .iter()
             .filter_map(|p| parse_playlist(p, None))
@@ -860,22 +863,8 @@ impl NeteaseClient {
 
 // ---------- Helpers & Parsers ----------
 
-fn session_file_path() -> PathBuf {
-    let base = dirs::data_local_dir().unwrap_or_else(std::env::temp_dir);
-    let dir = base.join("idle-music-box");
-    let _ = fs::create_dir_all(&dir);
-    dir.join("netease_session.json")
-}
-
-fn load_session() -> Result<PersistedSession> {
-    let content = fs::read_to_string(session_file_path())?;
-    Ok(serde_json::from_str(&content)?)
-}
-
 fn save_session(session: &PersistedSession) -> Result<()> {
-    let text = serde_json::to_string_pretty(session)?;
-    fs::write(session_file_path(), text)?;
-    Ok(())
+    session_store::save_session(session)
 }
 
 fn ensure_https(url: &str) -> String {
@@ -1076,7 +1065,11 @@ fn parse_bilingual_lrc(lrc: &str, tlyric: &str) -> Vec<LyricLineDto> {
         })
         .collect();
 
-    lines.sort_by(|a, b| a.time.partial_cmp(&b.time).unwrap_or(std::cmp::Ordering::Equal));
+    lines.sort_by(|a, b| {
+        a.time
+            .partial_cmp(&b.time)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     lines
 }
 
@@ -1112,4 +1105,71 @@ fn parse_lrc_timestamp(tag: &str) -> Option<f64> {
     let mins: f64 = min_s.trim().parse().ok()?;
     let secs: f64 = sec_s.trim().parse().ok()?;
     Some(mins * 60.0 + secs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ensure_https_upgrades_http_only() {
+        assert_eq!(
+            ensure_https("http://p1.music.126.net/a.jpg"),
+            "https://p1.music.126.net/a.jpg"
+        );
+        assert_eq!(
+            ensure_https("https://p2.music.126.net/b.jpg"),
+            "https://p2.music.126.net/b.jpg"
+        );
+    }
+
+    #[test]
+    fn parse_track_handles_complete_and_missing_fields() {
+        let full = json!({
+            "id": 186016,
+            "name": "晴天",
+            "ar": [{"id": 6452, "name": "周杰伦"}],
+            "al": {"id": 18905, "name": "叶惠美", "picUrl": "http://p1.music.126.net/cover.jpg"},
+            "dt": 269000,
+            "fee": 1,
+            "sq": {"br": 999000}
+        });
+        let track = parse_track(&full).expect("valid track");
+        assert_eq!(track.id, 186016);
+        assert_eq!(track.title, "晴天");
+        assert_eq!(track.artist, "周杰伦");
+        assert_eq!(track.album, "叶惠美");
+        assert_eq!(track.cover_url, "https://p1.music.126.net/cover.jpg");
+        assert!((track.duration_secs - 269.0).abs() < 0.01);
+        assert_eq!(track.quality_tag, "SQ");
+
+        // Missing artist falls back cleanly; missing id/name returns None
+        let minimal = json!({"id": 42, "name": "Minimal"});
+        let t_min = parse_track(&minimal).expect("minimal track");
+        assert_eq!(t_min.artist, "Unknown Artist");
+        assert!(parse_track(&json!({"name": "No ID"})).is_none());
+        assert!(parse_track(&json!({"id": 1})).is_none());
+    }
+
+    #[test]
+    fn parse_bilingual_lrc_aligns_timestamps_and_sorts_multi_tag_lines() {
+        let lrc = "\
+[ti:Test Song]
+[00:12.50][01:02.00]Repeated chorus line
+[00:05.00]First line
+[00:08.00]   
+[bad]ignored";
+        let tlyric = "\
+[00:05.05]第一行翻译
+[00:12.50]副歌翻译";
+
+        let lines = parse_bilingual_lrc(lrc, tlyric);
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0].text, "First line");
+        assert_eq!(lines[0].sub_text.as_deref(), Some("第一行翻译"));
+        assert_eq!(lines[1].text, "Repeated chorus line");
+        assert_eq!(lines[1].sub_text.as_deref(), Some("副歌翻译"));
+        assert!((lines[2].time - 62.0).abs() < 1e-6);
+        assert!(lines[2].sub_text.is_none());
+    }
 }

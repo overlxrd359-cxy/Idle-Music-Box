@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use anyhow::{anyhow, Result};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{SampleFormat, Stream, StreamConfig};
-use crossbeam_channel::{bounded, Receiver, Sender};
+use cpal::{SampleFormat, StreamConfig};
+use crossbeam_channel::{bounded, Receiver, RecvTimeoutError, Sender};
 use ringbuf::traits::{Consumer, Observer, Producer, Split};
 use ringbuf::HeapRb;
 
@@ -20,15 +20,20 @@ const RING_BUFFER_FRAMES: usize = 8192;
 #[derive(Debug, Clone)]
 pub enum AudioCommand {
     /// Load and immediately play a track. If `fade_secs > 0.0` and already playing, smooth crossfades.
-    LoadAndPlay { path: String, fade_secs: f32 },
+    LoadAndPlay {
+        path: String,
+        fade_secs: f32,
+    },
     /// Preload the upcoming track into Deck B for seamless Gapless or Crossfade transition.
-    PreloadNext { path: Option<String> },
+    PreloadNext {
+        path: Option<String>,
+    },
     Play,
     Pause,
     Stop,
-    Seek { seconds: f64 },
-    SetVolume { volume: f32 },
-    SetCrossfade { seconds: f32 },
+    Seek {
+        seconds: f64,
+    },
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -73,86 +78,123 @@ impl SharedAtomics {
     }
 }
 
+/// Pure-Rust dual-deck audio engine.
+///
+/// The non-`Send` `cpal::Stream` is created, owned, and dropped exclusively on the
+/// dedicated `idle-audio-mixer` thread, so `AudioEngine` is naturally `Send + Sync`
+/// with zero `unsafe` blocks.
 pub struct AudioEngine {
     cmd_tx: Sender<AudioCommand>,
     atomics: Arc<SharedAtomics>,
-    // Keep the cpal stream alive for the lifetime of the engine
-    _stream: Stream,
 }
-
-// Stream is owned on creation and only dropped on app exit
-unsafe impl Send for AudioEngine {}
-unsafe impl Sync for AudioEngine {}
 
 impl AudioEngine {
     pub fn start(event_tx: Sender<AudioEvent>) -> Result<Self> {
-        let host = cpal::default_host();
-        let device = host
-            .default_output_device()
-            .ok_or_else(|| anyhow!("No default audio output device found"))?;
-
-        let supported_config = device.default_output_config()?;
-        let dst_sample_rate = supported_config.sample_rate().0;
-        let dst_channels = supported_config.channels() as usize;
-        let sample_format = supported_config.sample_format();
-        let stream_config: StreamConfig = supported_config.into();
-
-        let rb = HeapRb::<f32>::new(RING_BUFFER_FRAMES * 2);
-        let (prod, mut cons) = rb.split();
-
         let atomics = Arc::new(SharedAtomics::new());
-        let cb_atomics = Arc::clone(&atomics);
-
-        let err_fn = |err| log::error!("CPAL output stream error: {err}");
-
-        let stream = match sample_format {
-            SampleFormat::F32 => device.build_output_stream(
-                &stream_config,
-                move |data: &mut [f32], _| {
-                    fill_output_f32(data, dst_channels, &mut cons, &cb_atomics);
-                },
-                err_fn,
-                None,
-            )?,
-            SampleFormat::I16 => device.build_output_stream(
-                &stream_config,
-                move |data: &mut [i16], _| {
-                    fill_output_i16(data, dst_channels, &mut cons, &cb_atomics);
-                },
-                err_fn,
-                None,
-            )?,
-            SampleFormat::U16 => device.build_output_stream(
-                &stream_config,
-                move |data: &mut [u16], _| {
-                    fill_output_u16(data, dst_channels, &mut cons, &cb_atomics);
-                },
-                err_fn,
-                None,
-            )?,
-            other => return Err(anyhow!("Unsupported CPAL sample format: {other:?}")),
-        };
-
-        stream.play()?;
-
         let (cmd_tx, cmd_rx) = bounded::<AudioCommand>(64);
+        let (ready_tx, ready_rx) = bounded::<Result<()>>(1);
         let worker_atomics = Arc::clone(&atomics);
 
         thread::Builder::new()
             .name("idle-audio-mixer".into())
             .spawn(move || {
-                run_mixer_loop(dst_sample_rate, prod, cmd_rx, event_tx, worker_atomics);
+                let init_result = (|| -> Result<(cpal::Stream, u32, _)> {
+                    let host = cpal::default_host();
+                    let device = host
+                        .default_output_device()
+                        .ok_or_else(|| anyhow!("No default audio output device found"))?;
+
+                    let supported_config = device.default_output_config()?;
+                    let dst_sample_rate = supported_config.sample_rate().0;
+                    let dst_channels = supported_config.channels() as usize;
+                    let sample_format = supported_config.sample_format();
+                    let stream_config: StreamConfig = supported_config.into();
+
+                    let rb = HeapRb::<f32>::new(RING_BUFFER_FRAMES * 2);
+                    let (prod, mut cons) = rb.split();
+
+                    let cb_atomics = Arc::clone(&worker_atomics);
+                    let err_fn = |err| log::error!("CPAL output stream error: {err}");
+
+                    let stream = match sample_format {
+                        SampleFormat::F32 => device.build_output_stream(
+                            &stream_config,
+                            move |data: &mut [f32], _| {
+                                fill_output_f32(data, dst_channels, &mut cons, &cb_atomics);
+                            },
+                            err_fn,
+                            None,
+                        )?,
+                        SampleFormat::I16 => device.build_output_stream(
+                            &stream_config,
+                            move |data: &mut [i16], _| {
+                                fill_output_i16(data, dst_channels, &mut cons, &cb_atomics);
+                            },
+                            err_fn,
+                            None,
+                        )?,
+                        SampleFormat::U16 => device.build_output_stream(
+                            &stream_config,
+                            move |data: &mut [u16], _| {
+                                fill_output_u16(data, dst_channels, &mut cons, &cb_atomics);
+                            },
+                            err_fn,
+                            None,
+                        )?,
+                        other => return Err(anyhow!("Unsupported CPAL sample format: {other:?}")),
+                    };
+
+                    stream.play()?;
+                    Ok((stream, dst_sample_rate, prod))
+                })();
+
+                match init_result {
+                    Ok((_stream, dst_sample_rate, prod)) => {
+                        let _ = ready_tx.send(Ok(()));
+                        run_mixer_loop(dst_sample_rate, prod, cmd_rx, event_tx, worker_atomics);
+                        // `_stream` drops cleanly on the exact thread that created it.
+                    }
+                    Err(e) => {
+                        let _ = ready_tx.send(Err(e));
+                    }
+                }
             })?;
 
-        Ok(Self {
-            cmd_tx,
-            atomics,
-            _stream: stream,
-        })
+        ready_rx
+            .recv()
+            .map_err(|_| anyhow!("Audio mixer thread exited during initialization"))??;
+
+        Ok(Self { cmd_tx, atomics })
     }
 
     pub fn send(&self, cmd: AudioCommand) {
         let _ = self.cmd_tx.send(cmd);
+    }
+
+    /// Synchronously update output volume in lock-free atomics (0ms latency, no stale snapshot race).
+    pub fn set_volume(&self, volume: f32) -> f32 {
+        let clamped = if volume.is_finite() {
+            volume.clamp(0.0, 1.0)
+        } else {
+            0.8
+        };
+        self.atomics
+            .volume_bits
+            .store(clamped.to_bits(), Ordering::Relaxed);
+        clamped
+    }
+
+    /// Synchronously update crossfade duration in lock-free atomics.
+    pub fn set_crossfade(&self, seconds: f32) -> f32 {
+        let clamped = if seconds.is_finite() {
+            seconds.clamp(0.0, 8.0)
+        } else {
+            3.0
+        };
+        self.atomics
+            .crossfade_bits
+            .store(clamped.to_bits(), Ordering::Relaxed);
+        clamped
     }
 
     pub fn is_playing(&self) -> bool {
@@ -182,6 +224,13 @@ impl AudioEngine {
             peak: f32::from_bits(self.atomics.peak_bits.load(Ordering::Relaxed)),
         }
     }
+}
+
+/// Equal-power crossfade gains `(gain_in, gain_out)` preserving perceived loudness (`sin^2 + cos^2 = 1`).
+pub fn equal_power_gains(progress: f32) -> (f32, f32) {
+    let p = progress.clamp(0.0, 1.0);
+    let angle = p * FRAC_PI_2;
+    (angle.sin(), angle.cos())
 }
 
 /// Real-time audio callback (lock-free, zero allocations)
@@ -300,6 +349,112 @@ struct ActiveFade {
     elapsed_frames: u64,
 }
 
+struct MixerState {
+    dst_sample_rate: u32,
+    primary: Option<AudioDeck>,
+    preloaded: Option<AudioDeck>,
+    active_fade: Option<ActiveFade>,
+    is_playing: bool,
+}
+
+impl MixerState {
+    fn new(dst_sample_rate: u32) -> Self {
+        Self {
+            dst_sample_rate,
+            primary: None,
+            preloaded: None,
+            active_fade: None,
+            is_playing: false,
+        }
+    }
+
+    fn handle_command(
+        &mut self,
+        cmd: AudioCommand,
+        atomics: &SharedAtomics,
+        event_tx: &Sender<AudioEvent>,
+    ) {
+        match cmd {
+            AudioCommand::LoadAndPlay { path, fade_secs } => {
+                let new_deck = if let Some(d) = self.preloaded.take_if(|d| d.path == path) {
+                    d
+                } else {
+                    match AudioDeck::open(&path, self.dst_sample_rate) {
+                        Ok(d) => d,
+                        Err(e) => {
+                            let _ = event_tx.send(AudioEvent::Error(e.to_string()));
+                            return;
+                        }
+                    }
+                };
+
+                let duration_ms = (new_deck.duration_secs() * 1000.0) as u64;
+
+                if self.is_playing && fade_secs > 0.05 {
+                    if let Some(old_deck) = self.primary.take() {
+                        let fade_frames = (fade_secs as f64 * self.dst_sample_rate as f64) as u64;
+                        self.active_fade = Some(ActiveFade {
+                            outgoing: old_deck,
+                            total_frames: fade_frames.max(1),
+                            elapsed_frames: 0,
+                        });
+                    }
+                } else {
+                    self.active_fade = None;
+                }
+
+                self.primary = Some(new_deck);
+                self.is_playing = true;
+                atomics.duration_ms.store(duration_ms, Ordering::Relaxed);
+                atomics.position_ms.store(0, Ordering::Relaxed);
+                atomics.is_playing.store(true, Ordering::Relaxed);
+            }
+            AudioCommand::PreloadNext { path } => match path {
+                Some(p) => {
+                    if self.preloaded.as_ref().is_some_and(|d| d.path == p) {
+                        return;
+                    }
+                    match AudioDeck::open(&p, self.dst_sample_rate) {
+                        Ok(d) => self.preloaded = Some(d),
+                        Err(e) => log::warn!("Preload failed for {p}: {e}"),
+                    }
+                }
+                None => self.preloaded = None,
+            },
+            AudioCommand::Play => {
+                if self.primary.is_some() {
+                    self.is_playing = true;
+                    atomics.is_playing.store(true, Ordering::Relaxed);
+                }
+            }
+            AudioCommand::Pause => {
+                self.is_playing = false;
+                atomics.is_playing.store(false, Ordering::Relaxed);
+            }
+            AudioCommand::Stop => {
+                self.is_playing = false;
+                self.primary = None;
+                self.active_fade = None;
+                atomics.is_playing.store(false, Ordering::Relaxed);
+                atomics.position_ms.store(0, Ordering::Relaxed);
+                atomics.duration_ms.store(0, Ordering::Relaxed);
+            }
+            AudioCommand::Seek { seconds } => {
+                if let Some(deck) = self.primary.as_mut() {
+                    if let Err(e) = deck.seek(seconds) {
+                        let _ = event_tx.send(AudioEvent::Error(format!("Seek failed: {e}")));
+                    } else {
+                        self.active_fade = None;
+                        atomics
+                            .position_ms
+                            .store((deck.position_secs() * 1000.0) as u64, Ordering::Relaxed);
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
     dst_sample_rate: u32,
     mut prod: P,
@@ -307,11 +462,7 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
     event_tx: Sender<AudioEvent>,
     atomics: Arc<SharedAtomics>,
 ) {
-    let mut primary: Option<AudioDeck> = None;
-    let mut preloaded: Option<AudioDeck> = None;
-    let mut active_fade: Option<ActiveFade> = None;
-    let mut is_playing = false;
-    let mut crossfade_secs: f32 = 3.0;
+    let mut state = MixerState::new(dst_sample_rate);
 
     let mut buf_a = vec![0.0f32; MIX_CHUNK_FRAMES * 2];
     let mut buf_b = vec![0.0f32; MIX_CHUNK_FRAMES * 2];
@@ -328,41 +479,29 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
     loop {
         // Drain all pending commands without blocking when playing
         while let Ok(cmd) = cmd_rx.try_recv() {
-            handle_command(
-                cmd,
-                dst_sample_rate,
-                &mut primary,
-                &mut preloaded,
-                &mut active_fade,
-                &mut is_playing,
-                &mut crossfade_secs,
-                &atomics,
-                &event_tx,
-            );
+            state.handle_command(cmd, &atomics, &event_tx);
         }
 
-        if !is_playing || primary.is_none() {
+        if !state.is_playing || state.primary.is_none() {
             // Decay energy smoothly to 0 when paused
             if smooth_bass > 0.001 || smooth_rms > 0.001 {
                 smooth_bass *= 0.85;
                 smooth_rms *= 0.85;
-                atomics.bass_bits.store(smooth_bass.to_bits(), Ordering::Relaxed);
-                atomics.rms_bits.store(smooth_rms.to_bits(), Ordering::Relaxed);
-                atomics.peak_bits.store(0.0_f32.to_bits(), Ordering::Relaxed);
+                atomics
+                    .bass_bits
+                    .store(smooth_bass.to_bits(), Ordering::Relaxed);
+                atomics
+                    .rms_bits
+                    .store(smooth_rms.to_bits(), Ordering::Relaxed);
+                atomics
+                    .peak_bits
+                    .store(0.0_f32.to_bits(), Ordering::Relaxed);
             }
             // Wait efficiently on command channel (near 0% CPU when idle)
-            if let Ok(cmd) = cmd_rx.recv_timeout(Duration::from_millis(25)) {
-                handle_command(
-                    cmd,
-                    dst_sample_rate,
-                    &mut primary,
-                    &mut preloaded,
-                    &mut active_fade,
-                    &mut is_playing,
-                    &mut crossfade_secs,
-                    &atomics,
-                    &event_tx,
-                );
+            match cmd_rx.recv_timeout(Duration::from_millis(25)) {
+                Ok(cmd) => state.handle_command(cmd, &atomics, &event_tx),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
             }
             continue;
         }
@@ -373,25 +512,37 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
             continue;
         }
 
+        let crossfade_secs = f32::from_bits(atomics.crossfade_bits.load(Ordering::Relaxed));
+
         // Check if we should trigger automatic end-of-track Crossfade into preloaded Deck B
-        if active_fade.is_none() && crossfade_secs > 0.05 && preloaded.is_some() {
-            if let Some(deck) = primary.as_ref() {
+        if state.active_fade.is_none() && crossfade_secs > 0.05 && state.preloaded.is_some() {
+            let should_trigger = state.primary.as_ref().and_then(|deck| {
                 let rem = deck.remaining_secs();
-                if rem.is_finite() && rem <= crossfade_secs as f64 && deck.duration_secs() > crossfade_secs as f64 * 1.5 {
-                    let outgoing = primary.take().unwrap();
-                    let incoming = preloaded.take().unwrap();
+                if rem.is_finite()
+                    && rem <= crossfade_secs as f64
+                    && deck.duration_secs() > crossfade_secs as f64 * 1.5
+                {
+                    Some(rem)
+                } else {
+                    None
+                }
+            });
+
+            if let Some(rem) = should_trigger {
+                if let (Some(outgoing), Some(incoming)) =
+                    (state.primary.take(), state.preloaded.take())
+                {
                     let fade_frames = (rem.max(0.1) * dst_sample_rate as f64) as u64;
-                    primary = Some(incoming);
-                    active_fade = Some(ActiveFade {
+                    let incoming_dur_ms = (incoming.duration_secs() * 1000.0) as u64;
+                    state.primary = Some(incoming);
+                    state.active_fade = Some(ActiveFade {
                         outgoing,
                         total_frames: fade_frames.max(1),
                         elapsed_frames: 0,
                     });
-                    if let Some(p) = primary.as_ref() {
-                        atomics
-                            .duration_ms
-                            .store((p.duration_secs() * 1000.0) as u64, Ordering::Relaxed);
-                    }
+                    atomics
+                        .duration_ms
+                        .store(incoming_dur_ms, Ordering::Relaxed);
                     let _ = event_tx.send(AudioEvent::TrackTransitioned {
                         promoted_preloaded: true,
                     });
@@ -399,7 +550,7 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
             }
         }
 
-        let deck_a = match primary.as_mut() {
+        let deck_a = match state.primary.as_mut() {
             Some(d) => d,
             None => continue,
         };
@@ -409,22 +560,19 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
 
         // Handle natural EOF (Gapless or track end)
         if frames_a == 0 && deck_a.is_eof() {
-            if let Some(next_deck) = preloaded.take() {
+            if let Some(next_deck) = state.preloaded.take() {
                 // Gapless 0ms promotion!
-                primary = Some(next_deck);
-                if let Some(p) = primary.as_ref() {
-                    atomics
-                        .duration_ms
-                        .store((p.duration_secs() * 1000.0) as u64, Ordering::Relaxed);
-                    atomics.position_ms.store(0, Ordering::Relaxed);
-                }
+                let next_dur_ms = (next_deck.duration_secs() * 1000.0) as u64;
+                state.primary = Some(next_deck);
+                atomics.duration_ms.store(next_dur_ms, Ordering::Relaxed);
+                atomics.position_ms.store(0, Ordering::Relaxed);
                 let _ = event_tx.send(AudioEvent::TrackTransitioned {
                     promoted_preloaded: true,
                 });
                 continue;
             } else {
                 // End of queue
-                is_playing = false;
+                state.is_playing = false;
                 atomics.is_playing.store(false, Ordering::Relaxed);
                 let _ = event_tx.send(AudioEvent::TrackTransitioned {
                     promoted_preloaded: false,
@@ -435,19 +583,20 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
 
         // Mix active equal-power crossfade if running
         let mut fade_done = false;
-        if let Some(fade) = active_fade.as_mut() {
+        if let Some(fade) = state.active_fade.as_mut() {
             buf_b.fill(0.0);
             let frames_out = fade.outgoing.read_frames(&mut buf_b, frames_a);
 
             for i in 0..frames_a {
-                let progress = ((fade.elapsed_frames + i as u64) as f32 / fade.total_frames as f32)
-                    .clamp(0.0, 1.0);
-                // Equal-power crossfade curves (smooth perceived loudness)
-                let gain_in = (progress * FRAC_PI_2).sin();
-                let gain_out = (progress * FRAC_PI_2).cos();
+                let progress = (fade.elapsed_frames + i as u64) as f32 / fade.total_frames as f32;
+                let (gain_in, gain_out) = equal_power_gains(progress);
 
                 let out_l = if i < frames_out { buf_b[i * 2] } else { 0.0 };
-                let out_r = if i < frames_out { buf_b[i * 2 + 1] } else { 0.0 };
+                let out_r = if i < frames_out {
+                    buf_b[i * 2 + 1]
+                } else {
+                    0.0
+                };
 
                 mix_out[i * 2] = (buf_a[i * 2] * gain_in + out_l * gain_out).clamp(-1.0, 1.0);
                 mix_out[i * 2 + 1] =
@@ -463,11 +612,11 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
         }
 
         if fade_done {
-            active_fade = None;
+            state.active_fade = None;
         }
 
         // Update position atomic
-        if let Some(p) = primary.as_ref() {
+        if let Some(p) = state.primary.as_ref() {
             atomics
                 .position_ms
                 .store((p.position_secs() * 1000.0) as u64, Ordering::Relaxed);
@@ -492,8 +641,12 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
             let bass = (bass_sq / frames_a as f32).sqrt();
             smooth_rms = smooth_rms * 0.7 + rms * 0.3;
             smooth_bass = smooth_bass * 0.65 + (bass * 1.8).min(1.0) * 0.35;
-            atomics.bass_bits.store(smooth_bass.to_bits(), Ordering::Relaxed);
-            atomics.rms_bits.store(smooth_rms.to_bits(), Ordering::Relaxed);
+            atomics
+                .bass_bits
+                .store(smooth_bass.to_bits(), Ordering::Relaxed);
+            atomics
+                .rms_bits
+                .store(smooth_rms.to_bits(), Ordering::Relaxed);
             atomics.peak_bits.store(peak.to_bits(), Ordering::Relaxed);
         }
 
@@ -502,106 +655,46 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn handle_command(
-    cmd: AudioCommand,
-    dst_sample_rate: u32,
-    primary: &mut Option<AudioDeck>,
-    preloaded: &mut Option<AudioDeck>,
-    active_fade: &mut Option<ActiveFade>,
-    is_playing: &mut bool,
-    crossfade_secs: &mut f32,
-    atomics: &SharedAtomics,
-    event_tx: &Sender<AudioEvent>,
-) {
-    match cmd {
-        AudioCommand::LoadAndPlay { path, fade_secs } => {
-            // Reuse preloaded deck if it already matches the requested path
-            let new_deck = if preloaded.as_ref().is_some_and(|d| d.path == path) {
-                preloaded.take().unwrap()
-            } else {
-                match AudioDeck::open(&path, dst_sample_rate) {
-                    Ok(d) => d,
-                    Err(e) => {
-                        let _ = event_tx.send(AudioEvent::Error(e.to_string()));
-                        return;
-                    }
-                }
-            };
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-            let duration_ms = (new_deck.duration_secs() * 1000.0) as u64;
+    #[test]
+    fn equal_power_gains_preserve_power_across_curve() {
+        for step in 0..=20 {
+            let p = step as f32 / 20.0;
+            let (g_in, g_out) = equal_power_gains(p);
+            let power = g_in * g_in + g_out * g_out;
+            assert!((power - 1.0).abs() < 1e-5, "power={power} at p={p}");
+        }
+        assert!((equal_power_gains(0.0).0 - 0.0).abs() < 1e-6);
+        assert!((equal_power_gains(0.0).1 - 1.0).abs() < 1e-6);
+        assert!((equal_power_gains(1.0).0 - 1.0).abs() < 1e-6);
+        assert!((equal_power_gains(1.0).1 - 0.0).abs() < 1e-5);
+        // Out-of-range inputs clamp cleanly
+        assert_eq!(equal_power_gains(-0.5), equal_power_gains(0.0));
+        assert_eq!(equal_power_gains(1.5), equal_power_gains(1.0));
+    }
 
-            if *is_playing && fade_secs > 0.05 {
-                if let Some(old_deck) = primary.take() {
-                    let fade_frames = (fade_secs as f64 * dst_sample_rate as f64) as u64;
-                    *active_fade = Some(ActiveFade {
-                        outgoing: old_deck,
-                        total_frames: fade_frames.max(1),
-                        elapsed_frames: 0,
-                    });
-                }
-            } else {
-                *active_fade = None;
-            }
+    #[test]
+    fn fill_output_f32_applies_volume_and_silence_when_paused() {
+        let rb = HeapRb::<f32>::new(16);
+        let (mut prod, mut cons) = rb.split();
+        let _ = prod.push_slice(&[0.5, -0.5, 1.0, -1.0]);
 
-            *primary = Some(new_deck);
-            *is_playing = true;
-            atomics.duration_ms.store(duration_ms, Ordering::Relaxed);
-            atomics.position_ms.store(0, Ordering::Relaxed);
-            atomics.is_playing.store(true, Ordering::Relaxed);
-        }
-        AudioCommand::PreloadNext { path } => match path {
-            Some(p) => {
-                if preloaded.as_ref().is_some_and(|d| d.path == p) {
-                    return;
-                }
-                match AudioDeck::open(&p, dst_sample_rate) {
-                    Ok(d) => *preloaded = Some(d),
-                    Err(e) => log::warn!("Preload failed for {p}: {e}"),
-                }
-            }
-            None => *preloaded = None,
-        },
-        AudioCommand::Play => {
-            if primary.is_some() {
-                *is_playing = true;
-                atomics.is_playing.store(true, Ordering::Relaxed);
-            }
-        }
-        AudioCommand::Pause => {
-            *is_playing = false;
-            atomics.is_playing.store(false, Ordering::Relaxed);
-        }
-        AudioCommand::Stop => {
-            *is_playing = false;
-            *primary = None;
-            *active_fade = None;
-            atomics.is_playing.store(false, Ordering::Relaxed);
-            atomics.position_ms.store(0, Ordering::Relaxed);
-            atomics.duration_ms.store(0, Ordering::Relaxed);
-        }
-        AudioCommand::Seek { seconds } => {
-            if let Some(deck) = primary.as_mut() {
-                if let Err(e) = deck.seek(seconds) {
-                    let _ = event_tx.send(AudioEvent::Error(format!("Seek failed: {e}")));
-                } else {
-                    *active_fade = None;
-                    atomics
-                        .position_ms
-                        .store((deck.position_secs() * 1000.0) as u64, Ordering::Relaxed);
-                }
-            }
-        }
-        AudioCommand::SetVolume { volume } => {
-            let clamped = volume.clamp(0.0, 1.0);
-            atomics.volume_bits.store(clamped.to_bits(), Ordering::Relaxed);
-        }
-        AudioCommand::SetCrossfade { seconds } => {
-            let clamped = seconds.clamp(0.0, 8.0);
-            *crossfade_secs = clamped;
-            atomics
-                .crossfade_bits
-                .store(clamped.to_bits(), Ordering::Relaxed);
-        }
+        let atomics = SharedAtomics::new();
+        atomics
+            .volume_bits
+            .store(0.5_f32.to_bits(), Ordering::Relaxed);
+
+        let mut out = [9.9f32; 4];
+        // Paused -> zeroed
+        fill_output_f32(&mut out, 2, &mut cons, &atomics);
+        assert_eq!(out, [0.0, 0.0, 0.0, 0.0]);
+
+        // Playing -> scaled by volume 0.5
+        atomics.is_playing.store(true, Ordering::Relaxed);
+        fill_output_f32(&mut out, 2, &mut cons, &atomics);
+        assert_eq!(out, [0.25, -0.25, 0.5, -0.5]);
     }
 }

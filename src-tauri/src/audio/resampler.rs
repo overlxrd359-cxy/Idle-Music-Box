@@ -95,7 +95,10 @@ impl StereoResampler {
                 let rm1 = self.input[(idx - 1) * 2 + 1];
                 let l2 = self.input[(idx + 2) * 2];
                 let r2 = self.input[(idx + 2) * 2 + 1];
-                (catmull_rom(lm1, l0, l1, l2, t), catmull_rom(rm1, r0, r1, r2, t))
+                (
+                    catmull_rom(lm1, l0, l1, l2, t),
+                    catmull_rom(rm1, r0, r1, r2, t),
+                )
             } else {
                 (l0 + (l1 - l0) * t, r0 + (r1 - r0) * t)
             };
@@ -125,4 +128,68 @@ fn catmull_rom(y0: f32, y1: f32, y2: f32, y3: f32, t: f32) -> f32 {
         + (-y0 + y2) * t
         + (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3) * t2
         + (-y0 + 3.0 * y1 - 3.0 * y2 + y3) * t3)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identical_rate_fast_path_copies_frames_without_distortion() {
+        let mut r = StereoResampler::new(48_000, 48_000);
+        let input = [0.25, -0.25, 0.5, -0.5, 0.75, -0.75];
+        r.push_stereo(&input);
+
+        let mut out = [0.0f32; 6];
+        let frames = r.pull_stereo(&mut out, 3);
+        assert_eq!(frames, 3);
+        assert_eq!(out, input);
+        assert_eq!(r.pull_stereo(&mut out, 3), 0);
+    }
+
+    #[test]
+    fn resampler_preserves_dc_signal_when_upsampling_and_downsampling() {
+        // 44.1kHz -> 48kHz upsample
+        let mut up = StereoResampler::new(44_100, 48_000);
+        let mut dc_in = Vec::with_capacity(200);
+        for _ in 0..100 {
+            dc_in.push(0.6);
+            dc_in.push(-0.4);
+        }
+        up.push_stereo(&dc_in);
+        let mut out = vec![0.0f32; 300];
+        let written = up.pull_stereo(&mut out, 150);
+        assert!(written > 100);
+        for i in 0..written {
+            assert!((out[i * 2] - 0.6).abs() < 1e-4, "L drifted at {i}");
+            assert!((out[i * 2 + 1] + 0.4).abs() < 1e-4, "R drifted at {i}");
+        }
+
+        // 96kHz -> 48kHz downsample
+        let mut down = StereoResampler::new(96_000, 48_000);
+        down.push_stereo(&dc_in);
+        let mut out_down = vec![0.0f32; 200];
+        let written_down = down.pull_stereo(&mut out_down, 100);
+        assert!((48..=52).contains(&written_down));
+        for i in 0..written_down {
+            assert!((out_down[i * 2] - 0.6).abs() < 1e-4);
+            assert!((out_down[i * 2 + 1] + 0.4).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn reset_clears_buffered_state() {
+        let mut r = StereoResampler::new(44_100, 48_000);
+        r.push_stereo(&[0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
+        r.reset();
+        let mut out = [0.0f32; 8];
+        assert_eq!(r.pull_stereo(&mut out, 4), 0);
+    }
+
+    #[test]
+    fn catmull_rom_interpolates_endpoints_accurately() {
+        assert!((catmull_rom(0.0, 1.0, 2.0, 3.0, 0.0) - 1.0).abs() < 1e-6);
+        assert!((catmull_rom(0.0, 1.0, 2.0, 3.0, 1.0) - 2.0).abs() < 1e-6);
+        assert!((catmull_rom(0.0, 1.0, 2.0, 3.0, 0.5) - 1.5).abs() < 1e-6);
+    }
 }

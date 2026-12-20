@@ -16,8 +16,6 @@ use super::resampler::StereoResampler;
 pub struct TrackProbeInfo {
     pub duration_secs: f64,
     pub sample_rate: u32,
-    #[allow(dead_code)]
-    pub channels: usize,
 }
 
 /// Decodes a single audio source into resampled interleaved stereo `f32` frames.
@@ -28,7 +26,6 @@ pub struct AudioDeck {
     track_id: u32,
     src_sample_rate: u32,
     dst_sample_rate: u32,
-    src_channels: usize,
     duration_secs: f64,
     /// Current playback position in output frames
     played_dst_frames: u64,
@@ -40,7 +37,8 @@ pub struct AudioDeck {
 
 impl AudioDeck {
     pub fn open(path: &str, dst_sample_rate: u32) -> Result<Self> {
-        let file = File::open(path).with_context(|| format!("Failed to open audio file: {path}"))?;
+        let file =
+            File::open(path).with_context(|| format!("Failed to open audio file: {path}"))?;
         let mss = MediaSourceStream::new(Box::new(file), Default::default());
 
         let mut hint = Hint::new();
@@ -70,7 +68,6 @@ impl AudioDeck {
         let track_id = track.id;
         let codec_params = track.codec_params.clone();
         let src_sample_rate = codec_params.sample_rate.unwrap_or(44_100);
-        let src_channels = codec_params.channels.map(|c| c.count()).unwrap_or(2);
 
         let duration_secs = match (codec_params.n_frames, codec_params.time_base) {
             (Some(n_frames), Some(tb)) => {
@@ -92,7 +89,6 @@ impl AudioDeck {
             track_id,
             src_sample_rate,
             dst_sample_rate,
-            src_channels,
             duration_secs,
             played_dst_frames: 0,
             resampler: StereoResampler::new(src_sample_rate, dst_sample_rate),
@@ -107,7 +103,6 @@ impl AudioDeck {
         Ok(TrackProbeInfo {
             duration_secs: deck.duration_secs,
             sample_rate: deck.src_sample_rate,
-            channels: deck.src_channels,
         })
     }
 
@@ -156,16 +151,17 @@ impl AudioDeck {
         self.eof = false;
 
         // Sync frame counter to actual seek timestamp if available
-        let actual_secs = if let Some(track) = self.format.tracks().iter().find(|t| t.id == self.track_id) {
-            if let Some(tb) = track.codec_params.time_base {
-                let t = tb.calc_time(seeked.actual_ts);
-                t.seconds as f64 + t.frac
+        let actual_secs =
+            if let Some(track) = self.format.tracks().iter().find(|t| t.id == self.track_id) {
+                if let Some(tb) = track.codec_params.time_base {
+                    let t = tb.calc_time(seeked.actual_ts);
+                    t.seconds as f64 + t.frac
+                } else {
+                    clamped
+                }
             } else {
                 clamped
-            }
-        } else {
-            clamped
-        };
+            };
 
         self.played_dst_frames = (actual_secs * self.dst_sample_rate as f64) as u64;
         Ok(())
@@ -229,15 +225,19 @@ impl AudioDeck {
                         continue;
                     }
 
-                    let need_new_buf = match &self.sample_buf {
-                        Some(buf) => buf.capacity() < frames * spec.channels.count(),
-                        None => true,
-                    };
-                    if need_new_buf {
-                        self.sample_buf = Some(SampleBuffer::<f32>::new(decoded.capacity() as u64, spec));
+                    let required = frames * spec.channels.count();
+                    if self
+                        .sample_buf
+                        .as_ref()
+                        .is_none_or(|buf| buf.capacity() < required)
+                    {
+                        self.sample_buf =
+                            Some(SampleBuffer::<f32>::new(decoded.capacity() as u64, spec));
                     }
 
-                    let buf = self.sample_buf.as_mut().unwrap();
+                    let buf = self.sample_buf.get_or_insert_with(|| {
+                        SampleBuffer::<f32>::new(decoded.capacity() as u64, spec)
+                    });
                     buf.copy_interleaved_ref(decoded);
                     let samples = buf.samples();
                     let ch = spec.channels.count().max(1);

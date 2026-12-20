@@ -6,14 +6,16 @@ use reqwest::header::{ACCEPT, USER_AGENT};
 use reqwest::Client;
 use serde::Serialize;
 use serde_json::Value;
+use url::Url;
 
 use crate::game_guard::GameGuard;
 
 const REPO_API_LATEST: &str =
     "https://api.github.com/repos/overlxrd359-cxy/Idle-Music-Box/releases/latest";
-const REPO_RELEASES_PREFIX: &str = "https://github.com/overlxrd359-cxy/Idle-Music-Box/";
 const REPO_RELEASES_FALLBACK: &str =
     "https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest";
+const ALLOWED_HOST: &str = "github.com";
+const ALLOWED_PATH_PREFIX: [&str; 3] = ["overlxrd359-cxy", "Idle-Music-Box", "releases"];
 const AUTO_CHECK_INTERVAL_MS: u64 = 24 * 60 * 60 * 1000; // 24 hours
 const MAX_NOTES_CHARS: usize = 1600;
 
@@ -30,6 +32,51 @@ pub struct UpdateCheckResult {
 
 pub fn current_app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
+}
+
+/// Strictly parse and validate that a URL points to an official GitHub Release page
+/// of this repository. Prevents prefix-bypass attacks such as `/../evil`, userinfo spoofing,
+/// non-HTTPS schemes, custom ports, or control-character injection.
+pub fn validate_official_release_url(raw: &str) -> Result<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+        || trimmed.contains('\\')
+    {
+        return Err(anyhow!("仅允许打开官方 GitHub Release 页面"));
+    }
+
+    let parsed = Url::parse(trimmed).map_err(|_| anyhow!("仅允许打开官方 GitHub Release 页面"))?;
+    if parsed.scheme() != "https"
+        || parsed.host_str() != Some(ALLOWED_HOST)
+        || parsed.port().is_some()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+    {
+        return Err(anyhow!("仅允许打开官方 GitHub Release 页面"));
+    }
+
+    // Reject raw dot-segment traversal before relying on canonical path
+    if trimmed.contains("/..")
+        || trimmed.contains("../")
+        || trimmed.contains("%2e")
+        || trimmed.contains("%2E")
+    {
+        return Err(anyhow!("仅允许打开官方 GitHub Release 页面"));
+    }
+
+    let segments: Vec<&str> = parsed
+        .path_segments()
+        .map(|s| s.filter(|seg| !seg.is_empty()).collect())
+        .unwrap_or_default();
+
+    if segments.len() < ALLOWED_PATH_PREFIX.len()
+        || segments[..ALLOWED_PATH_PREFIX.len()] != ALLOWED_PATH_PREFIX
+    {
+        return Err(anyhow!("仅允许打开官方 GitHub Release 页面"));
+    }
+
+    Ok(parsed.as_str().to_string())
 }
 
 /// Check GitHub Releases for a newer version.
@@ -93,11 +140,8 @@ pub async fn check_for_updates(
         .get("html_url")
         .and_then(|v| v.as_str())
         .unwrap_or(REPO_RELEASES_FALLBACK);
-    let release_url = if raw_url.starts_with(REPO_RELEASES_PREFIX) {
-        raw_url.to_string()
-    } else {
-        REPO_RELEASES_FALLBACK.to_string()
-    };
+    let release_url = validate_official_release_url(raw_url)
+        .unwrap_or_else(|_| REPO_RELEASES_FALLBACK.to_string());
 
     let notes_raw = val
         .get("body")
@@ -128,29 +172,24 @@ pub async fn check_for_updates(
 /// Safely open an allowlisted official release page in the user's default browser.
 /// Never executes downloaded binaries and strictly rejects non-official URLs.
 pub fn open_official_release_page(url: &str) -> Result<()> {
-    let trimmed = url.trim();
-    if !trimmed.starts_with(REPO_RELEASES_PREFIX)
-        || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
-    {
-        return Err(anyhow!("仅允许打开官方 GitHub Release 页面"));
-    }
+    let canonical = validate_official_release_url(url)?;
 
     #[cfg(target_os = "macos")]
     {
-        Command::new("open").arg(trimmed).spawn()?;
+        Command::new("open").arg(&canonical).spawn()?;
     }
 
     #[cfg(target_os = "windows")]
     {
         // rundll32 avoids cmd.exe shell metacharacter injection entirely
         Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", trimmed])
+            .args(["url.dll,FileProtocolHandler", &canonical])
             .spawn()?;
     }
 
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        Command::new("xdg-open").arg(trimmed).spawn()?;
+        Command::new("xdg-open").arg(&canonical).spawn()?;
     }
 
     Ok(())
@@ -185,5 +224,37 @@ mod tests {
         assert!(!is_newer_version("1.2.1", "1.2.1"));
         assert!(!is_newer_version("1.2.1", "1.2.0"));
         assert!(!is_newer_version("1.2.1", "invalid"));
+    }
+
+    #[test]
+    fn validates_official_release_urls_strictly() {
+        assert!(validate_official_release_url(
+            "https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest"
+        )
+        .is_ok());
+        assert!(validate_official_release_url(
+            "https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/tag/v1.2.2"
+        )
+        .is_ok());
+
+        // Reject traversal, wrong host, HTTP, custom ports, userinfo, non-release paths
+        let bad_urls = [
+            "http://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest",
+            "https://github.com/overlxrd359-cxy/Idle-Music-Box/../evil/releases",
+            "https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/../../evil",
+            "https://github.com/overlxrd359-cxy/Idle-Music-Box/%2e%2e/evil",
+            "https://github.com/overlxrd359-cxy/Idle-Music-Box/issues/1",
+            "https://evil.com/overlxrd359-cxy/Idle-Music-Box/releases/latest",
+            "https://github.com:444/overlxrd359-cxy/Idle-Music-Box/releases/latest",
+            "https://user@github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest",
+            "https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest\nfoo",
+            "javascript:alert(1)",
+        ];
+        for bad in bad_urls {
+            assert!(
+                validate_official_release_url(bad).is_err(),
+                "expected rejection for URL: {bad}"
+            );
+        }
     }
 }

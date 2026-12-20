@@ -150,8 +150,8 @@ impl ListenTogetherManager {
         let room_info = res
             .pointer("/data/roomInfo")
             .ok_or_else(|| anyhow!("创建房间响应缺少 roomInfo"))?;
-        let room_id = extract_room_id(room_info)
-            .ok_or_else(|| anyhow!("创建房间响应缺少 roomId"))?;
+        let room_id =
+            extract_room_id(room_info).ok_or_else(|| anyhow!("创建房间响应缺少 roomId"))?;
         let creator_id = room_info
             .get("creatorId")
             .and_then(|v| v.as_i64())
@@ -173,7 +173,11 @@ impl ListenTogetherManager {
             rt.client_seq = 1;
             rt.playlist_version = 1;
             rt.last_local_cmd_at = Some(Instant::now());
-            rt.last_remote_song_id = if cur_song_id > 0 { Some(cur_song_id) } else { None };
+            rt.last_remote_song_id = if cur_song_id > 0 {
+                Some(cur_song_id)
+            } else {
+                None
+            };
             rt.state = ListenTogetherState {
                 in_room: true,
                 room_id: Some(room_id.clone()),
@@ -221,8 +225,9 @@ impl ListenTogetherManager {
             return Err(anyhow!("请先扫码登录网易云音乐账号"));
         }
 
-        let (room_id, inviter_id) = parse_room_invite(&invite_input)
-            .ok_or_else(|| anyhow!("无法识别邀请链接或房间号，请粘贴完整的网易云一起听链接或房间 ID"))?;
+        let (room_id, inviter_id) = parse_room_invite(&invite_input).ok_or_else(|| {
+            anyhow!("无法识别邀请链接或房间号，请粘贴完整的网易云一起听链接或房间 ID")
+        })?;
 
         let account = self
             .netease
@@ -311,7 +316,11 @@ impl ListenTogetherManager {
                 creator_id: Some(creator_id),
                 inviter_id,
                 status: status_label,
-                share_url: Some(build_share_url(&room_id, creator_id.max(account.user_id), 0)),
+                share_url: Some(build_share_url(
+                    &room_id,
+                    creator_id.max(account.user_id),
+                    0,
+                )),
                 members,
                 last_sync_at_ms: Some(now_ms()),
                 last_error: None,
@@ -361,8 +370,8 @@ impl ListenTogetherManager {
             return Err(anyhow!("未获取到房间信息"));
         };
 
-        let room_id = extract_room_id(room_info)
-            .ok_or_else(|| anyhow!("当前账号未在有效的一起听房间中"))?;
+        let room_id =
+            extract_room_id(room_info).ok_or_else(|| anyhow!("当前账号未在有效的一起听房间中"))?;
         let creator_id = room_info
             .get("creatorId")
             .and_then(|v| v.as_i64())
@@ -472,7 +481,13 @@ impl ListenTogetherManager {
         let mgr = Arc::clone(self);
         tauri::async_runtime::spawn(async move {
             let _ = mgr
-                .send_play_command(command_type, song_id, former_song_id, progress_ms, play_status)
+                .send_play_command(
+                    command_type,
+                    song_id,
+                    former_song_id,
+                    progress_ms,
+                    play_status,
+                )
                 .await;
         });
     }
@@ -727,11 +742,7 @@ impl ListenTogetherManager {
         });
     }
 
-    async fn apply_status_snapshot(
-        self: &Arc<Self>,
-        st_val: &Value,
-        ctrl: &Arc<PlayerController>,
-    ) {
+    async fn apply_status_snapshot(self: &Arc<Self>, st_val: &Value, ctrl: &Arc<PlayerController>) {
         let room_info = st_val.pointer("/data/roomInfo");
         let status_label = st_val
             .pointer("/data/status")

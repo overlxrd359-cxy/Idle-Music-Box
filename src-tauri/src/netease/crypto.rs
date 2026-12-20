@@ -1,4 +1,6 @@
-use aes::cipher::{block_padding::Pkcs7, BlockDecrypt, BlockEncrypt, BlockEncryptMut, KeyInit, KeyIvInit};
+use aes::cipher::{
+    block_padding::Pkcs7, BlockDecrypt, BlockEncrypt, BlockEncryptMut, KeyInit, KeyIvInit,
+};
 use aes::Aes128;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use num_bigint::BigUint;
@@ -56,12 +58,12 @@ pub fn eapi_encrypt(api_path: &str, json_text: &str) -> String {
 
 /// Decrypt an `eapi` AES-128-ECB response payload (if NetEase returns encrypted binary bytes).
 pub fn eapi_decrypt(ciphertext: &[u8]) -> Option<Vec<u8>> {
-    if ciphertext.is_empty() || ciphertext.len() % 16 != 0 {
+    if ciphertext.is_empty() || !ciphertext.len().is_multiple_of(16) {
         return None;
     }
     let cipher = Aes128::new_from_slice(EAPI_KEY).ok()?;
     let mut out = ciphertext.to_vec();
-    for chunk in out.chunks_exact_mut(16) {
+    for chunk in out.as_chunks_mut::<16>().0 {
         let block = aes::Block::from_mut_slice(chunk);
         cipher.decrypt_block(block);
     }
@@ -83,7 +85,7 @@ fn aes_128_ecb_encrypt_pkcs7(plaintext: &[u8], key: &[u8; 16]) -> Vec<u8> {
     buf.extend_from_slice(plaintext);
     buf.resize(plaintext.len() + pad_len, pad_len as u8);
 
-    for chunk in buf.chunks_exact_mut(16) {
+    for chunk in buf.as_chunks_mut::<16>().0 {
         let block = aes::Block::from_mut_slice(chunk);
         cipher.encrypt_block(block);
     }
@@ -91,8 +93,8 @@ fn aes_128_ecb_encrypt_pkcs7(plaintext: &[u8], key: &[u8; 16]) -> Vec<u8> {
 }
 
 fn aes_cbc_encrypt_base64(plaintext: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> String {
-    let encrypted = Aes128CbcEnc::new(key.into(), iv.into())
-        .encrypt_padded_vec_mut::<Pkcs7>(plaintext);
+    let encrypted =
+        Aes128CbcEnc::new(key.into(), iv.into()).encrypt_padded_vec_mut::<Pkcs7>(plaintext);
     BASE64.encode(encrypted)
 }
 
@@ -107,11 +109,27 @@ mod tests {
         let hex_ct = eapi_encrypt(path, payload);
         assert!(!hex_ct.is_empty());
         assert_eq!(hex_ct.len() % 32, 0);
-        assert!(hex_ct.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_lowercase()));
+        assert!(hex_ct
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_lowercase()));
 
         let raw = hex::decode(&hex_ct).unwrap();
         let dec = eapi_decrypt(&raw).unwrap();
         let text = String::from_utf8(dec).unwrap();
         assert!(text.starts_with(&format!("{path}{EAPI_SEP}{payload}{EAPI_SEP}")));
+    }
+
+    #[test]
+    fn weapi_encrypt_outputs_base64_and_256_hex_key() {
+        let (params, enc_sec_key) = weapi_encrypt(r#"{"csrf_token":""}"#);
+        assert!(!params.is_empty());
+        assert_eq!(enc_sec_key.len(), 256);
+        assert!(enc_sec_key.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn eapi_decrypt_rejects_invalid_block_lengths() {
+        assert!(eapi_decrypt(&[]).is_none());
+        assert!(eapi_decrypt(&[1, 2, 3]).is_none());
     }
 }
