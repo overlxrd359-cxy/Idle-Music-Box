@@ -1,0 +1,288 @@
+import { Image as ImageIcon, Palette, Trash2, Upload } from "lucide-react";
+import type { WallpaperInfoDto } from "@/lib/tauri";
+import type { ThemePreset, VisualMode } from "@/types/music";
+
+const THEME_PRESETS: Array<{
+  key: ThemePreset;
+  label: string;
+  desc: string;
+  preview: string;
+}> = [
+  {
+    key: "aurora",
+    label: "极光夜空",
+    desc: "经典极光 + 流星氛围",
+    preview: "linear-gradient(135deg, #0b1628 0%, #115e59 52%, #1d4ed8 100%)",
+  },
+  {
+    key: "vinyl_obsidian",
+    label: "黑胶黑曜",
+    desc: "零动效深邃护眼纯黑",
+    preview: "radial-gradient(circle at 30% 25%, #27272a 0%, #09090b 65%, #050507 100%)",
+  },
+  {
+    key: "album_glow",
+    label: "专辑漫反射",
+    desc: "封面柔焦光晕随曲变换",
+    preview: "linear-gradient(135deg, #1e1b4b 0%, #4c1d95 45%, #0f172a 100%)",
+  },
+  {
+    key: "matte_slate",
+    label: "磨砂雾灰",
+    desc: "低对比度极简办公美学",
+    preview: "linear-gradient(135deg, #1e293b 0%, #111827 55%, #0b0f17 100%)",
+  },
+  {
+    key: "custom_wallpaper",
+    label: "本地壁纸 DIY",
+    desc: "静态图 + 智能提色",
+    preview: "linear-gradient(135deg, #0f172a 0%, #0d9488 45%, #6366f1 100%)",
+  },
+];
+
+const ACCENT_SWATCHES = ["#5eead4", "#38bdf8", "#818cf8", "#c084fc", "#f472b6", "#fbbf24"];
+
+interface ThemeWallpaperSectionProps {
+  themePreset: ThemePreset;
+  visualMode: VisualMode;
+  auroraAudioReactive: boolean;
+  wallpaperInfo: WallpaperInfoDto | null;
+  wallpaperDataUrl: string | null;
+  wallpaperDim: number;
+  wallpaperBlur: number;
+  wallpaperAccent: string | null;
+  importingWp: boolean;
+  onSelectTheme: (preset: ThemePreset) => void;
+  onSelectVisualMode: (mode: VisualMode) => void;
+  onToggleAudioReactive: (enabled: boolean) => void;
+  onPickWallpaper: () => void;
+  onClearWallpaper: () => void;
+  onChangeDim: (dim: number) => void;
+  onCommitDim: (dim: number) => void;
+  onChangeBlur: (blur: number) => void;
+  onCommitBlur: (blur: number) => void;
+  onSelectAccent: (hex: string) => void;
+}
+
+export function ThemeWallpaperSection({
+  themePreset,
+  visualMode,
+  auroraAudioReactive,
+  wallpaperInfo,
+  wallpaperDataUrl,
+  wallpaperDim,
+  wallpaperBlur,
+  wallpaperAccent,
+  importingWp,
+  onSelectTheme,
+  onSelectVisualMode,
+  onToggleAudioReactive,
+  onPickWallpaper,
+  onClearWallpaper,
+  onChangeDim,
+  onCommitDim,
+  onChangeBlur,
+  onCommitBlur,
+  onSelectAccent,
+}: ThemeWallpaperSectionProps) {
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-teal-300 uppercase">
+        <Palette className="h-4 w-4" />
+        视觉主题与壁纸工坊
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {THEME_PRESETS.map((item) => {
+          const active = themePreset === item.key;
+          return (
+            <button
+              type="button"
+              key={item.key}
+              onClick={() => onSelectTheme(item.key)}
+              className={`cursor-pointer rounded-2xl p-2.5 text-left transition ${
+                active ? "bg-white/16 ring-1 ring-teal-300/60" : "bg-white/5 hover:bg-white/10"
+              }`}
+            >
+              <div
+                className="mb-2 h-8 w-full rounded-xl border border-white/10"
+                style={{ background: item.preview }}
+              />
+              <p className="text-xs font-bold text-white">{item.label}</p>
+              <p className="mt-0.5 text-[11px] text-white/45">{item.desc}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      {themePreset === "aurora" && (
+        <div className="space-y-2.5 pt-1">
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { key: "full", label: "极光全效", desc: "动态极光 + 流星雨" },
+                { key: "balanced", label: "静态夜空", desc: "柔和极光无动画" },
+                { key: "lite", label: "极简省电", desc: "纯黑基底最低占用" },
+              ] as const
+            ).map((item) => (
+              <button
+                type="button"
+                key={item.key}
+                onClick={() => onSelectVisualMode(item.key)}
+                className={`cursor-pointer rounded-2xl p-3 text-left transition ${
+                  visualMode === item.key
+                    ? "bg-white/16 ring-1 ring-teal-300/50"
+                    : "bg-white/5 hover:bg-white/10"
+                }`}
+              >
+                <p className="text-xs font-bold text-white">{item.label}</p>
+                <p className="mt-0.5 text-[11px] text-white/45">{item.desc}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
+            <div>
+              <p className="font-semibold text-white">极光随音乐节奏律动</p>
+              <p className="text-xs text-white/50">
+                开启后背景极光将随歌曲低频鼓点起伏；默认关闭以保持静谧柔和的视觉观感
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={auroraAudioReactive}
+              onChange={(e) => onToggleAudioReactive(e.target.checked)}
+              className="h-4 w-4 cursor-pointer accent-teal-400"
+            />
+          </div>
+        </div>
+      )}
+
+      {themePreset === "custom_wallpaper" && (
+        <div className="space-y-3.5 rounded-2xl border border-white/8 bg-white/5 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-18 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/12 bg-black/40">
+                {wallpaperDataUrl ? (
+                  <img
+                    src={wallpaperDataUrl}
+                    alt="自定义壁纸预览"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <ImageIcon className="h-5 w-5 text-white/35" />
+                )}
+              </div>
+              <div>
+                <p className="text-xs font-bold text-white">
+                  {wallpaperInfo
+                    ? `已载入壁纸 (${wallpaperInfo.width}×${wallpaperInfo.height})`
+                    : "选择本地静态壁纸（JPG / PNG / WebP）"}
+                </p>
+                <p className="mt-0.5 text-[11px] text-white/45">
+                  自动缩放至 ≤1920px 并清除 EXIF 元数据，零后台额外占用
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                disabled={importingWp}
+                onClick={onPickWallpaper}
+                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-white/90 disabled:opacity-50"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {importingWp ? "处理中..." : "选择图片"}
+              </button>
+              {wallpaperDataUrl && (
+                <button
+                  type="button"
+                  onClick={onClearWallpaper}
+                  className="cursor-pointer rounded-xl bg-white/10 p-1.5 text-white/65 transition hover:bg-rose-500/25 hover:text-rose-200"
+                  title="清除壁纸"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-white/75">
+                <span>暗幕压暗度（保证可读性）</span>
+                <span className="font-mono text-white/55">{Math.round(wallpaperDim * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0.15}
+                max={0.85}
+                step={0.01}
+                value={wallpaperDim}
+                onChange={(e) => onChangeDim(Number(e.target.value))}
+                onPointerUp={() => onCommitDim(wallpaperDim)}
+                onKeyUp={() => onCommitDim(wallpaperDim)}
+                className="w-full cursor-pointer accent-teal-400"
+              />
+            </label>
+
+            <label className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-white/75">
+                <span>高斯模糊强度</span>
+                <span className="font-mono text-white/55">{Math.round(wallpaperBlur)} px</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={28}
+                step={1}
+                value={wallpaperBlur}
+                onChange={(e) => onChangeBlur(Number(e.target.value))}
+                onPointerUp={() => onCommitBlur(wallpaperBlur)}
+                onKeyUp={() => onCommitBlur(wallpaperBlur)}
+                className="w-full cursor-pointer accent-teal-400"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
+            <span className="text-white/70">主题点缀色（自动提色 / 手动微调）</span>
+            <div className="flex items-center gap-1.5">
+              {wallpaperInfo?.accentHex && (
+                <button
+                  type="button"
+                  onClick={() => onSelectAccent(wallpaperInfo.accentHex)}
+                  className="cursor-pointer rounded-lg bg-white/10 px-2 py-1 text-[11px] font-medium text-white/85 hover:bg-white/18"
+                  title="恢复图片自动提取主色"
+                >
+                  自动色
+                </button>
+              )}
+              {ACCENT_SWATCHES.map((hex) => (
+                <button
+                  type="button"
+                  key={hex}
+                  onClick={() => onSelectAccent(hex)}
+                  className={`h-5 w-5 cursor-pointer rounded-full border transition ${
+                    wallpaperAccent?.toLowerCase() === hex
+                      ? "scale-110 border-white ring-2 ring-white/40"
+                      : "border-white/20 hover:scale-105"
+                  }`}
+                  style={{ backgroundColor: hex }}
+                  title={hex}
+                />
+              ))}
+              <input
+                type="color"
+                value={wallpaperAccent ?? "#5eead4"}
+                onChange={(e) => onSelectAccent(e.target.value)}
+                className="h-6 w-6 cursor-pointer rounded-md border border-white/15 bg-transparent"
+                title="自定义取色"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

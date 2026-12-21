@@ -577,6 +577,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
+            let _ = netease::cache::sweep_stale_part_files();
             let shutdown = ShutdownSignal::new();
             let netease =
                 Arc::new(NeteaseClient::new().map_err(|e| std::io::Error::other(e.to_string()))?);

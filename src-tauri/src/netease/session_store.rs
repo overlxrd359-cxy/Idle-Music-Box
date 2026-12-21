@@ -1,47 +1,60 @@
+#[cfg(any(unix, test))]
+use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(any(unix, test))]
+use std::sync::OnceLock;
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, BlockEncryptMut, KeyIvInit};
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 use aes::Aes256;
 use anyhow::{anyhow, Context, Result};
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
+use parking_lot::Mutex;
+#[cfg(any(unix, test))]
+use rand::rngs::OsRng;
+#[cfg(any(unix, test))]
 use rand::RngCore;
 use serde::{de::DeserializeOwned, Serialize};
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 use sha2::{Digest, Sha256};
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 type Aes256CbcEnc = cbc::Encryptor<Aes256>;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 type Aes256CbcDec = cbc::Decryptor<Aes256>;
 
 const ENCRYPTED_FILENAME: &str = "netease_session.enc";
 const LEGACY_PLAINTEXT_FILENAME: &str = "netease_session.json";
-#[cfg(any(target_os = "macos", test))]
-const MAGIC_KC_V1: &[u8; 9] = b"IMB_KC_V1";
+#[cfg(any(unix, test))]
+const MASTER_KEY_FILENAME: &str = "session_master.key";
+#[cfg(any(unix, test))]
+const MAGIC_FILEKEY_V1: &[u8; 9] = b"IMB_FK_V1";
+#[cfg(any(unix, test))]
+const LEGACY_MAGIC_KC_V1: &[u8; 9] = b"IMB_KC_V1";
 #[cfg(windows)]
 const MAGIC_DPAPI_V1: &[u8; 12] = b"IMB_DPAPI_V1";
 
-#[cfg(target_os = "macos")]
-const KEYCHAIN_SERVICE: &str = "com.idlemusicbox.app";
-#[cfg(target_os = "macos")]
-const KEYCHAIN_ACCOUNT: &str = "netease-session-master-key";
-
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+#[cfg(any(unix, test))]
+static MASTER_KEY_CACHE: OnceLock<Mutex<HashMap<PathBuf, [u8; 32]>>> = OnceLock::new();
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionStorageMode {
-    OsProtected,
+    Encrypted,
     PrivatePlaintextFallback,
 }
 
-/// Whether this OS target uses a native encrypted credential store (Windows DPAPI or macOS Keychain).
-pub const fn has_native_credential_store() -> bool {
-    cfg!(any(windows, target_os = "macos"))
+#[derive(Debug, PartialEq, Eq)]
+pub enum SessionLoadOutcome<T> {
+    Loaded(T),
+    Empty,
+    /// Encountered a v1.2.2–v1.3.3 macOS Keychain-encrypted blob (`IMB_KC_V1`).
+    /// Removed cleanly without invoking macOS Login Keychain so the user gets zero password popups.
+    LegacyKeychainCleared,
 }
 
 pub fn app_data_dir() -> PathBuf {
@@ -54,25 +67,43 @@ pub fn app_data_dir() -> PathBuf {
 }
 
 /// Load a persisted session from the default app data directory.
-/// - Returns `Ok(None)` when no session file exists yet (clean first launch).
+/// - Returns `Ok(SessionLoadOutcome::Empty)` when no session file exists yet.
+/// - Returns `Ok(SessionLoadOutcome::LegacyKeychainCleared)` when an obsolete macOS Keychain
+///   session blob (`IMB_KC_V1`) is cleared to migrate to zero-popup local encryption.
 /// - Returns `Err(...)` when an existing session file cannot be read, decrypted, or parsed.
-/// - Automatically migrates legacy plaintext `netease_session.json` into encrypted storage.
-pub fn load_session<T: DeserializeOwned + Serialize>() -> Result<Option<T>> {
+pub fn load_session<T: DeserializeOwned + Serialize>() -> Result<SessionLoadOutcome<T>> {
     load_session_from_dir(&app_data_dir())
 }
 
-/// Save a session into OS-protected encrypted storage (Windows DPAPI / macOS Keychain + AES-256-CBC-EtM),
-/// falling back gracefully to `0o600` atomic storage if Keychain is unavailable.
+/// Save a session into encrypted local storage:
+/// - Windows: native silent DPAPI (`IMB_DPAPI_V1`).
+/// - macOS / Unix: `0o600` per-user `OsRng` master key + AES-256-CBC Encrypt-then-MAC (`IMB_FK_V1`),
+///   cached in process memory for zero OS keychain password popups.
 pub fn save_session<T: Serialize>(session: &T) -> Result<SessionStorageMode> {
     save_session_to_dir(&app_data_dir(), session)
 }
 
-fn load_session_from_dir<T: DeserializeOwned + Serialize>(dir: &Path) -> Result<Option<T>> {
+fn load_session_from_dir<T: DeserializeOwned + Serialize>(
+    dir: &Path,
+) -> Result<SessionLoadOutcome<T>> {
     let enc_path = dir.join(ENCRYPTED_FILENAME);
     if enc_path.exists() {
         let raw = fs::read(&enc_path)?;
-        let plaintext = unprotect_bytes(&raw)?;
-        return Ok(Some(serde_json::from_slice(&plaintext)?));
+        #[cfg(any(unix, test))]
+        if raw.starts_with(LEGACY_MAGIC_KC_V1) {
+            log::info!(
+                "Removing obsolete Keychain-backed session blob ({}) to avoid macOS Keychain prompts",
+                enc_path.display()
+            );
+            if let Err(e) = fs::remove_file(&enc_path) {
+                log::warn!("Failed to remove legacy Keychain session file: {e}");
+            }
+            return Ok(SessionLoadOutcome::LegacyKeychainCleared);
+        }
+        let plaintext = unprotect_bytes_in(dir, &raw)?;
+        return Ok(SessionLoadOutcome::Loaded(serde_json::from_slice(
+            &plaintext,
+        )?));
     }
 
     // Seamless one-time migration from v1.2.1 legacy plaintext JSON
@@ -81,8 +112,7 @@ fn load_session_from_dir<T: DeserializeOwned + Serialize>(dir: &Path) -> Result<
         let content = fs::read_to_string(&legacy_path)?;
         let session: T = serde_json::from_str(&content)?;
         match save_session_to_dir(dir, &session) {
-            Ok(SessionStorageMode::OsProtected) => {
-                // Only remove legacy plaintext after encrypted copy is safely written
+            Ok(SessionStorageMode::Encrypted) => {
                 if enc_path.exists() {
                     if let Err(e) = fs::remove_file(&legacy_path) {
                         log::warn!("Failed to remove migrated legacy session file: {e}");
@@ -90,18 +120,16 @@ fn load_session_from_dir<T: DeserializeOwned + Serialize>(dir: &Path) -> Result<
                 }
             }
             Ok(SessionStorageMode::PrivatePlaintextFallback) => {
-                log::warn!(
-                    "Loaded legacy plaintext session without OS credential protection; keeping 0600 fallback file"
-                );
+                log::warn!("Loaded legacy plaintext session; keeping 0600 fallback file");
             }
             Err(e) => {
                 log::warn!("Failed to migrate legacy plaintext session: {e}");
             }
         }
-        return Ok(Some(session));
+        return Ok(SessionLoadOutcome::Loaded(session));
     }
 
-    Ok(None)
+    Ok(SessionLoadOutcome::Empty)
 }
 
 fn save_session_to_dir<T: Serialize>(dir: &Path, session: &T) -> Result<SessionStorageMode> {
@@ -110,19 +138,19 @@ fn save_session_to_dir<T: Serialize>(dir: &Path, session: &T) -> Result<SessionS
     let enc_path = dir.join(ENCRYPTED_FILENAME);
     let legacy_path = dir.join(LEGACY_PLAINTEXT_FILENAME);
 
-    match protect_bytes(&plaintext) {
-        Ok(protected) => {
+    match protect_bytes_in(dir, &plaintext) {
+        Ok((protected, mode)) => {
             write_atomic_private(&enc_path, &protected)?;
             if legacy_path.exists() {
                 if let Err(e) = fs::remove_file(&legacy_path) {
                     log::warn!("Failed to remove superseded legacy session file: {e}");
                 }
             }
-            Ok(SessionStorageMode::OsProtected)
+            Ok(mode)
         }
         Err(err) => {
             log::warn!(
-                "OS credential store unavailable ({err}); falling back to private 0600 session file"
+                "Encrypted session protection unavailable ({err}); falling back to private 0600 session file"
             );
             write_atomic_private(&legacy_path, &plaintext)?;
             Ok(SessionStorageMode::PrivatePlaintextFallback)
@@ -185,32 +213,32 @@ pub fn write_atomic_private(target: &Path, bytes: &[u8]) -> Result<()> {
 
 // ---------- Encrypt-then-MAC (AES-256-CBC + SHA-256 MAC) ----------
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 fn derive_subkeys(master_key: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
     let mut enc_hasher = Sha256::new();
     enc_hasher.update(master_key);
-    enc_hasher.update(b"idle-music-box:session:enc:v1");
+    enc_hasher.update(b"idle-music-box:session:enc:v2");
     let enc_key: [u8; 32] = enc_hasher.finalize().into();
 
     let mut mac_hasher = Sha256::new();
     mac_hasher.update(master_key);
-    mac_hasher.update(b"idle-music-box:session:mac:v1");
+    mac_hasher.update(b"idle-music-box:session:mac:v2");
     let mac_key: [u8; 32] = mac_hasher.finalize().into();
 
     (enc_key, mac_key)
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 fn compute_mac(mac_key: &[u8; 32], iv: &[u8; 16], ciphertext: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(mac_key);
-    hasher.update(MAGIC_KC_V1);
+    hasher.update(MAGIC_FILEKEY_V1);
     hasher.update(iv);
     hasher.update(ciphertext);
     hasher.finalize().into()
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
@@ -222,32 +250,32 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 pub fn encrypt_with_key(plaintext: &[u8], master_key: &[u8; 32]) -> Vec<u8> {
     let (enc_key, mac_key) = derive_subkeys(master_key);
     let mut iv = [0u8; 16];
-    rand::thread_rng().fill_bytes(&mut iv);
+    OsRng.fill_bytes(&mut iv);
 
     let ciphertext =
         Aes256CbcEnc::new(&enc_key.into(), &iv.into()).encrypt_padded_vec_mut::<Pkcs7>(plaintext);
     let tag = compute_mac(&mac_key, &iv, &ciphertext);
 
-    let mut out = Vec::with_capacity(MAGIC_KC_V1.len() + 16 + 32 + ciphertext.len());
-    out.extend_from_slice(MAGIC_KC_V1);
+    let mut out = Vec::with_capacity(MAGIC_FILEKEY_V1.len() + 16 + 32 + ciphertext.len());
+    out.extend_from_slice(MAGIC_FILEKEY_V1);
     out.extend_from_slice(&iv);
     out.extend_from_slice(&tag);
     out.extend_from_slice(&ciphertext);
     out
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(unix, test))]
 pub fn decrypt_with_key(blob: &[u8], master_key: &[u8; 32]) -> Result<Vec<u8>> {
-    let header_len = MAGIC_KC_V1.len() + 16 + 32;
-    if blob.len() < header_len || &blob[..MAGIC_KC_V1.len()] != MAGIC_KC_V1 {
+    let header_len = MAGIC_FILEKEY_V1.len() + 16 + 32;
+    if blob.len() < header_len || &blob[..MAGIC_FILEKEY_V1.len()] != MAGIC_FILEKEY_V1 {
         return Err(anyhow!("Invalid encrypted session header"));
     }
 
-    let iv_start = MAGIC_KC_V1.len();
+    let iv_start = MAGIC_FILEKEY_V1.len();
     let tag_start = iv_start + 16;
     let ct_start = tag_start + 32;
 
@@ -267,10 +295,53 @@ pub fn decrypt_with_key(blob: &[u8], master_key: &[u8; 32]) -> Result<Vec<u8>> {
         .map_err(|_| anyhow!("Session decryption failed"))
 }
 
-// ---------- OS-Native Protection Backends ----------
+// ---------- Platform Protection Backends ----------
+
+#[cfg(any(unix, test))]
+fn get_or_create_file_master_key(dir: &Path) -> Result<[u8; 32]> {
+    let cache = MASTER_KEY_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(&cached) = cache.lock().get(dir) {
+        return Ok(cached);
+    }
+
+    let key_path = dir.join(MASTER_KEY_FILENAME);
+    if key_path.exists() {
+        let raw = fs::read_to_string(&key_path)
+            .with_context(|| format!("Failed to read master key {}", key_path.display()))?;
+        let bytes = hex::decode(raw.trim()).context("Invalid hex in local session master key")?;
+        if bytes.len() == 32 {
+            let mut key = [0u8; 32];
+            key.copy_from_slice(&bytes);
+            cache.lock().insert(dir.to_path_buf(), key);
+            return Ok(key);
+        }
+        return Err(anyhow!("Unexpected key length in local session master key"));
+    }
+
+    let mut key = [0u8; 32];
+    OsRng.fill_bytes(&mut key);
+    write_atomic_private(&key_path, hex::encode(key).as_bytes())?;
+    cache.lock().insert(dir.to_path_buf(), key);
+    Ok(key)
+}
+
+#[cfg(unix)]
+fn protect_bytes_in(dir: &Path, plaintext: &[u8]) -> Result<(Vec<u8>, SessionStorageMode)> {
+    let key = get_or_create_file_master_key(dir)?;
+    Ok((
+        encrypt_with_key(plaintext, &key),
+        SessionStorageMode::Encrypted,
+    ))
+}
+
+#[cfg(unix)]
+fn unprotect_bytes_in(dir: &Path, blob: &[u8]) -> Result<Vec<u8>> {
+    let key = get_or_create_file_master_key(dir)?;
+    decrypt_with_key(blob, &key)
+}
 
 #[cfg(windows)]
-fn protect_bytes(plaintext: &[u8]) -> Result<Vec<u8>> {
+fn protect_bytes_in(_dir: &Path, plaintext: &[u8]) -> Result<(Vec<u8>, SessionStorageMode)> {
     use windows_sys::Win32::Foundation::LocalFree;
     use windows_sys::Win32::Security::Cryptography::{
         CryptProtectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
@@ -310,11 +381,11 @@ fn protect_bytes(plaintext: &[u8]) -> Result<Vec<u8>> {
         LocalFree(output.pbData as _);
         out
     };
-    Ok(protected)
+    Ok((protected, SessionStorageMode::Encrypted))
 }
 
 #[cfg(windows)]
-fn unprotect_bytes(blob: &[u8]) -> Result<Vec<u8>> {
+fn unprotect_bytes_in(_dir: &Path, blob: &[u8]) -> Result<Vec<u8>> {
     use windows_sys::Win32::Foundation::LocalFree;
     use windows_sys::Win32::Security::Cryptography::{
         CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
@@ -359,66 +430,17 @@ fn unprotect_bytes(blob: &[u8]) -> Result<Vec<u8>> {
     Ok(plaintext)
 }
 
-#[cfg(target_os = "macos")]
-fn get_or_create_keychain_master_key() -> Result<[u8; 32]> {
-    let entry = keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
-        .map_err(|e| anyhow!("Keychain entry error: {e}"))?;
-
-    if let Ok(hex_key) = entry.get_password() {
-        let bytes = hex::decode(hex_key.trim()).context("Invalid hex key in Keychain")?;
-        if bytes.len() == 32 {
-            let mut key = [0u8; 32];
-            key.copy_from_slice(&bytes);
-            return Ok(key);
-        }
-    }
-
-    let mut key = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut key);
-    entry
-        .set_password(&hex::encode(key))
-        .map_err(|e| anyhow!("Keychain set_password failed: {e}"))?;
-    Ok(key)
-}
-
-#[cfg(target_os = "macos")]
-fn protect_bytes(plaintext: &[u8]) -> Result<Vec<u8>> {
-    let key = get_or_create_keychain_master_key()?;
-    Ok(encrypt_with_key(plaintext, &key))
-}
-
-#[cfg(target_os = "macos")]
-fn unprotect_bytes(blob: &[u8]) -> Result<Vec<u8>> {
-    let entry = keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
-        .map_err(|e| anyhow!("Keychain entry error: {e}"))?;
-    let hex_key = entry
-        .get_password()
-        .map_err(|e| anyhow!("Keychain read failed: {e}"))?;
-    let bytes = hex::decode(hex_key.trim()).context("Invalid hex key in Keychain")?;
-    if bytes.len() != 32 {
-        return Err(anyhow!("Unexpected key length in Keychain"));
-    }
-    let mut key = [0u8; 32];
-    key.copy_from_slice(&bytes);
-    decrypt_with_key(blob, &key)
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-fn protect_bytes(_plaintext: &[u8]) -> Result<Vec<u8>> {
-    Err(anyhow!("No native keychain configured on this platform"))
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-fn unprotect_bytes(_blob: &[u8]) -> Result<Vec<u8>> {
-    Err(anyhow!("No native keychain configured on this platform"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[derive(Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    struct DummySession {
+        token: String,
+    }
+
     #[test]
-    fn encrypt_decrypt_roundtrip_and_tamper_detection() {
+    fn aes_etm_core_roundtrip_and_tamper_detection() {
         let mut key = [0u8; 32];
         for (i, b) in key.iter_mut().enumerate() {
             *b = (i as u8).wrapping_mul(7).wrapping_add(3);
@@ -465,26 +487,57 @@ mod tests {
     }
 
     #[test]
-    fn load_session_distinguishes_empty_dir_from_corrupt_file() {
-        #[derive(Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-        struct DummySession {
-            token: String,
-        }
-
+    fn load_session_distinguishes_empty_dir_from_corrupt_file_and_legacy_keychain() {
         let tmp = tempfile::tempdir().unwrap();
-        // Clean first launch: no session file -> Ok(None)
+
+        // 1. Clean first launch: no session file -> Empty
         let missing = load_session_from_dir::<DummySession>(tmp.path()).unwrap();
-        assert_eq!(missing, None);
+        assert_eq!(missing, SessionLoadOutcome::Empty);
 
-        // Corrupt encrypted session -> Err (must not silently collapse into None)
+        // 2. Legacy v1.2.2-v1.3.3 macOS Keychain blob -> cleared cleanly without prompting
+        let mut legacy_kc = Vec::from(LEGACY_MAGIC_KC_V1.as_slice());
+        legacy_kc.extend_from_slice(&[0u8; 64]);
+        fs::write(tmp.path().join(ENCRYPTED_FILENAME), &legacy_kc).unwrap();
+        let migrated = load_session_from_dir::<DummySession>(tmp.path()).unwrap();
+        assert_eq!(migrated, SessionLoadOutcome::LegacyKeychainCleared);
+        assert!(!tmp.path().join(ENCRYPTED_FILENAME).exists());
+
+        // 3. Corrupt encrypted session -> Err (must not silently collapse into Empty)
         fs::write(tmp.path().join(ENCRYPTED_FILENAME), b"corrupt-bytes").unwrap();
-        let corrupt = load_session_from_dir::<DummySession>(tmp.path());
-        assert!(corrupt.is_err());
+        assert!(load_session_from_dir::<DummySession>(tmp.path()).is_err());
 
-        // Corrupt legacy JSON -> Err
+        // 4. Corrupt legacy JSON -> Err
         fs::remove_file(tmp.path().join(ENCRYPTED_FILENAME)).unwrap();
         fs::write(tmp.path().join(LEGACY_PLAINTEXT_FILENAME), b"{not-json").unwrap();
-        let bad_json = load_session_from_dir::<DummySession>(tmp.path());
-        assert!(bad_json.is_err());
+        assert!(load_session_from_dir::<DummySession>(tmp.path()).is_err());
+    }
+
+    #[test]
+    fn private_file_key_session_roundtrip_sets_0600_key_and_caches_in_memory() {
+        let tmp = tempfile::tempdir().unwrap();
+        let original = DummySession {
+            token: "music-u-sample".into(),
+        };
+
+        let key1 = get_or_create_file_master_key(tmp.path()).unwrap();
+        let key2 = get_or_create_file_master_key(tmp.path()).unwrap();
+        assert_eq!(key1, key2);
+
+        let key_path = tmp.path().join(MASTER_KEY_FILENAME);
+        assert!(key_path.exists());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&key_path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+
+        #[cfg(unix)]
+        {
+            let mode = save_session_to_dir(tmp.path(), &original).unwrap();
+            assert_eq!(mode, SessionStorageMode::Encrypted);
+            let loaded = load_session_from_dir::<DummySession>(tmp.path()).unwrap();
+            assert_eq!(loaded, SessionLoadOutcome::Loaded(original));
+        }
     }
 }

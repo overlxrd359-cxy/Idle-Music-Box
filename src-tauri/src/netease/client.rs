@@ -46,27 +46,23 @@ impl NeteaseClient {
 
         let mut startup_warnings = Vec::new();
         let mut persisted = match session_store::load_session::<PersistedSession>() {
-            Ok(Some(loaded)) => loaded,
-            Ok(None) => PersistedSession::default(),
-            Err(e) => {
-                log::warn!("Failed to load persisted NetEase session: {e}");
+            Ok(session_store::SessionLoadOutcome::Loaded(loaded)) => loaded,
+            Ok(session_store::SessionLoadOutcome::Empty) => PersistedSession::default(),
+            Ok(session_store::SessionLoadOutcome::LegacyKeychainCleared) => {
                 startup_warnings.push(
-                    "本地网易云登录态读取失败（凭证可能已损坏或系统钥匙串拒绝访问），请重新扫码登录"
+                    "本地会话存储已升级为免弹窗本机加密，请重新扫码登录一次（此后不再弹出钥匙串密码）"
                         .to_string(),
                 );
                 PersistedSession::default()
             }
+            Err(e) => {
+                log::warn!("Failed to load persisted NetEase session: {e}");
+                startup_warnings.push(
+                    "本地网易云登录态读取失败（凭证文件可能已损坏），请重新扫码登录".to_string(),
+                );
+                PersistedSession::default()
+            }
         };
-
-        if !session_store::has_native_credential_store() {
-            log::warn!(
-                "Native OS credential store is not configured on this platform; local NetEase sessions fall back to a 0600 private file"
-            );
-            startup_warnings.push(
-                "当前平台未配置系统原生凭证加密库，网易云登录态将降级为 0600 本机文件存储"
-                    .to_string(),
-            );
-        }
 
         // Ensure standard PC/web baseline cookies exist
         persisted

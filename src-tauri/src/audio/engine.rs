@@ -610,15 +610,24 @@ fn run_mixer_loop(
         {
             last_reconnect_attempt = Instant::now();
             log::info!("Attempting automatic audio output stream reconnect...");
-            if !try_switch_output(
+            let mut recovered = try_switch_output(
                 preferred_device.clone(),
                 &mut output,
                 &mut state,
                 &mut lp_alpha,
-            ) {
+            );
+            if !recovered {
                 // Retry with OS default if preferred device was unplugged
                 preferred_device = None;
-                let _ = try_switch_output(None, &mut output, &mut state, &mut lp_alpha);
+                recovered = try_switch_output(None, &mut output, &mut state, &mut lp_alpha);
+            }
+            if !recovered {
+                // Prevent fake-playing state (UI showing playing while output stream is dead)
+                state.is_playing = false;
+                atomics.is_playing.store(false, Ordering::Relaxed);
+                let _ = event_tx.send(AudioEvent::Error(
+                    "音频输出设备异常且自动重连失败，已暂停播放".into(),
+                ));
             }
         }
 
@@ -709,8 +718,19 @@ fn run_mixer_loop(
         buf_a.fill(0.0);
         let frames_a = deck_a.read_frames(&mut buf_a, MIX_CHUNK_FRAMES);
 
+        // Surface fatal decode errors explicitly instead of disguising them as natural EOF
+        if let Some(err_msg) = deck_a.take_error() {
+            state.active_fade = None;
+            state.is_playing = false;
+            atomics.is_playing.store(false, Ordering::Relaxed);
+            let _ = event_tx.send(AudioEvent::Error(err_msg));
+            continue;
+        }
+
         // Handle natural EOF (Gapless or track end)
         if frames_a == 0 && deck_a.is_eof() {
+            // Clear any in-flight crossfade so old outgoing audio cannot bleed into the next track
+            state.active_fade = None;
             if let Some(next_deck) = state.preloaded.take() {
                 // Gapless 0ms promotion!
                 let next_dur_ms = (next_deck.duration_secs() * 1000.0) as u64;

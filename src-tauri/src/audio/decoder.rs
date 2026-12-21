@@ -28,6 +28,7 @@ pub struct AudioDeck {
     sample_buf: Option<SampleBuffer<f32>>,
     stereo_scratch: Vec<f32>,
     eof: bool,
+    last_error: Option<String>,
 }
 
 impl AudioDeck {
@@ -89,6 +90,7 @@ impl AudioDeck {
             sample_buf: None,
             stereo_scratch: Vec::with_capacity(8192),
             eof: false,
+            last_error: None,
         })
     }
 
@@ -116,6 +118,10 @@ impl AudioDeck {
         self.eof
     }
 
+    pub fn take_error(&mut self) -> Option<String> {
+        self.last_error.take()
+    }
+
     /// Seek accurately to `seconds`.
     pub fn seek(&mut self, seconds: f64) -> Result<()> {
         let clamped = if self.duration_secs > 0.0 {
@@ -135,6 +141,7 @@ impl AudioDeck {
         self.decoder.reset();
         self.resampler.reset();
         self.eof = false;
+        self.last_error = None;
 
         // Sync frame counter to actual seek timestamp if available
         let actual_secs =
@@ -187,16 +194,18 @@ impl AudioDeck {
         loop {
             let packet = match self.format.next_packet() {
                 Ok(p) => p,
-                Err(SymphoniaError::IoError(err))
-                    if err.kind() == std::io::ErrorKind::UnexpectedEof =>
-                {
-                    return false;
-                }
-                Err(SymphoniaError::ResetRequired) => {
-                    self.decoder.reset();
-                    continue;
-                }
-                Err(_) => return false,
+                Err(err) => match classify_packet_error(&err) {
+                    PacketErrorAction::Eof => return false,
+                    PacketErrorAction::ResetAndContinue => {
+                        self.decoder.reset();
+                        continue;
+                    }
+                    PacketErrorAction::Fatal(msg) => {
+                        log::warn!("Audio packet read error in {}: {msg}", self.path);
+                        self.last_error = Some(msg);
+                        return false;
+                    }
+                },
             };
 
             if packet.track_id() != self.track_id {
@@ -256,8 +265,58 @@ impl AudioDeck {
                     // Skip corrupted packet and continue
                     continue;
                 }
-                Err(_) => return false,
+                Err(err) => {
+                    let msg = format!("音频解码异常：{err}");
+                    log::warn!("Audio decode error in {}: {msg}", self.path);
+                    self.last_error = Some(msg);
+                    return false;
+                }
             }
         }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum PacketErrorAction {
+    Eof,
+    ResetAndContinue,
+    Fatal(String),
+}
+
+fn classify_packet_error(err: &SymphoniaError) -> PacketErrorAction {
+    match err {
+        SymphoniaError::IoError(io_err) if io_err.kind() == std::io::ErrorKind::UnexpectedEof => {
+            PacketErrorAction::Eof
+        }
+        SymphoniaError::ResetRequired => PacketErrorAction::ResetAndContinue,
+        other => PacketErrorAction::Fatal(format!("音频流读取失败：{other}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classify_packet_error_distinguishes_eof_reset_and_fatal_io() {
+        let eof = SymphoniaError::IoError(std::io::Error::new(
+            std::io::ErrorKind::UnexpectedEof,
+            "eof",
+        ));
+        assert_eq!(classify_packet_error(&eof), PacketErrorAction::Eof);
+
+        assert_eq!(
+            classify_packet_error(&SymphoniaError::ResetRequired),
+            PacketErrorAction::ResetAndContinue
+        );
+
+        let disk_err = SymphoniaError::IoError(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "disk read failed",
+        ));
+        assert!(matches!(
+            classify_packet_error(&disk_err),
+            PacketErrorAction::Fatal(_)
+        ));
     }
 }

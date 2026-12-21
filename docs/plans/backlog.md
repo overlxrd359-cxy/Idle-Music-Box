@@ -12,19 +12,6 @@
 
 ## 候选优化（Patch 小版本池，每版挑 2–3 项）
 
-### 规划中：`v1.3.4`（macOS 钥匙串弹窗根治 + 音频/缓存错误边界 + 大组件拆分）
-1. **彻底消除 macOS 钥匙串反复弹窗（会话存储方案调整 + 契约红线 B 更新）**
-   - 根因：开源未购买 Apple Developer ID 商业签名（ad-hoc 签名每次发版/重编 CDHash 变化，导致「始终允许」失效），且 `session_store.rs` 未做内存密钥缓存，每次 `save_session` 重复触发 Keychain 弹窗。
-   - 方案（已获维护者拍板）：Windows 继续使用静默原生 **DPAPI**；macOS 停用 Login Keychain（移除 `keyring` 依赖），改为应用目录 `0o600` 仅当前用户可读的随机主密钥（`OsRng`）+ AES-256-CBC Encrypt-then-MAC 加密落盘，并缓存进程内密钥实现 0 弹窗。
-   - 护栏与文档：先同步更新 [`docs/engineering/project-contract.md`](../engineering/project-contract.md) 红线 B、双语 README 与官网说明；启动遇旧 Keychain 加密文件无法无弹窗解密时，清理旧密文并展示清晰的一次性「会话存储升级，请重新扫码登录（此后不再弹钥匙串密码）」提示。
-2. **音频与缓存错误边界修复**
-   - `audio/decoder.rs` 非 EOF/ResetRequired 解码错误走 `AudioEvent::Error` 上报，不冒充自然切歌。
-   - `audio/engine.rs` cpal 流错误复位 `is_playing` 并上报；crossfade 中入轨提前 EOF 晋升分支清理 `active_fade` 防止串音。
-   - `netease/cache.rs` 启动时清扫残留 `*.part`，`clear_audio_cache` 一并回收。
-3. **拆分超千行 `SettingsModal.tsx`（1050+ 行）+ 统一设置水合**
-   - 拆出壁纸工坊、更新中心、快捷键等独立子组件，主文件压回 400 行以内。
-   - 抽取共享设置水合与白名单校验模块，删除 `SettingsModal.tsx` 重复定义的 `formatBytes`。
-
 ### 规划中：`v1.3.5`（安全校验与后台细节收口）
 1. **安全校验、跨平台凭证纯函数测试与后台细节**
    - `import_custom_wallpaper` 补充来源路径 `canonicalize` 与校验。

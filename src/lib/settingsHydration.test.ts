@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_APP_SETTINGS,
+  extractVisualSettings,
+  normalizeAppSettings,
+} from "@/lib/settingsHydration";
+
+describe("settingsHydration", () => {
+  it("normalizes valid settings while preserving user values", () => {
+    const normalized = normalizeAppSettings({
+      visualMode: "balanced",
+      themePreset: "album_glow",
+      audioQuality: "lossless",
+      auroraAudioReactive: true,
+      wallpaperDim: 0.65,
+      wallpaperBlur: 12,
+      wallpaperAccent: "#38bdf8",
+    });
+
+    expect(normalized.visualMode).toBe("balanced");
+    expect(normalized.themePreset).toBe("album_glow");
+    expect(normalized.audioQuality).toBe("lossless");
+    expect(normalized.auroraAudioReactive).toBe(true);
+    expect(normalized.wallpaperDim).toBe(0.65);
+    expect(normalized.wallpaperBlur).toBe(12);
+    expect(normalized.wallpaperAccent).toBe("#38bdf8");
+    expect(normalized.shortcuts.playPause).toBe(DEFAULT_APP_SETTINGS.shortcuts.playPause);
+  });
+
+  it("rejects unknown enum values and clamps out-of-range numeric wallpaper sliders", () => {
+    const normalized = normalizeAppSettings({
+      visualMode: "bogus_mode" as never,
+      themePreset: "unknown_theme" as never,
+      audioQuality: "ultra_fake" as never,
+      wallpaperDim: 99,
+      wallpaperBlur: -5,
+    });
+
+    const visual = extractVisualSettings(normalized);
+    expect(visual.visualMode).toBe("full");
+    expect(visual.themePreset).toBe("aurora");
+    expect(visual.audioQuality).toBe("exhigh");
+    expect(visual.wallpaperDim).toBe(0.85);
+    expect(visual.wallpaperBlur).toBe(0);
+  });
+});

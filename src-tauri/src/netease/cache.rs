@@ -83,19 +83,48 @@ pub fn get_cache_stats_in(dir: &Path, max_bytes: u64) -> CacheStats {
 }
 
 pub fn clear_audio_cache() -> CacheStats {
+    clear_audio_cache_in(&cache_dir(), MAX_CACHE_BYTES)
+}
+
+pub fn clear_audio_cache_in(dir: &Path, max_bytes: u64) -> CacheStats {
     let _guard = PRUNE_LOCK.get_or_init(|| SyncMutex::new(())).lock();
-    let dir = cache_dir();
-    if let Ok(read) = fs::read_dir(&dir) {
+    if let Ok(read) = fs::read_dir(dir) {
         for entry in read.flatten() {
             let p = entry.path();
-            if p.is_file() && !is_part_file(&p) {
+            if p.is_file() {
                 if let Err(e) = fs::remove_file(&p) {
                     log::warn!("Failed to remove cached audio {}: {e}", p.display());
                 }
             }
         }
     }
-    get_cache_stats_in(&dir, MAX_CACHE_BYTES)
+    get_cache_stats_in(dir, max_bytes)
+}
+
+/// Reclaim leftover `*.part` files left behind by an abrupt crash or power loss.
+/// Called once during application startup before any new downloads begin.
+pub fn sweep_stale_part_files() -> usize {
+    sweep_stale_part_files_in(&cache_dir())
+}
+
+pub fn sweep_stale_part_files_in(dir: &Path) -> usize {
+    let _guard = PRUNE_LOCK.get_or_init(|| SyncMutex::new(())).lock();
+    let mut removed = 0usize;
+    if let Ok(read) = fs::read_dir(dir) {
+        for entry in read.flatten() {
+            let p = entry.path();
+            if p.is_file() && is_part_file(&p) {
+                match fs::remove_file(&p) {
+                    Ok(()) => removed += 1,
+                    Err(e) => log::warn!("Failed to remove stale part file {}: {e}", p.display()),
+                }
+            }
+        }
+    }
+    if removed > 0 {
+        log::info!("Reclaimed {removed} stale audio cache .part file(s) on startup");
+    }
+    removed
 }
 
 pub fn cache_dir() -> PathBuf {
@@ -408,5 +437,30 @@ mod tests {
         assert_eq!(sanitize_quality_key("lossless"), "lossless");
         assert_eq!(sanitize_quality_key("Hi-Res"), "hires");
         assert_eq!(sanitize_quality_key("unknown"), "exhigh");
+    }
+
+    #[test]
+    fn sweep_and_clear_reclaim_stale_part_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let good = dir.join("ncm_1_exhigh.mp3");
+        let stale_part = dir.join("ncm_2_lossless.flac.1234.0.part");
+        fs::write(&good, vec![1u8; 2048]).unwrap();
+        fs::write(&stale_part, vec![2u8; 1024]).unwrap();
+
+        // Startup sweep removes only .part files and preserves valid cached audio
+        let swept = sweep_stale_part_files_in(dir);
+        assert_eq!(swept, 1);
+        assert!(!stale_part.exists());
+        assert!(good.exists());
+
+        // clear_audio_cache_in removes both regular audio files and .part files
+        let another_part = dir.join("ncm_3_exhigh.mp3.5678.1.part");
+        fs::write(&another_part, vec![3u8; 512]).unwrap();
+        let stats = clear_audio_cache_in(dir, MAX_CACHE_BYTES);
+        assert_eq!(stats.file_count, 0);
+        assert_eq!(stats.total_bytes, 0);
+        assert!(!good.exists());
+        assert!(!another_part.exists());
     }
 }

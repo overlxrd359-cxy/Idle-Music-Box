@@ -16,6 +16,7 @@ import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { shouldShowWhatsNew } from "@/data/releaseHighlights";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
+import { extractVisualSettings } from "@/lib/settingsHydration";
 import { isTauriEnv, settingsApi, wallpaperApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
@@ -23,7 +24,6 @@ import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useToastStore } from "@/stores/useToastStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
-import type { AudioQualityLevel, ThemePreset, VisualMode } from "@/types/music";
 import { AlbumDetailView } from "@/views/AlbumDetailView";
 import { AlbumsView } from "@/views/AlbumsView";
 import { ArtistDetailView } from "@/views/ArtistDetailView";
@@ -33,16 +33,6 @@ import { HomeView } from "@/views/HomeView";
 import { LibraryView } from "@/views/LibraryView";
 import { PlaylistDetailView } from "@/views/PlaylistDetailView";
 import { SearchView } from "@/views/SearchView";
-
-const VALID_THEMES: ThemePreset[] = [
-  "aurora",
-  "vinyl_obsidian",
-  "album_glow",
-  "matte_slate",
-  "custom_wallpaper",
-];
-
-const VALID_QUALITIES: AudioQualityLevel[] = ["standard", "exhigh", "lossless", "hires"];
 
 export function App() {
   const initRustPlayer = usePlayerStore((s) => s.init);
@@ -122,34 +112,16 @@ export function App() {
         });
       void Promise.all([loadAppVersion(), settingsApi.getSettings()])
         .then(([, cfg]) => {
-          if (
-            cfg.visualMode === "full" ||
-            cfg.visualMode === "balanced" ||
-            cfg.visualMode === "lite"
-          ) {
-            setVisualMode(cfg.visualMode as VisualMode);
-          }
-          setAuroraAudioReactive(Boolean(cfg.auroraAudioReactive));
+          const visual = extractVisualSettings(cfg);
+          setVisualMode(visual.visualMode);
+          setAuroraAudioReactive(visual.auroraAudioReactive);
+          setThemePreset(visual.themePreset);
+          setAudioQuality(visual.audioQuality);
+          setWallpaperDim(visual.wallpaperDim);
+          setWallpaperBlur(visual.wallpaperBlur);
+          setWallpaperAccent(visual.wallpaperAccent);
 
-          const preset = VALID_THEMES.includes(cfg.themePreset as ThemePreset)
-            ? (cfg.themePreset as ThemePreset)
-            : "aurora";
-          setThemePreset(preset);
-
-          const quality = VALID_QUALITIES.includes(cfg.audioQuality as AudioQualityLevel)
-            ? (cfg.audioQuality as AudioQualityLevel)
-            : "exhigh";
-          setAudioQuality(quality);
-
-          if (typeof cfg.wallpaperDim === "number") {
-            setWallpaperDim(cfg.wallpaperDim);
-          }
-          if (typeof cfg.wallpaperBlur === "number") {
-            setWallpaperBlur(cfg.wallpaperBlur);
-          }
-          setWallpaperAccent(cfg.wallpaperAccent ?? null);
-
-          if (preset === "custom_wallpaper") {
+          if (visual.themePreset === "custom_wallpaper") {
             void wallpaperApi
               .getWallpaper()
               .then((wp) => {

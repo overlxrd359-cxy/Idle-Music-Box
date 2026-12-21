@@ -1,0 +1,118 @@
+import { DEFAULT_GLOBAL_SHORTCUTS } from "@/lib/shortcuts";
+import type { AppSettingsDto } from "@/lib/tauri";
+import type { AudioQualityLevel, ThemePreset, VisualMode } from "@/types/music";
+
+export const VALID_VISUAL_MODES: readonly VisualMode[] = ["full", "balanced", "lite"];
+export const VALID_THEMES: readonly ThemePreset[] = [
+  "aurora",
+  "vinyl_obsidian",
+  "album_glow",
+  "matte_slate",
+  "custom_wallpaper",
+];
+export const VALID_QUALITIES: readonly AudioQualityLevel[] = [
+  "standard",
+  "exhigh",
+  "lossless",
+  "hires",
+];
+
+export const DEFAULT_APP_SETTINGS: AppSettingsDto = {
+  autoStealthOnGame: true,
+  detectFullscreen: true,
+  gameProcesses: [
+    "League of Legends.exe",
+    "VALORANT-Win64-Shipping.exe",
+    "cs2.exe",
+    "Cyberpunk2077.exe",
+    "GenshinImpact.exe",
+  ],
+  defaultCrossfadeSecs: 3.0,
+  persistPlaybackState: true,
+  visualMode: "full",
+  auroraAudioReactive: false,
+  autoCheckUpdates: false,
+  lastUpdateCheckMs: 0,
+  audioQuality: "exhigh",
+  themePreset: "aurora",
+  wallpaperDim: 0.52,
+  wallpaperBlur: 8.0,
+  wallpaperAccent: null,
+  lastSeenVersion: null,
+  audioOutputDevice: null,
+  systemMediaControls: true,
+  shortcuts: DEFAULT_GLOBAL_SHORTCUTS,
+};
+
+export interface HydratedVisualSettings {
+  visualMode: VisualMode;
+  auroraAudioReactive: boolean;
+  themePreset: ThemePreset;
+  audioQuality: AudioQualityLevel;
+  wallpaperDim: number;
+  wallpaperBlur: number;
+  wallpaperAccent: string | null;
+}
+
+/**
+ * Normalize raw persisted settings DTO with strict allowlists and bounds clamping.
+ * Shared by both `App.tsx` cold-start hydration and `SettingsModal.tsx` so behavior never drifts.
+ */
+export function normalizeAppSettings(
+  cfg: Partial<AppSettingsDto> | null | undefined,
+): AppSettingsDto {
+  const visualMode: VisualMode = VALID_VISUAL_MODES.includes(cfg?.visualMode as VisualMode)
+    ? (cfg?.visualMode as VisualMode)
+    : "full";
+
+  const themePreset: ThemePreset = VALID_THEMES.includes(cfg?.themePreset as ThemePreset)
+    ? (cfg?.themePreset as ThemePreset)
+    : "aurora";
+
+  const audioQuality: AudioQualityLevel = VALID_QUALITIES.includes(
+    cfg?.audioQuality as AudioQualityLevel,
+  )
+    ? (cfg?.audioQuality as AudioQualityLevel)
+    : "exhigh";
+
+  const rawDim = cfg?.wallpaperDim;
+  const wallpaperDim =
+    typeof rawDim === "number" && Number.isFinite(rawDim)
+      ? Math.min(0.85, Math.max(0.15, rawDim))
+      : DEFAULT_APP_SETTINGS.wallpaperDim;
+
+  const rawBlur = cfg?.wallpaperBlur;
+  const wallpaperBlur =
+    typeof rawBlur === "number" && Number.isFinite(rawBlur)
+      ? Math.min(28, Math.max(0, rawBlur))
+      : DEFAULT_APP_SETTINGS.wallpaperBlur;
+
+  return {
+    ...DEFAULT_APP_SETTINGS,
+    ...(cfg ?? {}),
+    visualMode,
+    auroraAudioReactive: Boolean(cfg?.auroraAudioReactive),
+    themePreset,
+    audioQuality,
+    wallpaperDim,
+    wallpaperBlur,
+    wallpaperAccent: cfg?.wallpaperAccent ?? null,
+    shortcuts: {
+      ...DEFAULT_GLOBAL_SHORTCUTS,
+      ...(cfg?.shortcuts ?? {}),
+    },
+  };
+}
+
+export function extractVisualSettings(cfg: AppSettingsDto): HydratedVisualSettings {
+  const normalized = normalizeAppSettings(cfg);
+  return {
+    visualMode: normalized.visualMode as VisualMode,
+    auroraAudioReactive: normalized.auroraAudioReactive,
+    themePreset: normalized.themePreset as ThemePreset,
+    audioQuality: normalized.audioQuality as AudioQualityLevel,
+    wallpaperDim: normalized.wallpaperDim,
+    wallpaperBlur: normalized.wallpaperBlur,
+    wallpaperAccent: normalized.wallpaperAccent,
+  };
+}
