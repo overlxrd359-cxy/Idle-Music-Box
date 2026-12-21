@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.3.2-10B981?style=flat-square" alt="Release v1.3.2" />
+    <img src="https://img.shields.io/badge/Release-v1.3.3-10B981?style=flat-square" alt="Release v1.3.3" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -184,7 +184,7 @@ flowchart TB
     UI <==>|"Tauri IPC (Typed AppError + Lightweight Progress Ticks)"| Core
     NoteStealth["👻 Stealth / Gaming Mode: WebView destroyed -> 0% GPU, ~0 MB browser RAM"] -.-> UI
 
-    subgraph Core["Always-On Pure-Rust Core · ~10–15 MB RAM · < 1% CPU"]
+    subgraph Core["Always-On Pure-Rust Core · Typical ~10–15 MB RAM* · < 1% CPU*"]
         direction TB
         Audio["Dual-Deck Audio Engine (symphonia + cpal + ringbuf + Output Hot-Switch/Reconnect)"]
         NCM["Native NetEase Client (weapi/eapi + 64 KB Streaming LRU Cache + DPAPI/Keychain)"]
@@ -194,6 +194,8 @@ flowchart TB
         Util["Custom Global Shortcuts + Stealth Sleep Timer + Local Tags/Wallpaper Engine"]
     end
 ```
+
+<sub>* Typical Stealth Mode figures after WebView destruction while playing local or cached tracks; see the benchmark section above and run `scripts/bench-stealth.{sh,ps1}` to reproduce on your machine.</sub>
 
 ---
 
@@ -257,6 +259,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 Recent Release Highlights</strong></summary>
 
+- [**v1.3.3**](./docs/release-notes-v1.3.3.md) — Frontend Store error convergence & lyric retry, top-level `ErrorBoundary`, dead custom API removal, 15-case table-driven Listen Together FSM tests, and dual-OS release verify gate.
 - [**v1.3.2**](./docs/release-notes-v1.3.2.md) — `tauri-plugin-log` rotating logs & startup degradation alerts, typed `AppError` source construction + `weapi` business-code checks, and QR login `[object Object]` error rendering fix.
 - [**v1.3.1**](./docs/release-notes-v1.3.1.md) — Windows SMTC / macOS Now Playing, audio output device hot-switch & auto-reconnect, local ID3/FLAC/M4A metadata & lazy cover art, customizable global shortcuts, Stealth-safe sleep timer, Personal FM auto-refill & trash.
 - [**v1.3.0**](./docs/release-notes-v1.3.0.md) — 5-Theme & Local Static Wallpaper DIY Workshop, 64 KB chunked streaming cache + Lossless FLAC / Hi-Res toggle, offline What's New dialog, P2 architecture overhaul (typed `AppError`, modular Rust split, Listen Together FSM).

@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.3.3] - 2026-12-21
+
+- 完整说明：[`docs/release-notes-v1.3.3.md`](docs/release-notes-v1.3.3.md)
+- 核心变化：收敛前端 Store 层静默吞错（区分 `authExpired` 与局部失败并补齐 Vitest 单测）、消除歌词失败负缓存并接入全局 `ErrorBoundary`、整链移除无效自建备用地址死设置并补齐 README 架构图脚注、重写一起听 FSM 为 15 组真表驱动单测并补齐 `release.yml` Windows 双平台门禁。
+
 ## [v1.3.2] - 2026-12-21
 
 - 完整说明：[`docs/release-notes-v1.3.2.md`](docs/release-notes-v1.3.2.md)

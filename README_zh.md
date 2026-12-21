@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.3.2-10B981?style=flat-square" alt="Release v1.3.2" />
+    <img src="https://img.shields.io/badge/Release-v1.3.3-10B981?style=flat-square" alt="Release v1.3.3" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -184,7 +184,7 @@ flowchart TB
     UI <==>|"Tauri IPC (强类型 AppError + 轻量进度 Tick)"| Core
     NoteStealth["👻 潜行 / 游戏模式：彻底销毁 WebView -> 0% GPU，浏览器内存归零"] -.-> UI
 
-    subgraph Core["常驻纯 Rust 核心层 · ~10–15 MB 内存 · CPU < 1%"]
+    subgraph Core["常驻纯 Rust 核心层 · 典型 ~10–15 MB 内存* · CPU < 1%*"]
         direction TB
         Audio["双轨音频引擎 (symphonia + cpal + ringbuf + 输出设备热切/重连)"]
         NCM["原生网易云客户端 (weapi/eapi + 64 KB 流式 LRU 缓存 + DPAPI/Keychain)"]
@@ -194,6 +194,8 @@ flowchart TB
         Util["全局快捷键 + 潜行睡眠定时器 + 本地标签/壁纸处理器"]
     end
 ```
+
+<sub>* 潜行销毁 WebView 后播放本地或缓存曲目时的典型常驻区间，实际数值随系统与格式略有波动；口径详见上方性能对比表及 `scripts/bench-stealth.{sh,ps1}` 复现脚本。</sub>
 
 ---
 
@@ -257,6 +259,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 近期版本发布记录</strong></summary>
 
+- [**v1.3.3**](./docs/release-notes-v1.3.3.md) — 收敛前端 Store 静默吞错与歌词负缓存、新增顶层 `ErrorBoundary`、移除无效备用地址死设置、重写 15 组真表驱动 FSM 单测并补齐双平台 Tag 发布门禁。
 - [**v1.3.2**](./docs/release-notes-v1.3.2.md) — 接入 `tauri-plugin-log` 滚动日志与启动降级提醒、源头强类型 `AppError` 与 `weapi` 业务码校验、修复扫码登录 `[object Object]` 错误渲染。
 - [**v1.3.1**](./docs/release-notes-v1.3.1.md) — Windows SMTC / macOS 正在播放、音频输出热切换与断连自动重连、本地音乐标签/封面解析、自定义全局快捷键、潜行级睡眠定时器、私人 FM 自动续杯与垃圾桶反馈。
 - [**v1.3.0**](./docs/release-notes-v1.3.0.md) — 5 套视觉主题与本地静态壁纸 DIY 工坊、64 KB 流式分块缓存 + 无损 FLAC / Hi-Res 切换、纯本地升级亮点弹窗、P2 底层重构（移除 Mock / 强类型 `AppError` / 模块拆分 / 一起听状态机）。

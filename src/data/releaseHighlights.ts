@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.3.3": {
+    version: "1.3.3",
+    headline: "错误链路全面收敛、防白屏恢复与双平台发布门禁",
+    subtitle:
+      "清零全部高优工程审计项：消除前端静默吞错与歌词负缓存，移除无效备用地址配置，补齐真表驱动状态机单测与双平台门禁。",
+    items: [
+      {
+        tag: "前端健壮",
+        title: "收敛 Store 静默吞错、修复歌词负缓存 & 全局 ErrorBoundary",
+        description:
+          "网易云曲库加载不再把登录过期静默吞成空列表；歌词拉取失败不再固化为整会话空缓存；顶层接入 ErrorBoundary，渲染异常可一键恢复而非白屏。",
+      },
+      {
+        tag: "诚实精简",
+        title: "整链移除无效「自建备用地址」配置 & 统一文档口径",
+        description:
+          "彻底清理不参与 weapi/eapi 协议请求的死设置输入框与后端命令，降低配置误导与凭据风险；双语 README 架构图补齐性能口径脚注。",
+      },
+      {
+        tag: "测试与门禁",
+        title: "一起听真表驱动 FSM 单测 & 双平台 Tag 发布门禁",
+        description:
+          "一起听同步状态机测试重写为 15 组用例表驱动矩阵（覆盖 404/488/连错熔断/死态不变量）；Release 预检升级为 macOS + Windows 双平台矩阵并锁定 Clippy 依赖。",
+      },
+    ],
+  },
   "1.3.2": {
     version: "1.3.2",
     headline: "日志可观测性、强类型错误链路与登录体验修复",
@@ -96,7 +122,7 @@ export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
         tag: "底层重构",
         title: "移除前端假状态与强类型错误架构",
         description:
-          "彻底贯彻 Rust 唯一真相源，移除残留演示假时间轴；后端引入强类型 AppError 并拆分超大模块，含「一起听」显式状态机与完整自动化单测。",
+          "彻底贯彻 Rust 唯一真相源，移除残留演示假时间轴；后端引入强类型 AppError 并拆分超大模块，含「一起听」显式状态机与核心自动化单测。",
       },
     ],
   },
@@ -106,10 +132,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.3.2",
-      headline: `已更新至 v${clean || "1.3.2"}`,
+      version: clean || "1.3.3",
+      headline: `已更新至 v${clean || "1.3.3"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.3.2"].items,
+      items: RELEASE_HIGHLIGHTS["1.3.3"].items,
     }
   );
 }

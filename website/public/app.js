@@ -81,6 +81,18 @@
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v133c1Title": "Store 错误收敛 & 防白屏",
+      "cl.v133c1i1": "收敛 useNeteaseStore 9 处静默吞错，登录过期弹出明确提示，局部失败保留已加载区块。",
+      "cl.v133c1i2": "歌词拉取失败不再固化为负缓存，网络恢复后重新打开即可正常拉取。",
+      "cl.v133c1i3": "顶层接入 ErrorBoundary，渲染异常时提供一键恢复与重载，Rust 音频持续播放。",
+      "cl.v133c2Title": "清理死设置 & 对齐口径",
+      "cl.v133c2i1": "整链移除从未接入 weapi/eapi 路径的自建备用地址输入框与无效 IPC 命令。",
+      "cl.v133c2i2": "旧版会话 JSON 保持完全向上兼容，老用户覆盖升级无感保留登录态。",
+      "cl.v133c2i3": "双语 README 架构图补齐潜行内存/CPU 典型口径脚注，与实测脚本一致。",
+      "cl.v133c3Title": "真表驱动单测 & 双平台门禁",
+      "cl.v133c3i1": "一起听 FSM 测试重写为 15 组用例表驱动矩阵，补齐 404/488/连错熔断/死态不变量。",
+      "cl.v133c3i2": "Release 预检 job 矩阵化为 macOS + Windows 双平台，并为 Clippy 统一加 --locked。",
+      "cl.v133c3i3": "全仓自动化单测增至 64 项（42 Rust + 22 Vitest），所有高优审计项清零。",
       "cl.v132c1Title": "日志可观测与降级透明",
       "cl.v132c1i1": "接入 tauri-plugin-log 本地滚动日志（2 MB 轮转），让全部后台告警真正可见可排查。",
       "cl.v132c1i2": "区分“无会话”与“凭证损坏/钥匙串拒访”，启动异常与非原生密钥库降级均给出明确提示。",
@@ -234,6 +246,18 @@
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v133c1Title": "Store Error Convergence & Recovery",
+      "cl.v133c1i1": "Replaced 9 silent catches in useNeteaseStore with Promise.allSettled and explicit authExpired alerts.",
+      "cl.v133c1i2": "Stopped negative-caching failed lyric fetches so retries succeed cleanly after transient blips.",
+      "cl.v133c1i3": "Wrapped root app in ErrorBoundary for recoverable UI fallback while Rust audio keeps playing.",
+      "cl.v133c2Title": "Dead Setting Removal & Honesty",
+      "cl.v133c2i1": "Removed the unused custom API base setting across UI, IPC, and NeteaseClient.",
+      "cl.v133c2i2": "Preserved backward-compatible session JSON deserialization for seamless upgrades.",
+      "cl.v133c2i3": "Added Stealth Mode benchmark footnotes to the Mermaid architecture diagrams in both READMEs.",
+      "cl.v133c3Title": "Table-Driven FSM & Dual-OS Gate",
+      "cl.v133c3i1": "Rewrote Listen Together FSM tests into a 15-case table-driven matrix covering all edge transitions.",
+      "cl.v133c3i2": "Expanded release verify job to macOS + Windows matrix and added --locked to Clippy.",
+      "cl.v133c3i3": "Expanded automated coverage to 64 tests (42 Rust + 22 Vitest) with all review Majors closed.",
       "cl.v132c1Title": "Observable Logging & Degradations",
       "cl.v132c1i1": "Wired tauri-plugin-log with stderr and 2 MB rotating log files so background warnings are actually observable.",
       "cl.v132c1i2": "Distinguished missing sessions from corrupt/denied credential loads with one-shot startup warnings.",
@@ -310,7 +334,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.3.2", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.3.3", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");
