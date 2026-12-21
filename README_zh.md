@@ -1,157 +1,271 @@
 <div align="center">
 
-<img src="./docs/icon.png" alt="Idle Music Box Icon" width="112" height="112" />
+<img src="./docs/icon.png" alt="Idle Music Box Icon" width="108" height="108" />
 
 # Idle Music Box
 
-**专为 Windows 游戏与高负载场景打造的超轻量化、前卫极简网易云音乐桌面播放器。**
+**打游戏不断歌，后台仅占 ~12 MB 的纯 Rust 极光桌面音乐盒。**
 
-[English](./README.md) · [简体中文](./README_zh.md)
+[English](./README.md) · **简体中文**
 
-![Release](https://img.shields.io/badge/Release-v1.3.1-10B981?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square)
-![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-纯原生音频与协议-DEA584?style=flat-square&logo=rust&logoColor=white)
-![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
-![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)
-![Platform](https://img.shields.io/badge/支持平台-Windows%2010%2F11%20%7C%20macOS-0078D6?style=flat-square&logo=windows&logoColor=white)
+<p>
+  <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml">
+    <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
+  <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
+    <img src="https://img.shields.io/badge/Release-v1.3.1-10B981?style=flat-square" alt="Release v1.3.1" />
+  </a>
+  <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
+    <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
+  </a>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square" alt="MIT License" />
+  </a>
+  <img src="https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2" />
+  <img src="https://img.shields.io/badge/Rust-纯原生核心-DEA584?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows & macOS" />
+</p>
+
+<p>
+  <a href="https://idlemusicbox.overlxrd.xyz/"><strong>🌐 官方网站</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#-极速下载与安装"><strong>⬇ 极速下载</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#-核心能力矩阵"><strong>✨ 核心特性</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#-潜行性能实测对比"><strong>👻 潜行性能</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#-系统架构"><strong>🏗️ 系统架构</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases"><strong>📦 全部版本</strong></a>
+</p>
 
 </div>
 
 ---
 
-## 界面预览
+<table>
+  <tr>
+    <td align="center" width="25%"><strong><code>~10–15 MB</code></strong><br /><sub>潜行模式常驻内存</sub></td>
+    <td align="center" width="25%"><strong><code>0% GPU</code></strong><br /><sub>游戏潜行显卡占用</sub></td>
+    <td align="center" width="25%"><strong><code>FLAC / Hi-Res</code></strong><br /><sub>64 KB 流式无损缓存</sub></td>
+    <td align="center" width="25%"><strong><code>0 Node.js</code></strong><br /><sub>纯 Rust 直连 · 零静默外联</sub></td>
+  </tr>
+</table>
 
-<div align="center">
+<br />
 
-### 首页 — 原生 WebGL2 北极极光夜空与多彩流星雨
-![Idle Music Box 首页](./docs/screenshots/home.png)
+## 🖼️ 界面预览
 
-### 全屏沉浸歌词舞台 — 双语同步歌词与点击跳转
-![Idle Music Box 全屏歌词](./docs/screenshots/lyrics.png)
-
-</div>
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/home.png" alt="Idle Music Box 首页极光与流星雨界面" />
+      <br />
+      <strong>首页 — WebGL2 北极极光夜空 · 3D Coverflow · 5 套主题工坊</strong>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/lyrics.png" alt="Idle Music Box 全屏沉浸双语歌词" />
+      <br />
+      <strong>全屏沉浸歌词舞台 — 双语点词跳转 · 完整播控 · 睡眠定时</strong>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 为什么要做 Idle Music Box？
+## ⬇ 极速下载与安装
 
-打游戏、写代码、剪视频或跑大型程序时想放点音乐，但主流官方音乐客户端（以及绝大多数 Electron 套壳第三方客户端）往往内嵌臃肿的浏览器内核、广告、直播与信息流，后台动辄吃掉 **300–600 MB 内存**，还会持续抢占 CPU / GPU 资源导致游戏掉帧。
+> [!TIP]
+> **推荐使用官方网站边缘加速直链下载**（无需代理，国内直连满速）；覆盖安装会自动保留网易云登录态、歌单缓存、主题壁纸与自定义快捷键。
 
-**Idle Music Box** 的初心很简单：**打破「高颜值」与「极致轻量不卡游戏」之间的二选一**。
-
-| 对比维度 | 官方 / Electron 客户端 | Idle Music Box（打开界面） | Idle Music Box（潜行 / 游戏模式） |
+| 平台 | 官网全球边缘直链（推荐） | GitHub Releases 备用 | 系统要求 |
 | :--- | :--- | :--- | :--- |
-| **后台内存占用** | ~350–650 MB | ~50–80 MB | **~10–15 MB***（彻底销毁 WebView2） |
-| **后台显卡占用** | 2%–10% 持续渲染 | 窗口失焦立即 **0fps 冻结** | **0%**（无任何浏览器渲染进程） |
+| **Windows** | [**⬇ 下载 Windows 安装包 (.exe)**](https://idlemusicbox.overlxrd.xyz/download/win) | [GitHub Releases](https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest) | Windows 10 / 11 (x64) |
+| **macOS** | [**⬇ 下载 macOS 通用版 (.dmg)**](https://idlemusicbox.overlxrd.xyz/download/mac) | [GitHub Releases](https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest) | macOS 12+ (Apple Silicon & Intel) |
+
+<details>
+<summary><strong>首次安装提示（Windows SmartScreen / macOS 隔离属性 / 无损升级）</strong></summary>
+
+- **老版本无损升级**：先在系统托盘右键彻底退出旧版，直接运行新版安装包覆盖（macOS 拖入「应用程序」替换）即可，登录凭证与所有本地配置完整保留。
+- **Windows 首次运行**：个人开源构建未购买商业 EV 签名，如弹出蓝色 SmartScreen 提示，点击 **「更多信息 → 仍要运行」** 即可。
+- **macOS 首次打开**：拖入「应用程序」后如提示“无法验证开发者 / 已损坏”，在终端运行一行命令移除隔离属性：
+  ```bash
+  xattr -cr "/Applications/Idle Music Box.app"
+  ```
+
+</details>
+
+---
+
+## 👻 潜行性能实测对比
+
+主流官方客户端及大多数 Electron 第三方客户端内嵌完整浏览器内核与广告/直播模块，后台常驻 **350–650 MB 内存** 并持续抢占 GPU 导致游戏掉帧。**Idle Music Box** 在切入潜行或游戏模式时直接**销毁 WebView 渲染进程**，只留下极轻的纯 Rust 音频与协议核心：
+
+| 对比维度 | 官方 / Electron 客户端 | Idle Music Box（亮窗交互） | Idle Music Box（潜行 / 游戏模式） |
+| :--- | :--- | :--- | :--- |
+| **后台常驻内存** | ~350–650 MB | ~50–80 MB | **~10–15 MB\***（WebView 彻底销毁） |
+| **后台显卡占用** | 2%–10% 持续渲染 | 窗口失焦自动 **0fps 冻结** | **0%**（无任何浏览器进程） |
 | **Node.js 额外进程** | 需要（多占 50+ MB） | **零 Node 进程**（纯 Rust 直连） | **零 Node 进程** |
-| **网易云听歌时长同步** | 支持 | 支持 | **完整支持**（Rust 后台精准上报） |
+| **系统媒体控制 & 听歌同步** | 支持 | 完整支持 | **完整支持**（SMTC / Scrobble / 一起听均常驻） |
 
-*\*为潜行销毁 WebView 后播放本地/缓存曲目时的典型参考区间，实际常驻内存随系统内存分配器与解码格式略有波动；可使用仓库自带的 [`scripts/bench-stealth.ps1`](./scripts/bench-stealth.ps1)（Windows）或 [`scripts/bench-stealth.sh`](./scripts/bench-stealth.sh)（macOS）在你的机器上复现 60 秒实测采样。*
+<sub>* 潜行销毁 WebView 后播放本地或缓存曲目时的典型常驻区间，实际 RSS 随系统内存分配器与解码格式略有波动；可使用下方仓库自带脚本在本机复现 60 秒采样。</sub>
 
----
+<details>
+<summary><strong>📊 在你的电脑上复现 60 秒潜行内存 / CPU 基准采样</strong></summary>
 
-## 这个软件可以干什么？
+- **Windows (PowerShell)**：
+  ```powershell
+  .\scripts\bench-stealth.ps1 -DurationSeconds 60
+  ```
+- **macOS (Bash / Zsh)**：
+  ```bash
+  ./scripts/bench-stealth.sh 60
+  ```
 
-### 1. 为游戏而生的极致轻量与自动休眠
-- **潜行模式（销毁界面，不断音乐）**：点击右上角「潜行」或直接关闭窗口，软件会**彻底销毁 WebView2 渲染进程**以释放全部浏览器内存和显卡占用，仅由 Rust 音频核心在后台极轻播放。随时点击系统托盘即可秒级重建窗口并恢复当前进度与歌单。
-- **Windows 游戏自动感知休眠**：自动检测全屏 Direct3D 游戏以及可自定义的窗口化游戏进程（预置英雄联盟、无畏契约、CS2、赛博朋克 2077、原神、星穹铁道、黑神话悟空等），进游戏自动切入潜行模式，全程零打扰。
-- **窗口失焦 0fps 冻结 & 三档视觉切换**：亮窗时只要切去别的软件，极光与流星动画立刻冻结至 0fps；设置中心支持一键切换 **极光全效 / 静态夜空 / 极简省电**。
-
-### 2. 纯 Rust 自研双轨音频引擎
-- 基于 `symphonia` + `cpal` + 无锁环形缓冲区 `ringbuf` 与自研 Catmull-Rom 立体声重采样：
-  - 原生解码 **MP3 / FLAC / WAV / OGG / M4A / AAC**，不依赖外部解码器。
-  - 支持 **0ms Gapless 无缝衔接** 与 **等功率 Crossfade 淡入淡出连播过渡**（0–8 秒自由调节）。
-  - 内置 **500 MB 流式分块自动 LRU 磁盘缓存**，支持 **标准 / 极高 / 无损 FLAC / Hi-Res** 音质偏好自由切换（64 KB 分块落盘无内存尖峰），在线歌曲也能像本地无损一样实现零卡顿精准快进/后退（Seek）。
-  - 支持 **音频输出设备热切换与断连自动重连**（拔插蓝牙耳机/外置声卡不断音）、**潜行级睡眠定时器**（最后 3 秒自动柔和淡出），以及本地音频 **ID3 / FLAC / M4A 元数据与内嵌封面懒加载**，与网易云曲库无缝混播。
-  - 原生集成 **Windows SMTC / macOS 正在播放** 系统媒体控制中心（潜行模式同样有效，附独立隐私开关）与 **可视化自定义全局快捷键**。
-
-### 3. 原生接入网易云音乐（零 Node.js 依赖）
-- **手机扫码登录**：纯 Rust 原生加密请求，登录凭证经由系统级保护加密落盘（**Windows DPAPI** / **macOS Keychain + AES-256-CBC-EtM**，不可用时回退至 `0o600` 原子写盘），下次启动自动静默登录。
-- **完整音乐体验**：
-  - **首页**：个性化 `Welcome, {用户名}`、每日推荐（点击进入完整 30 首日推页）、私人 FM、推荐歌单。
-  - **发现页**：按华语 / 欧美 / 日语 / 电子 / ACG / 游戏 / 轻音乐等分类浏览精选歌单。
-  - **专辑页**：独立查看你收藏的全部专辑，点进专辑详情页浏览发行年份、简介与全部曲目。
-  - **全站可点击艺人主页**：歌曲列表、底栏、专辑页、搜索页中的任意歌手名（含合作曲目）均可点击，直达艺人简介、**热门单曲 Top 50** 与全部专辑。
-  - **全维度搜索**：一次搜索同步展示 **艺人、专辑、歌单、单曲**，支持分类筛选。
-  - **高效桌面交互**：红心喜欢、新建/收藏到歌单、听歌排行、全屏双语同步歌词（支持翻译开关/字号调节与点词跳转）、曲目右键菜单（下一首播放/加入队尾）、断点续播与一键隐私清除。
-  - **网易云「一起听」（纯 Rust 原生）**：支持创建房间生成邀请链接、粘贴链接/房间号加入或一键接管手机端房间；**潜行打游戏销毁窗口后依然不断线**，未进房间 0 后台轮询且绝不读取私信。
-  - **无边框一体化视觉**：Windows 去除多余系统黑框并融入极简窗口控制，macOS 原生 Overlay 融合顶栏，底栏支持弹出式竖向音量调节与滚轮微调。
-- **潜行级听歌时长同步（Scrobble）**：严格按真实播放时长统计（暂停不计时、防刷防风控），单曲真实播放满 ≥ 60 秒或 ≥ 2/3 时长自动同步至网易云听歌数与听歌时长——**即使在打游戏销毁界面期间也照常同步！**
-
-### 4. 前卫极简美学与主题壁纸工坊
-- **5 套主题与本地静态壁纸 DIY**：内置 **极光夜空、黑胶黑曜、专辑漫反射、磨砂雾灰** 与 **本地静态壁纸** 模式；支持自定义 JPG/PNG/WebP 壁纸（Rust 原生缩放 `≤ 1920px` 并自动剥离 EXIF 隐私信息）、自动提取深色可读主色，以及压暗度/高斯模糊/点缀色微调。
-- **WebGL2 北极极光夜空**：24 层体积感丝绸极光帷幕着色器 + 极地远山剪影，支持在设置中按需开启「极光随音乐节奏律动」（默认关闭以保持静谧柔和观感）。
-- **5 种特色多彩流星雨**：每隔数秒随机划过 4–8 颗大小与特效各异的流星（冰晶星芒、鎏金余烬火流星、极光丝绸双尾、幻彩棱镜彗星、银白裂空流星），带加色光学光晕与脱落火星粒子。
-- **YesPlayMusic 风格排版 × 3D Coverflow**：去框化大留白布局、封面同色系底部弥散阴影、光学深色毛玻璃与丝滑 3D Coverflow 封面流。
+</details>
 
 ---
 
-## 快捷键一览
+## ✨ 核心能力矩阵
 
-| 生效范围 | 快捷键 | 功能 |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>👻 游戏自动潜行 & 系统媒体融合</h3>
+      <ul>
+        <li><strong>销毁界面不断音乐</strong>：点击潜行或关闭窗口即销毁 WebView 释放全部浏览器内存，点击托盘或快捷方式单实例秒级唤回。</li>
+        <li><strong>Windows 游戏守护</strong>：自动识别全屏 Direct3D 与自定义游戏进程名单；游戏内主动唤出窗口享有「本局豁免」不再 3 秒踢回。</li>
+        <li><strong>Windows SMTC & macOS 正在播放</strong>：直连系统任务栏、锁屏与 Xbox Game Bar 媒体浮窗（Windows 侧采用零 UI <code>HWND_MESSAGE</code> 常驻，潜行照常可用，带独立隐私开关）。</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎧 纯 Rust 双轨音频 & 无损 FLAC</h3>
+      <ul>
+        <li><strong>自研双轨引擎</strong>：基于 <code>symphonia</code> + <code>cpal</code> + 无锁 <code>ringbuf</code> 与 Catmull-Rom 重采样，支持 0ms Gapless 与等功率 Crossfade（0–8s）。</li>
+        <li><strong>流式无损缓存</strong>：64 KB 分块落盘 + 500 MB 真 LRU 按音质分键缓存，支持标准 / 极高 / 无损 FLAC / Hi-Res 切换与零卡顿 Seek。</li>
+        <li><strong>热切设备 & 本地标签</strong>：自由切换耳机 / 音箱 / 外置声卡并支持拔插自动重连；零新增依赖解析本地 MP3/FLAC/M4A 标签与懒加载内嵌封面。</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>☁️ 原生网易云生态（零 Node.js）</h3>
+      <ul>
+        <li><strong>系统级加密登录</strong>：纯 Rust 扫码登录，凭证经由 <strong>Windows DPAPI / macOS Keychain</strong> 加密落盘，自动静默续登。</li>
+        <li><strong>完整曲库与电台</strong>：每日推荐 30 首、私人 FM（<strong>自动续杯 + 垃圾桶反馈</strong>）、精选歌单、专辑页、全站艺人主页与四维综合搜索。</li>
+        <li><strong>一起听 & 潜行听歌同步</strong>：纯 Rust <code>eapi</code> 建房/链接加入/接管手机端（显式状态机驱动，未进房 0 轮询不读私信）；防风控 Scrobble 在潜行打游戏期间照常同步。</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎨 视觉主题工坊 & 日常播控</h3>
+      <ul>
+        <li><strong>5 套主题 + 本地壁纸 DIY</strong>：内置极光夜空、黑胶黑曜、专辑漫反射、磨砂雾灰与静态壁纸模式；纯 Rust 缩放 <code>≤1920px</code>、剥离 EXIF 并智能提取高可读主色。</li>
+        <li><strong>极光美学按需定制</strong>：WebGL2 北极极光 + 5 种多彩流星雨，极光随音乐律动默认关闭可按需开启；3D Coverflow 随切歌同步且拦截滚轮穿透。</li>
+        <li><strong>自定义热键 & 睡眠定时</strong>：设置页可视化录制全局快捷键（冲突校验）；潜行级睡眠定时器支持定时 3 秒渐弱停播或播完本曲暂停。</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🏗️ 系统架构
+
+```mermaid
+flowchart TB
+    subgraph UI["前端交互层 · React 19 + TypeScript + Tailwind v4 + WebGL2"]
+        direction LR
+        Theme["5 套主题工坊 / 极光流星 / 壁纸 DIY"]
+        Views["歌单 / 专辑 / 艺人 / 沉浸歌词 / 3D Coverflow"]
+        Controls["0ms 乐观播控 / 快捷键录制 / 睡眠定时"]
+    end
+
+    UI <==>|"Tauri IPC (强类型 AppError + 轻量进度 Tick)"| Core
+    NoteStealth["👻 潜行 / 游戏模式：彻底销毁 WebView -> 0% GPU，浏览器内存归零"] -.-> UI
+
+    subgraph Core["常驻纯 Rust 核心层 · ~10–15 MB 内存 · CPU < 1%"]
+        direction TB
+        Audio["双轨音频引擎 (symphonia + cpal + ringbuf + 输出设备热切/重连)"]
+        NCM["原生网易云客户端 (weapi/eapi + 64 KB 流式 LRU 缓存 + DPAPI/Keychain)"]
+        SMTC["系统媒体控制桥接 (Windows SMTC HWND_MESSAGE / macOS Now Playing)"]
+        Guard["Windows 游戏守护 + 单实例唤回 + 协作式优雅退出"]
+        Sync["一起听显式状态机 (FSM) + 潜行 Scrobble 听歌时长同步"]
+        Util["全局快捷键 + 潜行睡眠定时器 + 本地标签/壁纸处理器"]
+    end
+```
+
+---
+
+## 🛡️ 隐私、安全与工程质量承诺
+
+> [!IMPORTANT]
+> **Idle Music Box** 坚持「极致轻量、隐私透明、工程可验证」三条不可突破的红线：
+> - **零静默外联与零遥测**：不收集任何使用数据、不扫描本地游戏/壁纸目录；更新检查默认关闭（仅在用户手动点击或主动开启后每 24h 最多查询一次公开版本号），升级弹窗 100% 本地比对。
+> - **系统级安全防护**：登录态经由 Windows DPAPI / macOS Keychain + AES-256-CBC-EtM 加密；收紧严格 CSP；自定义壁纸自动剥离 EXIF / GPS 元数据；`AudioEngine` 零 `unsafe impl`。
+> - **双平台 CI 自动化门禁**：每次提交均强制通过 Windows + macOS `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked`（39 项 Rust 单测）以及前端 `tsc` + Vitest（18 项单测）+ 生产构建。
+
+---
+
+## 📚 进阶文档与开发指南
+
+<details>
+<summary><strong>⌨️ 默认快捷键一览（支持在设置页自由录制改键）</strong></summary>
+
+| 生效范围 | 默认快捷键 | 功能 |
 | :--- | :--- | :--- |
-| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + P` / 键盘媒体播放键 | 播放 / 暂停 |
-| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + →` / 键盘下一曲键 | 下一首（带平滑过渡） |
-| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + ←` / 键盘上一曲键 | 上一首 |
+| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + P` / 硬件播放键 | 播放 / 暂停 |
+| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + →` / 硬件下一曲键 | 下一首（带平滑过渡） |
+| **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + ←` / 硬件上一曲键 | 上一首 |
 | **全局（全屏游戏 / 潜行模式均有效）** | `Alt + Shift + H` | 一键潜行 / 唤出主界面 |
-| **窗口内** | `Space` | 播放 / 暂停 |
-| **窗口内** | `←` / `→` | 快退 / 快进 5 秒 |
-| **窗口内** | `Ctrl + K` / `Cmd + K` | 聚焦顶部搜索框 |
-| **窗口内** | `Esc` | 关闭当前弹窗 / 沉浸歌词页 |
+| **窗口内** | `Space` / `←` `→` | 播放暂停 / 快退快进 5 秒 |
+| **窗口内** | `Ctrl + K` (`Cmd + K`) / `Esc` | 聚焦搜索框 / 关闭当前弹窗 |
 
----
+</details>
 
-## 技术架构
-
-```
-┌────────────────────────────────────────────────────────────────────┐
-│  前端视觉层 (React 19 + TS + Tailwind v4 + WebGL2 北极极光/流星)    │
-│  潜行 / 游戏时直接销毁 WebView2 -> 0% GPU、浏览器内存归零           │
-└───────────────────────────────▲────────────────────────────────────┘
-                                │ Tauri IPC 与毫秒级状态水合
-┌───────────────────────────────▼────────────────────────────────────┐
-│  常驻 Rust 核心层 (~10–15 MB 内存 · CPU < 1%)                       │
-│  ├── 纯 Rust 双轨音频引擎 (symphonia + cpal + ringbuf + Crossfade) │
-│  ├── 原生网易云协议层 (weapi 加解密 + 500MB 自动磁盘音频缓存)       │
-│  ├── 后台防风控 Scrobble 听歌时长同步器                             │
-│  ├── Windows 游戏守护 (全屏 Direct3D + 游戏进程名单自动潜行)        │
-│  └── 系统托盘 + 全局快捷键 + 硬件媒体键                             │
-└────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 本地运行与打包
+<details>
+<summary><strong>🛠️ 本地源码构建与打包</strong></summary>
 
 ### 环境要求
-- **Node.js** >= 20 与 **pnpm** >= 10
+- **Node.js** `>= 20` 与 **pnpm** `>= 9`
 - **Rust**（stable 工具链）
-- **Windows**：Visual Studio C++ Build Tools 与 WebView2 Runtime（Windows 10/11 默认内置）
+- **Windows**：Visual Studio C++ Build Tools & WebView2 Runtime（Win10/11 默认内置）
 - **macOS**：Xcode Command Line Tools
 
-### 启动开发预览
+### 开发与打包命令
 ```bash
 git clone https://github.com/overlxrd359-cxy/Idle-Music-Box.git
 cd Idle-Music-Box
 pnpm install
-pnpm tauri dev
-```
 
-### 打包安装程序
-```bash
+# 启动桌面开发预览
+pnpm tauri dev
+
+# 运行全套前后端校验与单测
+pnpm test && pnpm build
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
+
+# 编译本地安装包
 pnpm tauri build
 ```
-*(推送 `v*` 标签也会自动触发 GitHub Actions 中的 `.github/workflows/release.yml`，通过 CI 门禁后自动编译产出 Windows `.exe` / `.msi` 与 macOS Universal `.dmg` 安装包。)*
+
+<sub>推送 `v*` 标签将自动触发 `.github/workflows/release.yml`，通过前置 CI 门禁后自动构建发布 Windows `.exe` / `.msi` 与 macOS Universal `.dmg`。</sub>
+
+</details>
+
+<details>
+<summary><strong>📝 近期版本发布记录</strong></summary>
+
+- [**v1.3.1**](./docs/release-notes-v1.3.1.md) — Windows SMTC / macOS 正在播放、音频输出热切换与断连自动重连、本地音乐标签/封面解析、自定义全局快捷键、潜行级睡眠定时器、私人 FM 自动续杯与垃圾桶反馈。
+- [**v1.3.0**](./docs/release-notes-v1.3.0.md) — 5 套视觉主题与本地静态壁纸 DIY 工坊、64 KB 流式分块缓存 + 无损 FLAC / Hi-Res 切换、纯本地升级亮点弹窗、P2 底层重构（移除 Mock / 强类型 `AppError` / 模块拆分 / 一起听状态机）。
+- [**v1.2.2**](./docs/release-notes-v1.2.2.md) — MIT 开源协议、DPAPI / Keychain 会话加密、真 LRU 并发安全缓存、零 `unsafe` 音频引擎、0ms 音量调节与 8 项核心交互精修。
+- [**v1.2.0**](./docs/release-notes-v1.2.0.md) — 无边框一体化顶栏、纯 Rust 网易云「一起听」、队列管理与本地断点续播。
+
+</details>
 
 ---
 
-## 开源协议
+## 📄 开源协议与免责声明
 
-本项目基于 [MIT License](./LICENSE) 开源。
-
----
-
-## 免责声明
-
-本项目仅用于个人学习、技术研究与轻量化音乐播放体验。所有网易云音乐相关功能均严格遵循用户自身账号权限与会员权益，与网易云音乐官方无任何隶属关系。
+本项目基于 [**MIT License**](./LICENSE) 开源。仅用于个人学习、技术研究与轻量化桌面音频播放体验；所有网易云音乐相关功能均严格遵循用户自身账号权限与会员权益，与网易云音乐官方无任何隶属关系。
