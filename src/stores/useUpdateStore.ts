@@ -15,7 +15,7 @@ interface UpdateStore {
 }
 
 export const useUpdateStore = create<UpdateStore>((set, get) => ({
-  appVersion: "1.3.1",
+  appVersion: "1.3.3",
   result: null,
   checking: false,
   isModalOpen: false,
@@ -27,8 +27,8 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
     try {
       const v = await updaterApi.getAppVersion();
       set({ appVersion: v });
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn("Failed to load app version:", parseAppError(err).message);
     }
   },
 

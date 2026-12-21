@@ -40,8 +40,8 @@ export const useListenTogetherStore = create<ListenTogetherStore>((set) => ({
     try {
       const snap = await listenTogetherApi.getState();
       set({ state: snap });
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn("Failed to hydrate Listen Together state:", parseAppError(err).message);
     }
 
     const unlisten = await listen<ListenTogetherStateDto>("listen-together://state", (e) => {

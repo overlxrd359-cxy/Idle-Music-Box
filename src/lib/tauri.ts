@@ -279,8 +279,6 @@ export const neteaseApi = {
   getUserRecord: (uid: number, weekOnly: boolean) =>
     invoke<NeteaseTrackDto[]>("netease_user_record", { uid, weekOnly }),
   getScrobbleStatus: () => invoke<ScrobbleStatus>("netease_scrobble_status"),
-  setCustomApiBase: (base: string | null) => invoke<void>("netease_set_custom_api_base", { base }),
-  getCustomApiBase: () => invoke<string | null>("netease_get_custom_api_base"),
 };
 
 export const settingsApi = {

@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
+import { parseAppError } from "@/lib/errors";
 import { isTauriEnv, type NeteaseTrackDto, playerApi } from "@/lib/tauri";
 import { useToastStore } from "@/stores/useToastStore";
 import type {
@@ -83,7 +84,9 @@ function flushVolumeIpc(value: number) {
   lastVolumeSentAt = Date.now();
   pendingVolume = null;
   if (isTauriEnv()) {
-    void playerApi.setVolume(value).catch(() => {});
+    void playerApi.setVolume(value).catch((err) => {
+      console.warn("Failed to sync volume IPC:", parseAppError(err).message);
+    });
   }
 }
 
@@ -91,7 +94,9 @@ function flushCrossfadeIpc(value: number) {
   lastCrossfadeSentAt = Date.now();
   pendingCrossfade = null;
   if (isTauriEnv()) {
-    void playerApi.setCrossfade(value).catch(() => {});
+    void playerApi.setCrossfade(value).catch((err) => {
+      console.warn("Failed to sync crossfade IPC:", parseAppError(err).message);
+    });
   }
 }
 
@@ -112,7 +117,9 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       const snap = await playerApi.getState();
       set({ snapshot: snap, hydrated: true });
     } catch (err) {
-      set({ error: String(err), hydrated: true });
+      const msg = parseAppError(err).message;
+      set({ error: msg, hydrated: true });
+      useToastStore.getState().showToast(`播放器初始化失败：${msg}`, "error", 4200);
     }
 
     const unlistenState = await listen<PlayerSnapshot>("player://state", (e) => {

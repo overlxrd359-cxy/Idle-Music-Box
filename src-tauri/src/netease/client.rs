@@ -28,7 +28,6 @@ const EAPI_UA: &str =
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct PersistedSession {
     cookies: HashMap<String, String>,
-    custom_api_base: Option<String>,
 }
 
 pub struct NeteaseClient {
@@ -108,21 +107,6 @@ impl NeteaseClient {
 
     pub fn scrobble_status(&self) -> ScrobbleStatus {
         self.scrobble_status.lock().clone()
-    }
-
-    pub fn set_custom_api_base(&self, base: Option<String>) {
-        let cleaned = base
-            .map(|s| s.trim().trim_end_matches('/').to_string())
-            .filter(|s| !s.is_empty());
-        let mut s = self.session.lock();
-        s.custom_api_base = cleaned;
-        if let Err(e) = save_session(&s) {
-            log::warn!("Failed to persist NetEase session after custom API update: {e}");
-        }
-    }
-
-    pub fn get_custom_api_base(&self) -> Option<String> {
-        self.session.lock().custom_api_base.clone()
     }
 
     pub fn logout(&self) {

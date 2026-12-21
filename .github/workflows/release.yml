@@ -11,8 +11,12 @@ permissions:
 
 jobs:
   verify:
-    name: Pre-Release Checks
-    runs-on: macos-latest
+    name: Pre-Release Checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -57,7 +61,7 @@ jobs:
       - name: Rust fmt, clippy & unit tests
         run: |
           cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
           cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
 
   build-windows:

@@ -26,7 +26,6 @@ import {
   type AppSettingsDto,
   type CacheStatsDto,
   isTauriEnv,
-  neteaseApi,
   type PlatformInfoDto,
   playerApi,
   settingsApi,
@@ -172,7 +171,6 @@ export function SettingsModal() {
   const [recordingShortcut, setRecordingShortcut] = useState<keyof GlobalShortcutsDto | null>(null);
   const [wallpaperInfo, setWallpaperInfo] = useState<WallpaperInfoDto | null>(null);
   const [importingWp, setImportingWp] = useState(false);
-  const [customApi, setCustomApi] = useState("");
   const [newProc, setNewProc] = useState("");
   const [savedToast, setSavedToast] = useState(false);
 
@@ -204,7 +202,6 @@ export function SettingsModal() {
       settingsApi.getPlatformInfo().then(setPlatform),
       settingsApi.getCacheStats().then(setCache),
       playerApi.listAudioOutputDevices().then(setAudioDevices),
-      neteaseApi.getCustomApiBase().then((v) => setCustomApi(v ?? "")),
       wallpaperApi.getWallpaper().then((wp) => {
         setWallpaperInfo(wp);
         if (wp) setWallpaperDataUrl(wp.dataUrl);
@@ -968,13 +965,13 @@ export function SettingsModal() {
             </div>
           </section>
 
-          {/* 4. Scrobble Stats & Escape Hatch */}
+          {/* 4. Scrobble & Stealth Stats */}
           <section className="space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-emerald-300 uppercase">
               <ShieldCheck className="h-4 w-4" />
-              听歌时长同步与逃生舱
+              潜行统计与听歌时长同步
             </div>
-            <div className="space-y-3 rounded-2xl bg-white/5 p-4 text-xs">
+            <div className="rounded-2xl bg-white/5 p-4 text-xs">
               <p className="text-white/75">
                 本次运行已潜行 <strong className="text-white">{stealthCount}</strong> 次 ·
                 已同步网易云听歌{" "}
@@ -982,30 +979,6 @@ export function SettingsModal() {
                 <strong className="text-emerald-300">{Math.round(scrobble.syncedSecs / 60)}</strong>{" "}
                 分钟）
               </p>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={customApi}
-                  onChange={(e) => setCustomApi(e.target.value)}
-                  placeholder="可选：自建 NeteaseCloudMusicApi 备用地址（留空使用纯 Rust 原生直连）"
-                  className="flex-1 rounded-lg bg-white/8 px-3 py-1.5 text-xs text-white placeholder-white/35 focus:outline-none"
-                />
-                <button
-                  onClick={async () => {
-                    if (!isTauriEnv()) return;
-                    try {
-                      await neteaseApi.setCustomApiBase(customApi || null);
-                      setSavedToast(true);
-                      window.setTimeout(() => setSavedToast(false), 1200);
-                    } catch (err) {
-                      showToast(parseAppError(err).message, "error");
-                    }
-                  }}
-                  className="cursor-pointer rounded-lg bg-white/14 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/22"
-                >
-                  保存
-                </button>
-              </div>
             </div>
           </section>
 

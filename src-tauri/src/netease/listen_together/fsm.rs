@@ -310,60 +310,143 @@ mod tests {
 
     #[test]
     fn sync_fsm_table_driven_transitions() {
-        let active = SyncFsmState {
+        let active = |consecutive_errors: u32| SyncFsmState {
             in_room: true,
-            consecutive_errors: 0,
+            consecutive_errors,
+        };
+        let inactive = |consecutive_errors: u32| SyncFsmState {
+            in_room: false,
+            consecutive_errors,
         };
 
-        // 1. Two transport errors do not disconnect; a 200 resets error counter
-        let (s1, e1) = transition_sync(active, SyncEvent::HeartbeatTransportError);
-        assert_eq!(e1, SyncEffect::Continue);
-        assert_eq!(s1.consecutive_errors, 1);
+        let cases: &[(&str, SyncFsmState, SyncEvent, SyncFsmState, SyncEffect)] = &[
+            (
+                "transport_error_1_increments_counter",
+                active(0),
+                SyncEvent::HeartbeatTransportError,
+                active(1),
+                SyncEffect::Continue,
+            ),
+            (
+                "heartbeat_non_200_error_2_increments_counter",
+                active(1),
+                SyncEvent::HeartbeatCode(500),
+                active(2),
+                SyncEffect::Continue,
+            ),
+            (
+                "heartbeat_200_resets_consecutive_errors",
+                active(2),
+                SyncEvent::HeartbeatCode(200),
+                active(0),
+                SyncEffect::Continue,
+            ),
+            (
+                "transport_error_3_trips_circuit_breaker",
+                active(2),
+                SyncEvent::HeartbeatTransportError,
+                inactive(3),
+                SyncEffect::Disconnect("一起听连接连续异常，已自动断开以保护账号安全"),
+            ),
+            (
+                "heartbeat_code_error_3_trips_circuit_breaker",
+                active(2),
+                SyncEvent::HeartbeatCode(502),
+                inactive(3),
+                SyncEffect::Disconnect("一起听连接连续异常，已自动断开以保护账号安全"),
+            ),
+            (
+                "heartbeat_488_disconnects_immediately",
+                active(0),
+                SyncEvent::HeartbeatCode(488),
+                inactive(0),
+                SyncEffect::Disconnect("一起听房间已结束"),
+            ),
+            (
+                "heartbeat_404_disconnects_immediately",
+                active(1),
+                SyncEvent::HeartbeatCode(404),
+                inactive(1),
+                SyncEffect::Disconnect("一起听房间已结束"),
+            ),
+            (
+                "status_reply_not_in_room_disconnects",
+                active(0),
+                SyncEvent::StatusReply {
+                    code: 200,
+                    in_room: false,
+                },
+                inactive(0),
+                SyncEffect::Disconnect("一起听房间已结束"),
+            ),
+            (
+                "status_reply_488_even_if_in_room_true_disconnects",
+                active(0),
+                SyncEvent::StatusReply {
+                    code: 488,
+                    in_room: true,
+                },
+                inactive(0),
+                SyncEffect::Disconnect("一起听房间已结束"),
+            ),
+            (
+                "status_reply_other_error_code_continues",
+                active(0),
+                SyncEvent::StatusReply {
+                    code: 500,
+                    in_room: true,
+                },
+                active(0),
+                SyncEffect::Continue,
+            ),
+            (
+                "status_reply_200_in_room_applies_status",
+                active(0),
+                SyncEvent::StatusReply {
+                    code: 200,
+                    in_room: true,
+                },
+                active(0),
+                SyncEffect::ApplyStatus,
+            ),
+            (
+                "generation_expired_stops_silently",
+                active(0),
+                SyncEvent::GenerationExpired,
+                inactive(0),
+                SyncEffect::StopSilent,
+            ),
+            (
+                "dead_state_invariant_ignores_heartbeat_200",
+                inactive(0),
+                SyncEvent::HeartbeatCode(200),
+                inactive(0),
+                SyncEffect::StopSilent,
+            ),
+            (
+                "dead_state_invariant_ignores_status_reply",
+                inactive(2),
+                SyncEvent::StatusReply {
+                    code: 200,
+                    in_room: true,
+                },
+                inactive(2),
+                SyncEffect::StopSilent,
+            ),
+            (
+                "dead_state_invariant_ignores_transport_error",
+                inactive(1),
+                SyncEvent::HeartbeatTransportError,
+                inactive(1),
+                SyncEffect::StopSilent,
+            ),
+        ];
 
-        let (s2, e2) = transition_sync(s1, SyncEvent::HeartbeatCode(500));
-        assert_eq!(e2, SyncEffect::Continue);
-        assert_eq!(s2.consecutive_errors, 2);
-
-        let (s_ok, e_ok) = transition_sync(s2, SyncEvent::HeartbeatCode(200));
-        assert_eq!(e_ok, SyncEffect::Continue);
-        assert_eq!(s_ok.consecutive_errors, 0);
-
-        // 2. Third consecutive error trips circuit breaker
-        let (s3, e3) = transition_sync(s2, SyncEvent::HeartbeatTransportError);
-        assert!(!s3.in_room);
-        assert!(matches!(e3, SyncEffect::Disconnect(_)));
-
-        // 3. Peer room close (488 / 404) disconnects immediately
-        let (s488, e488) = transition_sync(active, SyncEvent::HeartbeatCode(488));
-        assert!(!s488.in_room);
-        assert_eq!(e488, SyncEffect::Disconnect("一起听房间已结束"));
-
-        // 4. Status reply with in_room = false disconnects immediately
-        let (s_out, e_out) = transition_sync(
-            active,
-            SyncEvent::StatusReply {
-                code: 200,
-                in_room: false,
-            },
-        );
-        assert!(!s_out.in_room);
-        assert_eq!(e_out, SyncEffect::Disconnect("一起听房间已结束"));
-
-        // 5. Status reply 200 + in_room = true applies snapshot
-        let (s_apply, e_apply) = transition_sync(
-            active,
-            SyncEvent::StatusReply {
-                code: 200,
-                in_room: true,
-            },
-        );
-        assert!(s_apply.in_room);
-        assert_eq!(e_apply, SyncEffect::ApplyStatus);
-
-        // 6. Generation expiration stops silently
-        let (s_exp, e_exp) = transition_sync(active, SyncEvent::GenerationExpired);
-        assert!(!s_exp.in_room);
-        assert_eq!(e_exp, SyncEffect::StopSilent);
+        for &(name, initial, event, expected_state, expected_effect) in cases {
+            let (next_state, effect) = transition_sync(initial, event);
+            assert_eq!(next_state, expected_state, "state mismatch in case: {name}");
+            assert_eq!(effect, expected_effect, "effect mismatch in case: {name}");
+        }
     }
 
     #[test]

@@ -15,6 +15,7 @@ import { ThemeBackdrop } from "@/components/visuals/ThemeBackdrop";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { shouldShowWhatsNew } from "@/data/releaseHighlights";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
 import { isTauriEnv, settingsApi, wallpaperApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
@@ -92,7 +93,9 @@ export function App() {
           lastSeenVersion: currentVer,
         });
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("Failed to persist lastSeenVersion:", parseAppError(err).message);
+      });
   }, [closeWhatsNew]);
 
   useEffect(() => {
@@ -157,7 +160,11 @@ export function App() {
                   }
                 }
               })
-              .catch(() => {});
+              .catch((err) => {
+                useToastStore
+                  .getState()
+                  .showToast(`自定义壁纸加载失败：${parseAppError(err).message}`, "error", 3800);
+              });
           }
 
           const liveVersion = useUpdateStore.getState().appVersion;
@@ -165,7 +172,15 @@ export function App() {
             openWhatsNew(Boolean(cfg.lastSeenVersion));
           }
         })
-        .catch(() => {});
+        .catch((err) => {
+          useToastStore
+            .getState()
+            .showToast(
+              `设置读取失败，已使用默认配置：${parseAppError(err).message}`,
+              "error",
+              4200,
+            );
+        });
     }
     return () => {
       cleanupPlayer?.();

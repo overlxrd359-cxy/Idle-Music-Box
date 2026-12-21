@@ -481,16 +481,6 @@ fn netease_scrobble_status(ncm: State<'_, Arc<NeteaseClient>>) -> ScrobbleStatus
     ncm.scrobble_status()
 }
 
-#[tauri::command]
-fn netease_set_custom_api_base(base: Option<String>, ncm: State<'_, Arc<NeteaseClient>>) {
-    ncm.set_custom_api_base(base);
-}
-
-#[tauri::command]
-fn netease_get_custom_api_base(ncm: State<'_, Arc<NeteaseClient>>) -> Option<String> {
-    ncm.get_custom_api_base()
-}
-
 // ---------- NetEase Listen Together (一起听) Commands ----------
 
 #[tauri::command]
@@ -685,8 +675,6 @@ pub fn run() {
             netease_lyric,
             netease_user_record,
             netease_scrobble_status,
-            netease_set_custom_api_base,
-            netease_get_custom_api_base,
             listen_together_state,
             listen_together_create,
             listen_together_join,
