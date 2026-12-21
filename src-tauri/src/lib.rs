@@ -1,7 +1,10 @@
 mod audio;
 mod error;
 mod game_guard;
+mod media_controls;
 mod netease;
+mod shortcuts;
+mod shutdown;
 mod state;
 mod tray;
 mod updater;
@@ -9,8 +12,10 @@ mod wallpaper;
 
 use std::sync::Arc;
 
+use audio::{extract_local_track_cover_data_url, list_output_devices, AudioOutputDeviceInfo};
 use error::AppError;
 use game_guard::{AppSettings, GameGuard, PlatformInfo};
+use media_controls::SystemMediaBridge;
 use netease::cache::{
     clear_audio_cache as clear_cache_files, get_cache_stats as read_cache_stats, CacheStats,
 };
@@ -19,9 +24,9 @@ use netease::{
     NeteaseArtistDetail, NeteaseClient, NeteasePlaylist, NeteasePlaylistDetail, NeteaseSearchAll,
     NeteaseTrack, NeteaseUser, QrCheckStatus, QrKeyInfo, ScrobbleStatus,
 };
-use state::{PlayMode, PlayerController, PlayerSnapshot};
+use shutdown::ShutdownSignal;
+use state::{PlayMode, PlayerController, PlayerSnapshot, SleepTimerMode};
 use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 // ---------- Core Player Commands ----------
 
@@ -195,25 +200,79 @@ fn enter_stealth_mode(app: AppHandle) {
 // ---------- Game Guard, Settings & Cache Commands ----------
 
 #[tauri::command]
+fn play_personal_fm(
+    tracks: Vec<NeteaseTrack>,
+    start_index: usize,
+    ctrl: State<'_, Arc<PlayerController>>,
+    lt: State<'_, Arc<ListenTogetherManager>>,
+) -> PlayerSnapshot {
+    let snap = ctrl.inner().play_personal_fm(tracks, start_index);
+    if lt.is_active() {
+        lt.inner().notify_local_queue_replaced(ctrl.inner());
+    }
+    snap
+}
+
+#[tauri::command]
+fn fm_trash_current(ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
+    ctrl.inner().fm_trash_current()
+}
+
+#[tauri::command]
+fn set_sleep_timer(
+    mode: SleepTimerMode,
+    minutes: Option<u32>,
+    ctrl: State<'_, Arc<PlayerController>>,
+) -> PlayerSnapshot {
+    ctrl.inner().set_sleep_timer(mode, minutes)
+}
+
+#[tauri::command]
+fn list_audio_output_devices() -> Vec<AudioOutputDeviceInfo> {
+    list_output_devices()
+}
+
+#[tauri::command]
+fn get_local_track_cover(path: String) -> Option<String> {
+    extract_local_track_cover_data_url(&path)
+}
+
+#[tauri::command]
 fn get_app_settings(guard: State<'_, Arc<GameGuard>>) -> AppSettings {
     guard.get_settings()
 }
 
 #[tauri::command]
 fn save_app_settings(
+    app: AppHandle,
     settings: AppSettings,
     guard: State<'_, Arc<GameGuard>>,
     ctrl: State<'_, Arc<PlayerController>>,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> AppSettings {
+) -> Result<AppSettings, AppError> {
+    let prev = guard.get_settings();
+    if prev.shortcuts != settings.shortcuts {
+        shortcuts::apply_global_shortcuts(&app, &settings.shortcuts)
+            .map_err(|e| AppError::InvalidInput(e.to_string()))?;
+    }
+
     let prev_quality = ncm.preferred_quality();
     ncm.set_preferred_quality(&settings.audio_quality);
     if prev_quality != ncm.preferred_quality() {
         ctrl.invalidate_netease_queue_paths();
     }
+
+    if prev.audio_output_device != settings.audio_output_device {
+        ctrl.switch_output_device(settings.audio_output_device.clone());
+    }
+
+    if prev.system_media_controls != settings.system_media_controls {
+        ctrl.set_system_media_controls_enabled(settings.system_media_controls);
+    }
+
     ctrl.set_crossfade(settings.default_crossfade_secs);
     ctrl.set_persist_enabled(settings.persist_playback_state);
-    guard.update_settings(settings)
+    Ok(guard.update_settings(settings))
 }
 
 #[tauri::command]
@@ -491,50 +550,6 @@ fn open_release_page(url: String) -> Result<(), AppError> {
     Ok(updater::open_official_release_page(&url)?)
 }
 
-fn register_global_shortcuts(app: &AppHandle) {
-    let sc_play = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyP);
-    let sc_next = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::ArrowRight);
-    let sc_prev = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::ArrowLeft);
-    let sc_stealth = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyH);
-
-    // Hardware media keys (work seamlessly even when WebView is destroyed in Stealth Mode!)
-    let media_play = Shortcut::new(None, Code::MediaPlayPause);
-    let media_next = Shortcut::new(None, Code::MediaTrackNext);
-    let media_prev = Shortcut::new(None, Code::MediaTrackPrevious);
-
-    let gs = app.global_shortcut();
-    for sc in [
-        sc_play, sc_next, sc_prev, sc_stealth, media_play, media_next, media_prev,
-    ] {
-        let _ = gs.on_shortcut(sc, move |app_handle, shortcut, event| {
-            if event.state != ShortcutState::Pressed {
-                return;
-            }
-            if let Some(ctrl) = app_handle.try_state::<Arc<PlayerController>>() {
-                if shortcut == &sc_play || shortcut == &media_play {
-                    ctrl.inner().toggle_play();
-                    ctrl.emit_state_if_window_alive(app_handle);
-                } else if shortcut == &sc_next || shortcut == &media_next {
-                    ctrl.inner().next_track();
-                    ctrl.emit_state_if_window_alive(app_handle);
-                } else if shortcut == &sc_prev || shortcut == &media_prev {
-                    ctrl.inner().prev_track();
-                    ctrl.emit_state_if_window_alive(app_handle);
-                } else if shortcut == &sc_stealth {
-                    if app_handle
-                        .get_webview_window(tray::MAIN_WINDOW_LABEL)
-                        .is_some()
-                    {
-                        tray::enter_stealth_mode(app_handle);
-                    } else {
-                        tray::show_or_recreate_main_window(app_handle);
-                    }
-                }
-            }
-        });
-    }
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -547,15 +562,24 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
+            let shutdown = ShutdownSignal::new();
             let netease =
                 Arc::new(NeteaseClient::new().map_err(|e| std::io::Error::other(e.to_string()))?);
-            let guard = GameGuard::start(app.handle().clone());
+            let guard = GameGuard::start(app.handle().clone(), shutdown.clone());
             let initial_settings = guard.get_settings();
             netease.set_preferred_quality(&initial_settings.audio_quality);
+
+            let media_controls = SystemMediaBridge::start(
+                app.handle().clone(),
+                initial_settings.system_media_controls,
+            );
             let controller = PlayerController::new(
                 app.handle().clone(),
                 Arc::clone(&netease),
+                media_controls,
+                shutdown,
                 initial_settings.persist_playback_state,
+                initial_settings.audio_output_device.clone(),
             )
             .map_err(|e| std::io::Error::other(e.to_string()))?;
             controller.set_crossfade(initial_settings.default_crossfade_secs);
@@ -570,13 +594,26 @@ pub fn run() {
             tray::setup_tray(app.handle())?;
             tray::show_or_recreate_main_window(app.handle());
             controller.sync_tray_tooltip();
-            register_global_shortcuts(app.handle());
+            if let Err(e) =
+                shortcuts::apply_global_shortcuts(app.handle(), &initial_settings.shortcuts)
+            {
+                log::warn!("Custom global shortcuts failed ({e}); applying defaults");
+                let _ = shortcuts::apply_global_shortcuts(
+                    app.handle(),
+                    &shortcuts::GlobalShortcutsConfig::default(),
+                );
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_player_state,
             add_local_files,
             play_netease_queue,
+            play_personal_fm,
+            fm_trash_current,
+            set_sleep_timer,
+            list_audio_output_devices,
+            get_local_track_cover,
             play_next_netease,
             enqueue_netease,
             remove_from_queue,
@@ -649,6 +686,17 @@ pub fn run() {
         // Prevent app exit when the last WebView window is intentionally destroyed in stealth mode
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => {
             api.prevent_exit();
+        }
+        RunEvent::Exit => {
+            if let Some(guard) = app_handle.try_state::<Arc<GameGuard>>() {
+                guard.shutdown();
+            }
+            if let Some(lt) = app_handle.try_state::<Arc<ListenTogetherManager>>() {
+                lt.shutdown();
+            }
+            if let Some(ctrl) = app_handle.try_state::<Arc<PlayerController>>() {
+                ctrl.shutdown();
+            }
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen {

@@ -11,6 +11,8 @@ use tauri::AppHandle;
 #[cfg(target_os = "windows")]
 use tauri::Manager;
 
+use crate::shortcuts::GlobalShortcutsConfig;
+use crate::shutdown::ShutdownSignal;
 #[cfg(target_os = "windows")]
 use crate::tray;
 
@@ -70,6 +72,15 @@ pub struct AppSettings {
     /// Last application version acknowledged by the user in the What's New dialog (local only).
     #[serde(default)]
     pub last_seen_version: Option<String>,
+    /// Preferred audio output device name (`None` = follow OS default device).
+    #[serde(default)]
+    pub audio_output_device: Option<String>,
+    /// Publish Now Playing metadata & accept OS media center controls (Windows SMTC / macOS Now Playing).
+    #[serde(default = "default_true")]
+    pub system_media_controls: bool,
+    /// Customizable global keyboard shortcuts (work in fullscreen games & Stealth Mode).
+    #[serde(default)]
+    pub shortcuts: GlobalShortcutsConfig,
     /// Opt-in startup update check (strictly FALSE by default: zero silent network requests).
     #[serde(default)]
     pub auto_check_updates: bool,
@@ -105,6 +116,9 @@ impl Default for AppSettings {
             wallpaper_blur: default_wallpaper_blur(),
             wallpaper_accent: None,
             last_seen_version: None,
+            audio_output_device: None,
+            system_media_controls: true,
+            shortcuts: GlobalShortcutsConfig::default(),
             auto_check_updates: false,
             last_update_check_ms: 0,
         }
@@ -177,16 +191,18 @@ pub struct GameGuard {
     settings_cvar: Condvar,
     last_reason: Mutex<Option<String>>,
     manual_wake_override: AtomicBool,
+    shutdown: ShutdownSignal,
 }
 
 impl GameGuard {
-    pub fn start(app: AppHandle) -> Arc<Self> {
+    pub fn start(app: AppHandle, shutdown: ShutdownSignal) -> Arc<Self> {
         let initial = load_settings().unwrap_or_default();
         let guard = Arc::new(Self {
             settings: Mutex::new(initial),
             settings_cvar: Condvar::new(),
             last_reason: Mutex::new(None),
             manual_wake_override: AtomicBool::new(false),
+            shutdown,
         });
 
         #[cfg(target_os = "windows")]
@@ -197,20 +213,29 @@ impl GameGuard {
                 .spawn(move || {
                     let mut was_in_game = false;
                     loop {
+                        if guard_clone.shutdown.is_triggered() {
+                            break;
+                        }
                         let cfg = {
                             let mut s = guard_clone.settings.lock();
                             // Park with zero wakeups while auto-stealth is turned off.
-                            while !s.auto_stealth_on_game {
+                            while !s.auto_stealth_on_game && !guard_clone.shutdown.is_triggered() {
                                 was_in_game = false;
                                 guard_clone
                                     .manual_wake_override
                                     .store(false, Ordering::Release);
                                 guard_clone.settings_cvar.wait(&mut s);
                             }
+                            if guard_clone.shutdown.is_triggered() {
+                                break;
+                            }
                             s.clone()
                         };
 
                         std::thread::sleep(Duration::from_secs(3));
+                        if guard_clone.shutdown.is_triggered() {
+                            break;
+                        }
 
                         // Re-check after sleep in case user toggled it off
                         let cfg = {
@@ -282,6 +307,11 @@ impl GameGuard {
         let _ = save_settings(&s);
         self.settings_cvar.notify_one();
         next
+    }
+
+    pub fn shutdown(&self) {
+        self.shutdown.trigger();
+        self.settings_cvar.notify_all();
     }
 
     pub fn platform_info(&self) -> PlatformInfo {

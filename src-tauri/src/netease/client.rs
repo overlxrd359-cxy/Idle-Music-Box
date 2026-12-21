@@ -490,6 +490,21 @@ impl NeteaseClient {
         Ok(res.get("code").and_then(|v| v.as_i64()) == Some(200))
     }
 
+    /// Report a Personal FM track as disliked / skip into NetEase FM trash.
+    pub async fn fm_trash(&self, track_id: i64) -> Result<bool> {
+        let res = self
+            .weapi_post(
+                "/weapi/radio/trash/add",
+                json!({
+                    "alg": "RT",
+                    "songId": track_id,
+                    "time": "25"
+                }),
+            )
+            .await?;
+        Ok(res.get("code").and_then(|v| v.as_i64()) == Some(200))
+    }
+
     pub async fn playlist_add_track(&self, playlist_id: i64, track_id: i64) -> Result<bool> {
         let res = self
             .weapi_post(

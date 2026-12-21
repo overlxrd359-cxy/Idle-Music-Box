@@ -65,6 +65,12 @@ impl ListenTogetherManager {
         self.runtime.lock().state.in_room
     }
 
+    /// Cooperatively stop any active sync loop when the application exits.
+    pub fn shutdown(&self) {
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        self.stop_notify.notify_waiters();
+    }
+
     fn emit_state(&self) {
         if let Some(win) = self.app.get_webview_window("main") {
             let _ = win.emit("listen-together://state", self.snapshot());

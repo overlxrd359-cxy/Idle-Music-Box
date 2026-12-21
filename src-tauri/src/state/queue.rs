@@ -76,6 +76,8 @@ mod tests {
             engine_loaded: false,
             resume_position_secs: None,
             consecutive_resolve_failures: 0,
+            is_personal_fm: false,
+            fm_refill_in_flight: false,
         }
     }
 

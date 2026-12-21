@@ -2,16 +2,17 @@ use std::f32::consts::FRAC_PI_2;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Result};
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{SampleFormat, StreamConfig};
 use crossbeam_channel::{bounded, Receiver, RecvTimeoutError, Sender};
 use ringbuf::traits::{Consumer, Observer, Producer, Split};
 use ringbuf::HeapRb;
 
 use super::decoder::AudioDeck;
+use super::devices::resolve_output_device;
 
 const MIX_CHUNK_FRAMES: usize = 512;
 /// ~170ms ring buffer at 48kHz stereo: low latency for seek/pause, immune to gaming CPU spikes
@@ -34,6 +35,12 @@ pub enum AudioCommand {
     Seek {
         seconds: f64,
     },
+    /// Switch output device at runtime (`None` = follow OS default device).
+    SwitchOutputDevice {
+        device_name: Option<String>,
+    },
+    /// Cooperatively terminate the mixer thread and release the OS audio stream.
+    Shutdown,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -48,6 +55,8 @@ pub struct AudioEnergy {
 pub enum AudioEvent {
     /// Primary track naturally ended or seamlessly transitioned into preloaded Deck B.
     TrackTransitioned { promoted_preloaded: bool },
+    /// Output audio device changed (user switch or automatic reconnect after disconnect).
+    DeviceChanged { device_name: String },
     /// Failed to decode or open an audio file.
     Error(String),
 }
@@ -89,7 +98,7 @@ pub struct AudioEngine {
 }
 
 impl AudioEngine {
-    pub fn start(event_tx: Sender<AudioEvent>) -> Result<Self> {
+    pub fn start(event_tx: Sender<AudioEvent>, preferred_device: Option<String>) -> Result<Self> {
         let atomics = Arc::new(SharedAtomics::new());
         let (cmd_tx, cmd_rx) = bounded::<AudioCommand>(64);
         let (ready_tx, ready_rx) = bounded::<Result<()>>(1);
@@ -98,61 +107,24 @@ impl AudioEngine {
         thread::Builder::new()
             .name("idle-audio-mixer".into())
             .spawn(move || {
-                let init_result = (|| -> Result<(cpal::Stream, u32, _)> {
-                    let host = cpal::default_host();
-                    let device = host
-                        .default_output_device()
-                        .ok_or_else(|| anyhow!("No default audio output device found"))?;
-
-                    let supported_config = device.default_output_config()?;
-                    let dst_sample_rate = supported_config.sample_rate().0;
-                    let dst_channels = supported_config.channels() as usize;
-                    let sample_format = supported_config.sample_format();
-                    let stream_config: StreamConfig = supported_config.into();
-
-                    let rb = HeapRb::<f32>::new(RING_BUFFER_FRAMES * 2);
-                    let (prod, mut cons) = rb.split();
-
-                    let cb_atomics = Arc::clone(&worker_atomics);
-                    let err_fn = |err| log::error!("CPAL output stream error: {err}");
-
-                    let stream = match sample_format {
-                        SampleFormat::F32 => device.build_output_stream(
-                            &stream_config,
-                            move |data: &mut [f32], _| {
-                                fill_output_f32(data, dst_channels, &mut cons, &cb_atomics);
-                            },
-                            err_fn,
-                            None,
-                        )?,
-                        SampleFormat::I16 => device.build_output_stream(
-                            &stream_config,
-                            move |data: &mut [i16], _| {
-                                fill_output_i16(data, dst_channels, &mut cons, &cb_atomics);
-                            },
-                            err_fn,
-                            None,
-                        )?,
-                        SampleFormat::U16 => device.build_output_stream(
-                            &stream_config,
-                            move |data: &mut [u16], _| {
-                                fill_output_u16(data, dst_channels, &mut cons, &cb_atomics);
-                            },
-                            err_fn,
-                            None,
-                        )?,
-                        other => return Err(anyhow!("Unsupported CPAL sample format: {other:?}")),
-                    };
-
-                    stream.play()?;
-                    Ok((stream, dst_sample_rate, prod))
-                })();
+                let stream_failed = Arc::new(AtomicBool::new(false));
+                let init_result = open_output_stream(
+                    preferred_device.as_deref(),
+                    Arc::clone(&worker_atomics),
+                    Arc::clone(&stream_failed),
+                );
 
                 match init_result {
-                    Ok((_stream, dst_sample_rate, prod)) => {
+                    Ok(output) => {
                         let _ = ready_tx.send(Ok(()));
-                        run_mixer_loop(dst_sample_rate, prod, cmd_rx, event_tx, worker_atomics);
-                        // `_stream` drops cleanly on the exact thread that created it.
+                        run_mixer_loop(
+                            output,
+                            preferred_device,
+                            stream_failed,
+                            cmd_rx,
+                            event_tx,
+                            worker_atomics,
+                        );
                     }
                     Err(e) => {
                         let _ = ready_tx.send(Err(e));
@@ -451,35 +423,200 @@ impl MixerState {
                     }
                 }
             }
+            AudioCommand::SwitchOutputDevice { .. } | AudioCommand::Shutdown => {}
+        }
+    }
+
+    fn update_sample_rate(&mut self, new_rate: u32) {
+        if self.dst_sample_rate == new_rate {
+            return;
+        }
+        self.dst_sample_rate = new_rate;
+        self.active_fade = None;
+
+        if let Some(old_primary) = self.primary.take() {
+            let pos = old_primary.position_secs();
+            let path = old_primary.path;
+            if let Ok(mut deck) = AudioDeck::open(&path, new_rate) {
+                if pos > 0.1 {
+                    let _ = deck.seek(pos);
+                }
+                self.primary = Some(deck);
+            }
+        }
+        if let Some(old_pre) = self.preloaded.take() {
+            if let Ok(deck) = AudioDeck::open(&old_pre.path, new_rate) {
+                self.preloaded = Some(deck);
+            }
         }
     }
 }
 
-fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
-    dst_sample_rate: u32,
-    mut prod: P,
+type RingProducer = ringbuf::CachingProd<Arc<HeapRb<f32>>>;
+
+struct ActiveOutputStream {
+    _stream: cpal::Stream,
+    sample_rate: u32,
+    device_name: String,
+    prod: RingProducer,
+}
+
+fn open_output_stream(
+    preferred_device: Option<&str>,
+    atomics: Arc<SharedAtomics>,
+    stream_failed: Arc<AtomicBool>,
+) -> Result<ActiveOutputStream> {
+    let (device, device_name) = resolve_output_device(preferred_device)?;
+    let supported_config = device.default_output_config()?;
+    let dst_sample_rate = supported_config.sample_rate().0;
+    let dst_channels = supported_config.channels() as usize;
+    let sample_format = supported_config.sample_format();
+    let stream_config: StreamConfig = supported_config.into();
+
+    let rb = HeapRb::<f32>::new(RING_BUFFER_FRAMES * 2);
+    let (prod, mut cons) = rb.split();
+
+    let err_flag = Arc::clone(&stream_failed);
+    let err_fn = move |err| {
+        log::error!("CPAL output stream error (triggering reconnect): {err}");
+        err_flag.store(true, Ordering::Release);
+    };
+
+    let stream = match sample_format {
+        SampleFormat::F32 => device.build_output_stream(
+            &stream_config,
+            move |data: &mut [f32], _| {
+                fill_output_f32(data, dst_channels, &mut cons, &atomics);
+            },
+            err_fn,
+            None,
+        )?,
+        SampleFormat::I16 => device.build_output_stream(
+            &stream_config,
+            move |data: &mut [i16], _| {
+                fill_output_i16(data, dst_channels, &mut cons, &atomics);
+            },
+            err_fn,
+            None,
+        )?,
+        SampleFormat::U16 => device.build_output_stream(
+            &stream_config,
+            move |data: &mut [u16], _| {
+                fill_output_u16(data, dst_channels, &mut cons, &atomics);
+            },
+            err_fn,
+            None,
+        )?,
+        other => return Err(anyhow!("Unsupported CPAL sample format: {other:?}")),
+    };
+
+    stream.play()?;
+    stream_failed.store(false, Ordering::Release);
+
+    Ok(ActiveOutputStream {
+        _stream: stream,
+        sample_rate: dst_sample_rate,
+        device_name,
+        prod,
+    })
+}
+
+fn compute_lp_alpha(sample_rate: u32) -> f32 {
+    let dt = 1.0 / sample_rate.max(1) as f32;
+    let rc = 1.0 / (2.0 * std::f32::consts::PI * 180.0);
+    dt / (rc + dt)
+}
+
+fn run_mixer_loop(
+    mut output: ActiveOutputStream,
+    mut preferred_device: Option<String>,
+    stream_failed: Arc<AtomicBool>,
     cmd_rx: Receiver<AudioCommand>,
     event_tx: Sender<AudioEvent>,
     atomics: Arc<SharedAtomics>,
 ) {
-    let mut state = MixerState::new(dst_sample_rate);
+    let mut state = MixerState::new(output.sample_rate);
+    let mut last_reconnect_attempt = Instant::now() - Duration::from_secs(5);
 
     let mut buf_a = vec![0.0f32; MIX_CHUNK_FRAMES * 2];
     let mut buf_b = vec![0.0f32; MIX_CHUNK_FRAMES * 2];
     let mut mix_out = vec![0.0f32; MIX_CHUNK_FRAMES * 2];
 
-    // Simple 1-pole low-pass filter (~180Hz) for ultra-cheap bass energy extraction
-    let dt = 1.0 / dst_sample_rate.max(1) as f32;
-    let rc = 1.0 / (2.0 * std::f32::consts::PI * 180.0);
-    let lp_alpha = dt / (rc + dt);
+    let mut lp_alpha = compute_lp_alpha(output.sample_rate);
     let mut lp_state = 0.0f32;
     let mut smooth_bass = 0.0f32;
     let mut smooth_rms = 0.0f32;
 
+    let try_switch_output = |target: Option<String>,
+                             current: &mut ActiveOutputStream,
+                             mixer: &mut MixerState,
+                             alpha: &mut f32|
+     -> bool {
+        match open_output_stream(
+            target.as_deref(),
+            Arc::clone(&atomics),
+            Arc::clone(&stream_failed),
+        ) {
+            Ok(next_out) => {
+                let new_rate = next_out.sample_rate;
+                let dev_name = next_out.device_name.clone();
+                *current = next_out;
+                mixer.update_sample_rate(new_rate);
+                *alpha = compute_lp_alpha(new_rate);
+                let _ = event_tx.send(AudioEvent::DeviceChanged {
+                    device_name: dev_name,
+                });
+                true
+            }
+            Err(e) => {
+                log::error!("Failed to open audio output stream: {e}");
+                let _ = event_tx.send(AudioEvent::Error(format!("音频输出设备切换失败：{e}")));
+                false
+            }
+        }
+    };
+
     loop {
         // Drain all pending commands without blocking when playing
+        let mut should_exit = false;
         while let Ok(cmd) = cmd_rx.try_recv() {
-            state.handle_command(cmd, &atomics, &event_tx);
+            match cmd {
+                AudioCommand::Shutdown => {
+                    should_exit = true;
+                    break;
+                }
+                AudioCommand::SwitchOutputDevice { device_name } => {
+                    preferred_device = device_name;
+                    try_switch_output(
+                        preferred_device.clone(),
+                        &mut output,
+                        &mut state,
+                        &mut lp_alpha,
+                    );
+                }
+                other => state.handle_command(other, &atomics, &event_tx),
+            }
+        }
+        if should_exit {
+            break;
+        }
+
+        // On-demand automatic reconnect when OS audio device disconnects or errors (zero idle polling)
+        if stream_failed.load(Ordering::Acquire)
+            && last_reconnect_attempt.elapsed() >= Duration::from_millis(800)
+        {
+            last_reconnect_attempt = Instant::now();
+            log::info!("Attempting automatic audio output stream reconnect...");
+            if !try_switch_output(
+                preferred_device.clone(),
+                &mut output,
+                &mut state,
+                &mut lp_alpha,
+            ) {
+                // Retry with OS default if preferred device was unplugged
+                preferred_device = None;
+                let _ = try_switch_output(None, &mut output, &mut state, &mut lp_alpha);
+            }
         }
 
         if !state.is_playing || state.primary.is_none() {
@@ -499,6 +636,16 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
             }
             // Wait efficiently on command channel (near 0% CPU when idle)
             match cmd_rx.recv_timeout(Duration::from_millis(25)) {
+                Ok(AudioCommand::Shutdown) => break,
+                Ok(AudioCommand::SwitchOutputDevice { device_name }) => {
+                    preferred_device = device_name;
+                    try_switch_output(
+                        preferred_device.clone(),
+                        &mut output,
+                        &mut state,
+                        &mut lp_alpha,
+                    );
+                }
                 Ok(cmd) => state.handle_command(cmd, &atomics, &event_tx),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -507,11 +654,12 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
         }
 
         // Wait if ring buffer is sufficiently full
-        if prod.vacant_len() < MIX_CHUNK_FRAMES * 2 {
+        if output.prod.vacant_len() < MIX_CHUNK_FRAMES * 2 {
             thread::sleep(Duration::from_millis(4));
             continue;
         }
 
+        let dst_sample_rate = output.sample_rate;
         let crossfade_secs = f32::from_bits(atomics.crossfade_bits.load(Ordering::Relaxed));
 
         // Check if we should trigger automatic end-of-track Crossfade into preloaded Deck B
@@ -651,7 +799,7 @@ fn run_mixer_loop<P: Producer<Item = f32> + Observer>(
         }
 
         // Push mixed stereo samples into lock-free ring buffer
-        let _ = prod.push_slice(&mix_out[..frames_a * 2]);
+        let _ = output.prod.push_slice(&mix_out[..frames_a * 2]);
     }
 }
 

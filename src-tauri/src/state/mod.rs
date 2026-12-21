@@ -1,6 +1,8 @@
+mod extensions;
 mod persistence;
 mod queue;
 mod scrobble;
+pub mod sleep_timer;
 mod types;
 
 use std::path::Path;
@@ -12,14 +14,20 @@ use crossbeam_channel::unbounded;
 use parking_lot::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::audio::{AudioCommand, AudioDeck, AudioEnergy, AudioEngine, AudioEvent};
+use crate::audio::{
+    probe_local_track_metadata, AudioCommand, AudioEnergy, AudioEngine, AudioEvent,
+};
+use crate::media_controls::SystemMediaBridge;
 use crate::netease::{NeteaseClient, NeteaseTrack};
+use crate::shutdown::ShutdownSignal;
 use crate::tray;
 
 use persistence::{load_persisted_state, remove_persisted_state, save_persisted_state};
 use queue::compute_next_index;
+pub use sleep_timer::SleepTimerMode;
+use sleep_timer::SleepTimerState;
 use types::{
-    local_path_to_track_item, netease_to_track_item, quality_tag_from_level,
+    local_metadata_to_track_item, netease_to_track_item, quality_tag_from_level,
     PersistedPlaybackState, QueueState,
 };
 pub use types::{PlayMode, PlayerProgressTick, PlayerSnapshot, TrackItem};
@@ -29,10 +37,13 @@ const AUTO_SKIP_COOLDOWN_MS: u64 = 850;
 const MAX_PERSISTED_QUEUE_LEN: usize = 500;
 
 pub struct PlayerController {
-    engine: AudioEngine,
-    netease: Arc<NeteaseClient>,
-    state: Mutex<QueueState>,
-    app: AppHandle,
+    pub(crate) engine: AudioEngine,
+    pub(crate) netease: Arc<NeteaseClient>,
+    pub(crate) media_controls: Arc<SystemMediaBridge>,
+    pub(crate) state: Mutex<QueueState>,
+    pub(crate) sleep_timer: Mutex<SleepTimerState>,
+    pub(crate) app: AppHandle,
+    pub(crate) shutdown: ShutdownSignal,
     persist_enabled: AtomicBool,
     persist_dirty: AtomicBool,
 }
@@ -41,10 +52,13 @@ impl PlayerController {
     pub fn new(
         app: AppHandle,
         netease: Arc<NeteaseClient>,
+        media_controls: Arc<SystemMediaBridge>,
+        shutdown: ShutdownSignal,
         persist_enabled: bool,
+        preferred_device: Option<String>,
     ) -> anyhow::Result<Arc<Self>> {
         let (event_tx, event_rx) = unbounded::<AudioEvent>();
-        let engine = AudioEngine::start(event_tx)?;
+        let engine = AudioEngine::start(event_tx, preferred_device)?;
 
         let mut initial_queue = Vec::new();
         let mut initial_index = None;
@@ -84,6 +98,7 @@ impl PlayerController {
         let controller = Arc::new(Self {
             engine,
             netease,
+            media_controls,
             state: Mutex::new(QueueState {
                 queue: initial_queue,
                 current_index: initial_index,
@@ -93,24 +108,40 @@ impl PlayerController {
                 engine_loaded: false,
                 resume_position_secs: initial_resume_pos,
                 consecutive_resolve_failures: 0,
+                is_personal_fm: false,
+                fm_refill_in_flight: false,
             }),
+            sleep_timer: Mutex::new(SleepTimerState::new()),
             app: app.clone(),
+            shutdown,
             persist_enabled: AtomicBool::new(persist_enabled),
             persist_dirty: AtomicBool::new(false),
         });
 
-        // Background listener for AudioEngine events (track transitions / errors)
+        // Background listener for AudioEngine events (track transitions / device changes / errors)
         let ctrl_clone = Arc::clone(&controller);
         let app_clone = app.clone();
         std::thread::Builder::new()
             .name("idle-audio-events".into())
             .spawn(move || {
                 while let Ok(evt) = event_rx.recv() {
+                    if ctrl_clone.shutdown.is_triggered() {
+                        break;
+                    }
                     match evt {
                         AudioEvent::TrackTransitioned { promoted_preloaded } => {
                             ctrl_clone.on_track_transitioned(promoted_preloaded);
                             ctrl_clone.sync_tray_tooltip();
                             ctrl_clone.emit_state_if_window_alive(&app_clone);
+                        }
+                        AudioEvent::DeviceChanged { device_name } => {
+                            log::info!("Audio output switched to: {device_name}");
+                            if let Some(win) = app_clone.get_webview_window("main") {
+                                let _ = win.emit(
+                                    "player://notice",
+                                    format!("已切换音频输出设备：{device_name}"),
+                                );
+                            }
                         }
                         AudioEvent::Error(msg) => {
                             log::error!("Audio engine error: {msg}");
@@ -122,7 +153,7 @@ impl PlayerController {
                 }
             })?;
 
-        // Lightweight UI ticker + Stealth-safe Scrobble accumulator + Debounced persistence flush:
+        // Lightweight UI ticker + Stealth-safe Scrobble accumulator + Sleep Timer + Debounced persistence:
         // Works even when WebView is completely destroyed in Stealth/Gaming Mode!
         let ctrl_tick = Arc::clone(&controller);
         let app_tick = app;
@@ -134,7 +165,11 @@ impl PlayerController {
                 let mut last_pos_save = Instant::now();
 
                 loop {
+                    if ctrl_tick.shutdown.is_triggered() {
+                        break;
+                    }
                     ctrl_tick.tick_listen_session();
+                    ctrl_tick.tick_sleep_timer();
 
                     if let Some(win) = app_tick.get_webview_window("main") {
                         let energy: AudioEnergy = ctrl_tick.engine.energy();
@@ -185,6 +220,11 @@ impl PlayerController {
             st.resume_position_secs.unwrap_or(0.0)
         };
 
+        let (sleep_timer_mode, sleep_timer_remaining_secs) = {
+            let timer = self.sleep_timer.lock();
+            (timer.mode(), timer.remaining_secs(Instant::now()))
+        };
+
         PlayerSnapshot {
             queue: st.queue.clone(),
             current_index: st.current_index,
@@ -201,6 +241,9 @@ impl PlayerController {
             play_mode: st.play_mode,
             stealth_count: st.stealth_count,
             scrobble_status: self.netease.scrobble_status(),
+            sleep_timer_mode,
+            sleep_timer_remaining_secs,
+            is_personal_fm: st.is_personal_fm,
         }
     }
 
@@ -217,6 +260,10 @@ impl PlayerController {
         } else {
             st.resume_position_secs.unwrap_or(0.0)
         };
+        let (sleep_timer_mode, sleep_timer_remaining_secs) = {
+            let timer = self.sleep_timer.lock();
+            (timer.mode(), timer.remaining_secs(Instant::now()))
+        };
 
         PlayerProgressTick {
             is_playing: self.engine.is_playing(),
@@ -226,6 +273,8 @@ impl PlayerController {
             } else {
                 fallback_duration
             },
+            sleep_timer_mode,
+            sleep_timer_remaining_secs,
         }
     }
 
@@ -246,6 +295,7 @@ impl PlayerController {
         };
         drop(st);
         tray::update_tray_tooltip(&self.app, &tooltip);
+        self.sync_media_controls();
     }
 
     pub fn increment_stealth_count(&self) {
@@ -277,7 +327,7 @@ impl PlayerController {
         remove_persisted_state();
     }
 
-    fn mark_dirty(&self) {
+    pub(crate) fn mark_dirty(&self) {
         if self.persist_enabled.load(Ordering::Acquire) {
             self.persist_dirty.store(true, Ordering::Release);
         }
@@ -322,19 +372,11 @@ impl PlayerController {
     pub fn add_local_files(self: &Arc<Self>, paths: Vec<String>) -> PlayerSnapshot {
         let mut new_items = Vec::new();
         for (idx, path) in paths.into_iter().enumerate() {
-            let (duration_secs, sample_rate) = match AudioDeck::probe(&path) {
-                Ok(info) => (info.duration_secs, info.sample_rate),
-                Err(e) => {
-                    log::warn!("Skipping unreadable audio file {path}: {e}");
-                    continue;
-                }
-            };
-            new_items.push(local_path_to_track_item(
-                path,
-                idx,
-                duration_secs,
-                sample_rate,
-            ));
+            if !Path::new(&path).is_file() {
+                continue;
+            }
+            let meta = probe_local_track_metadata(&path);
+            new_items.push(local_metadata_to_track_item(path, idx, meta));
         }
 
         if new_items.is_empty() {
@@ -346,6 +388,7 @@ impl PlayerController {
             let was_empty = st.queue.is_empty();
             st.queue.extend(new_items);
             st.consecutive_resolve_failures = 0;
+            st.is_personal_fm = false;
             if was_empty || st.current_index.is_none() {
                 st.current_index = Some(0);
                 Some(0)
@@ -392,92 +435,12 @@ impl PlayerController {
             st.current_index = Some(safe_idx);
             st.resume_position_secs = None;
             st.consecutive_resolve_failures = 0;
+            st.is_personal_fm = false;
+            st.fm_refill_in_flight = false;
         }
 
         self.mark_dirty();
         self.play_index(safe_idx, true)
-    }
-
-    /// Insert a NetEase track right after the currently playing track (or play immediately if idle).
-    pub fn play_next_netease(
-        self: &Arc<Self>,
-        track: NeteaseTrack,
-        source_id: Option<i64>,
-    ) -> PlayerSnapshot {
-        let item = netease_to_track_item(track, source_id);
-        let play_immediately = {
-            let mut st = self.state.lock();
-            if st.queue.is_empty() || st.current_index.is_none() {
-                st.queue.push(item);
-                st.current_index = Some(0);
-                st.resume_position_secs = None;
-                st.consecutive_resolve_failures = 0;
-                true
-            } else {
-                let mut cur = st.current_index.unwrap_or(0);
-                // If already in queue at a non-current position, move it to next slot cleanly
-                if let Some(existing) = st.queue.iter().position(|t| t.id == item.id) {
-                    if existing == cur {
-                        return self.snapshot();
-                    }
-                    st.queue.remove(existing);
-                    if existing < cur {
-                        cur = cur.saturating_sub(1);
-                        st.current_index = Some(cur);
-                    }
-                }
-                let insert_at = (cur + 1).min(st.queue.len());
-                st.queue.insert(insert_at, item);
-                false
-            }
-        };
-
-        self.mark_dirty();
-
-        if play_immediately {
-            self.play_index(0, false)
-        } else {
-            self.preload_upcoming();
-            let snap = self.snapshot();
-            self.emit_state_if_window_alive(&self.app);
-            snap
-        }
-    }
-
-    /// Append a NetEase track to the end of the queue (or play immediately if idle).
-    pub fn enqueue_netease(
-        self: &Arc<Self>,
-        track: NeteaseTrack,
-        source_id: Option<i64>,
-    ) -> PlayerSnapshot {
-        let item = netease_to_track_item(track, source_id);
-        let play_immediately = {
-            let mut st = self.state.lock();
-            if st.queue.is_empty() || st.current_index.is_none() {
-                st.queue.push(item);
-                st.current_index = Some(0);
-                st.resume_position_secs = None;
-                st.consecutive_resolve_failures = 0;
-                true
-            } else {
-                // Avoid duplicate IDs in queue
-                if !st.queue.iter().any(|t| t.id == item.id) {
-                    st.queue.push(item);
-                }
-                false
-            }
-        };
-
-        self.mark_dirty();
-
-        if play_immediately {
-            self.play_index(0, false)
-        } else {
-            self.preload_upcoming();
-            let snap = self.snapshot();
-            self.emit_state_if_window_alive(&self.app);
-            snap
-        }
     }
 
     /// Remove a single track from the queue by index while keeping current playback & Deck B consistent.
@@ -774,7 +737,9 @@ impl PlayerController {
             compute_next_index(&st, true)
         };
         if let Some(idx) = next_idx {
-            self.play_index(idx, true)
+            let snap = self.play_index(idx, true);
+            self.maybe_refill_personal_fm();
+            snap
         } else {
             self.engine.send(AudioCommand::Stop);
             self.sync_tray_tooltip();
@@ -820,6 +785,7 @@ impl PlayerController {
         }
         self.engine.send(AudioCommand::Seek { seconds });
         self.mark_dirty();
+        self.sync_media_controls();
         self.snapshot()
     }
 
@@ -867,6 +833,8 @@ impl PlayerController {
             st.engine_loaded = false;
             st.resume_position_secs = None;
             st.consecutive_resolve_failures = 0;
+            st.is_personal_fm = false;
+            st.fm_refill_in_flight = false;
         }
         self.mark_dirty();
         self.sync_tray_tooltip();
@@ -877,6 +845,14 @@ impl PlayerController {
 
     fn on_track_transitioned(self: &Arc<Self>, promoted_preloaded: bool) {
         self.flush_listen_session();
+
+        if self.sleep_timer.lock().consume_after_track_trigger() {
+            self.engine.send(AudioCommand::Pause);
+            if let Some(win) = self.app.get_webview_window("main") {
+                let _ = win.emit("player://notice", "本曲播放完毕，睡眠定时器已自动暂停");
+            }
+            return;
+        }
 
         if promoted_preloaded {
             let new_track = {
@@ -895,6 +871,7 @@ impl PlayerController {
                 self.start_listen_session(&tr);
             }
             self.preload_upcoming();
+            self.maybe_refill_personal_fm();
         } else {
             let next_idx = {
                 let st = self.state.lock();
@@ -902,12 +879,17 @@ impl PlayerController {
             };
             if let Some(idx) = next_idx {
                 self.play_index(idx, false);
+                self.maybe_refill_personal_fm();
             }
         }
     }
 
     /// Preload the next track into cache & Deck B so Gapless / Crossfade works seamlessly online too!
-    fn preload_upcoming(self: &Arc<Self>) {
+    pub(crate) fn preload_upcoming(self: &Arc<Self>) {
+        if self.sleep_timer.lock().mode() == SleepTimerMode::AfterTrack {
+            self.engine.send(AudioCommand::PreloadNext { path: None });
+            return;
+        }
         let next_info = {
             let st = self.state.lock();
             compute_next_index(&st, false).and_then(|i| st.queue.get(i).cloned().map(|t| (i, t)))
@@ -968,7 +950,7 @@ impl PlayerController {
         scrobble::tick_session(&mut st, playing);
     }
 
-    fn flush_listen_session(&self) {
+    pub(crate) fn flush_listen_session(&self) {
         let pending = {
             let mut st = self.state.lock();
             scrobble::take_pending_scrobble(&mut st)

@@ -13,18 +13,12 @@ use symphonia::core::units::Time;
 
 use super::resampler::StereoResampler;
 
-pub struct TrackProbeInfo {
-    pub duration_secs: f64,
-    pub sample_rate: u32,
-}
-
 /// Decodes a single audio source into resampled interleaved stereo `f32` frames.
 pub struct AudioDeck {
     pub path: String,
     format: Box<dyn FormatReader>,
     decoder: Box<dyn Decoder>,
     track_id: u32,
-    src_sample_rate: u32,
     dst_sample_rate: u32,
     duration_secs: f64,
     /// Current playback position in output frames
@@ -87,7 +81,6 @@ impl AudioDeck {
             format,
             decoder,
             track_id,
-            src_sample_rate,
             dst_sample_rate,
             duration_secs,
             played_dst_frames: 0,
@@ -95,14 +88,6 @@ impl AudioDeck {
             sample_buf: None,
             stereo_scratch: Vec::with_capacity(8192),
             eof: false,
-        })
-    }
-
-    pub fn probe(path: &str) -> Result<TrackProbeInfo> {
-        let deck = Self::open(path, 48_000)?;
-        Ok(TrackProbeInfo {
-            duration_secs: deck.duration_secs,
-            sample_rate: deck.src_sample_rate,
         })
     }
 
