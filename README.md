@@ -8,7 +8,7 @@
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
-![Release](https://img.shields.io/badge/Release-v1.2.2-10B981?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v1.3.0-10B981?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-Native%20Audio%20%26%20API-DEA584?style=flat-square&logo=rust&logoColor=white)
@@ -62,7 +62,7 @@ Have you ever wanted to listen to your favorite NetEase Cloud Music playlists wh
 - Built from scratch on `symphonia` + `cpal` + lock-free `ringbuf` with a custom Catmull-Rom stereo resampler:
   - Plays **MP3, FLAC, WAV, OGG, M4A, AAC** seamlessly without external codecs.
   - **0ms Gapless Playback** & **Equal-Power Crossfade** transitions (configurable 0–8s).
-  - **Accurate Millisecond Seek** backed by a 500 MB automatic LRU local audio cache (online tracks seek just as fast as local files!).
+  - **Streaming Chunked 500 MB LRU Cache & Lossless FLAC / Hi-Res**: 64 KB chunked disk streaming eliminates memory spikes on large lossless tracks, with a 4-tier quality toggle (`Standard` / `ExHigh` / `Lossless FLAC` / `Hi-Res`) and instant millisecond seek.
   - Supports mixing your **local lossless library** right alongside NetEase Cloud Music.
 
 ### 3. Native NetEase Cloud Music Integration (Zero Node.js)
@@ -78,7 +78,8 @@ Have you ever wanted to listen to your favorite NetEase Cloud Music playlists wh
   - **Frameless Unified Chrome**: Native-feeling frameless top bar on Windows & Overlay titlebar on macOS, sleek VIP crown badge, compact stealth hover icon, and vertical popover volume slider.
 - **Stealth-Safe Listening Time Sync (Scrobble)**: Accurately counts genuine listening time in Rust and reports valid plays (≥ 60s or ≥ 2/3 duration) to NetEase Cloud Music—even while you're in a fullscreen game with the UI destroyed!
 
-### 4. Avant-Garde Visual Craft
+### 4. Avant-Garde Visual Craft & Theme Workshop
+- **5 Built-in Themes & Local Static Wallpaper DIY**: Switch between **Arctic Aurora**, **Vinyl Obsidian**, **Album Glow**, **Matte Slate**, and **Custom Static Wallpaper**—with pure-Rust `≤ 1920px` downscaling, automatic EXIF metadata stripping, contrast-safe dominant color extraction, and dim/blur/accent sliders.
 - **Volumetric WebGL2 Arctic Aurora Sky**: 24-layer GLSL aurora curtain shader with distant polar ridge silhouette and an optional bass-reactive toggle (off by default for calm visuals).
 - **5-Archetype Multi-Colored Meteor Shower**: Cascading waves of 4–8 distinct shooting stars (Glacier Starburst, Solar Ember, Aurora Ribbon, Prism Comet, Silver Lance) rendered with additive optical glow and particle sparks.
 - **YesPlayMusic-Inspired Minimalism & 3D Coverflow**: Borderless high-res artwork with cover-colored ambient shadows, optical dark frosted glass, and GPU-composited 3D Coverflow browsing.

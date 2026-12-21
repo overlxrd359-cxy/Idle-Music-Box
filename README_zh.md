@@ -8,7 +8,7 @@
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
-![Release](https://img.shields.io/badge/Release-v1.2.2-10B981?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v1.3.0-10B981?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-纯原生音频与协议-DEA584?style=flat-square&logo=rust&logoColor=white)
@@ -62,7 +62,7 @@
 - 基于 `symphonia` + `cpal` + 无锁环形缓冲区 `ringbuf` 与自研 Catmull-Rom 立体声重采样：
   - 原生解码 **MP3 / FLAC / WAV / OGG / M4A / AAC**，不依赖外部解码器。
   - 支持 **0ms Gapless 无缝衔接** 与 **等功率 Crossfade 淡入淡出连播过渡**（0–8 秒自由调节）。
-  - 内置 **500 MB 自动 LRU 磁盘音频缓存**，在线歌曲也能像本地无损一样实现零卡顿精准快进/后退（Seek）。
+  - 内置 **500 MB 流式分块自动 LRU 磁盘缓存**，支持 **标准 / 极高 / 无损 FLAC / Hi-Res** 音质偏好自由切换（64 KB 分块落盘无内存尖峰），在线歌曲也能像本地无损一样实现零卡顿精准快进/后退（Seek）。
   - 支持在音乐库直接导入本地音频，与网易云曲库无缝混播。
 
 ### 3. 原生接入网易云音乐（零 Node.js 依赖）
@@ -78,7 +78,8 @@
   - **无边框一体化视觉**：Windows 去除多余系统黑框并融入极简窗口控制，macOS 原生 Overlay 融合顶栏，底栏支持弹出式竖向音量调节与滚轮微调。
 - **潜行级听歌时长同步（Scrobble）**：严格按真实播放时长统计（暂停不计时、防刷防风控），单曲真实播放满 ≥ 60 秒或 ≥ 2/3 时长自动同步至网易云听歌数与听歌时长——**即使在打游戏销毁界面期间也照常同步！**
 
-### 4. 前卫极简美学与动态视觉
+### 4. 前卫极简美学与主题壁纸工坊
+- **5 套主题与本地静态壁纸 DIY**：内置 **极光夜空、黑胶黑曜、专辑漫反射、磨砂雾灰** 与 **本地静态壁纸** 模式；支持自定义 JPG/PNG/WebP 壁纸（Rust 原生缩放 `≤ 1920px` 并自动剥离 EXIF 隐私信息）、自动提取深色可读主色，以及压暗度/高斯模糊/点缀色微调。
 - **WebGL2 北极极光夜空**：24 层体积感丝绸极光帷幕着色器 + 极地远山剪影，支持在设置中按需开启「极光随音乐节奏律动」（默认关闭以保持静谧柔和观感）。
 - **5 种特色多彩流星雨**：每隔数秒随机划过 4–8 颗大小与特效各异的流星（冰晶星芒、鎏金余烬火流星、极光丝绸双尾、幻彩棱镜彗星、银白裂空流星），带加色光学光晕与脱落火星粒子。
 - **YesPlayMusic 风格排版 × 3D Coverflow**：去框化大留白布局、封面同色系底部弥散阴影、光学深色毛玻璃与丝滑 3D Coverflow 封面流。

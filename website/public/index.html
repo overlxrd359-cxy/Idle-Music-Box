@@ -336,7 +336,7 @@
 
       <section class="hero">
         <img class="hero-icon" src="./assets/icon.png" alt="Idle Music Box Logo" />
-        <div class="badge" id="version-badge">✨ 最新正式版 · v1.2.2 · MIT 开源</div>
+        <div class="badge" id="version-badge">✨ 最新正式版 · v1.3.0 · MIT 开源</div>
         <h1>为游戏与专注而生的<br />超轻量化极光音乐盒</h1>
         <p class="subtitle">
           原生连接网易云音乐，打开界面是流动的北极极光与流星雨；<br />
@@ -386,30 +386,29 @@
 
       <section class="changelog" id="changelog">
         <div class="changelog-head">
-          <h2>v1.2.2 &amp; v1.2.1 更新说明</h2>
-          <span class="changelog-tag">v1.2.2 最新 · 工程加固与体验精修</span>
+          <h2>v1.3.0 更新说明</h2>
+          <span class="changelog-tag">v1.3.0 最新 · 主题工坊、无损 FLAC 与架构焕新</span>
         </div>
         <div class="changelog-grid">
           <div class="changelog-col">
-            <h4>🎛️ 0 延迟播控与沉浸歌词页补全</h4>
+            <h4>🎨 视觉主题与本地静态壁纸 DIY</h4>
             <ul>
-              <li>彻底根治 Windows 音量/Crossfade 滑块延迟回弹，采用原子直写 + 乐观更新实现 0ms 跟手体验。</li>
-              <li>沉浸歌词页移除封面呼吸缩放，顶栏支持 macOS/Windows 长按拖拽窗口，补齐播放模式、过渡、音量与队列入口并修复弹窗层级遮挡。</li>
-              <li>3D Coverflow 随切歌自动切换，首页滚轮彻底拦截防穿透；极光随音乐律动改为设置可选开关（默认关闭）。</li>
+              <li>新增 5 套主题模式：极光夜空、黑胶黑曜（零动效纯黑）、专辑漫反射、磨砂雾灰与本地静态壁纸 DIY。</li>
+              <li>选图后由纯 Rust 自动压缩至 ≤1920px 并清除 EXIF 隐私元数据，自动提取高可读主题主色，支持暗幕压暗、高斯模糊与点缀色微调。</li>
             </ul>
           </div>
           <div class="changelog-col">
-            <h4>👻 潜行单实例与游戏守护升级</h4>
+            <h4>🎧 流式分块缓存 + 无损 FLAC / Hi-Res</h4>
             <ul>
-              <li>新增单实例守护：潜行后台时双击桌面快捷方式不再多开进程，直接将现有窗口拉回前台。</li>
-              <li>游戏守护新增「本局主动唤醒豁免」，打游戏期间主动呼出窗口切歌不再被 3 秒踢回潜行，关开关时彻底休眠零唤醒。</li>
+              <li>音频下载升级为 64 KB 流式分块写盘与按音质分键 LRU 缓存，播放无损大文件不再出现内存尖峰。</li>
+              <li>设置中心支持自由切换标准 / 极高 / 无损 FLAC / Hi-Res 音质偏好，无权限时自动平滑降级。</li>
             </ul>
           </div>
           <div class="changelog-col">
-            <h4>🛡️ 安全与工程底盘加固（MIT 开源）</h4>
+            <h4>✨ 更新亮点弹窗与 P2 底层重构</h4>
             <ul>
-              <li>会话凭证升级为 Windows DPAPI / macOS Keychain 加密存储（无缝迁移老版本）；音频缓存升级为真 LRU + 并发安全写入。</li>
-              <li>收紧严格 CSP、更新 URL 规范解析校验与零 <code>unsafe</code> 音频引擎；全面接入 GitHub Actions CI 与自动化单测护栏。</li>
+              <li>新增纯本地「升级后更新亮点弹窗」，每次更新后首次打开一页速览本版变化，零静默联网，设置页可随时重看。</li>
+              <li>彻底移除前端残留假状态与定时轮询，落地强类型 <code>AppError</code>、超大模块拆分与「一起听」显式状态机单测。</li>
             </ul>
           </div>
         </div>
