@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.3.5] - 2026-12-21
+
+- 完整说明：[`docs/release-notes-v1.3.5.md`](docs/release-notes-v1.3.5.md)
+- 核心变化：壁纸导入新增 `fs::canonicalize` 与图片扩展名白名单校验、Windows DPAPI 封装抽纯函数实现跨平台单测并补全 Win32 `// SAFETY:` 注释、听歌打卡（Scrobble）升级为 10 秒冷却有限重试状态机（最多重试 1 次）、Game Guard 潜行态升级为 Condvar 零唤醒且 0ms 响应退出。
+
 ## [v1.3.4] - 2026-12-21
 
 - 完整说明：[`docs/release-notes-v1.3.4.md`](docs/release-notes-v1.3.4.md)

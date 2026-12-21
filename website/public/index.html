@@ -34,7 +34,7 @@
           <a class="brand" href="#top">
             <img src="./assets/icon.png" alt="Idle Music Box Logo" />
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.3.4</span>
+            <span class="brand-version" id="nav-version">v1.3.5</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -72,7 +72,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.3.4 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.3.5 · MIT 开源免费</span>
             </a>
 
             <h1 data-i18n-html="hero.title">
@@ -484,13 +484,13 @@
             <div class="changelog-shell reveal">
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.3.4">
-                    v1.3.4 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.3.5">
+                    v1.3.5 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.3.4">v1.3.4</button>
                   <button type="button" class="ver-btn" data-ver="1.3.3">v1.3.3</button>
                   <button type="button" class="ver-btn" data-ver="1.3.2">v1.3.2</button>
                   <button type="button" class="ver-btn" data-ver="1.3.1">v1.3.1</button>
-                  <button type="button" class="ver-btn" data-ver="1.3.0">v1.3.0</button>
                 </div>
                 <a
                   class="nav-github"
@@ -503,8 +503,38 @@
                 </a>
               </div>
 
+              <!-- v1.3.5 -->
+              <div class="changelog-panel active" data-ver-panel="1.3.5">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v135c1Title">壁纸安全校验 & DPAPI 单测</h4>
+                    <ul>
+                      <li data-i18n="cl.v135c1i1">本地壁纸导入先执行 fs::canonicalize 规范化与 JPG/PNG/WebP 白名单校验。</li>
+                      <li data-i18n="cl.v135c1i2">抽离 Windows DPAPI blob 封装/解包纯函数，双平台 CI 同步覆盖魔数与截断边界。</li>
+                      <li data-i18n="cl.v135c1i3">补全 game_guard 两处 Win32 unsafe 的 SAFETY 安全不变量注释。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v135c2Title">Scrobble 有限重试状态机</h4>
+                    <ul>
+                      <li data-i18n="cl.v135c2i1">听歌打卡引入显式 ScrobbleState 状态机，替代单一布尔标记。</li>
+                      <li data-i18n="cl.v135c2i2">网络瞬断失败后冷却 10 秒最多自动重试 1 次（防风控硬上限 2 次）。</li>
+                      <li data-i18n="cl.v135c2i3">异步回调严格校验曲目 ID，切歌期间绝不污染新曲目打卡状态。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v135c3Title">Game Guard 潜行零唤醒</h4>
+                    <ul>
+                      <li data-i18n="cl.v135c3i1">潜行销毁主窗后守护线程于 Condvar 彻底休眠，后台唤醒降至 0 次/秒。</li>
+                      <li data-i18n="cl.v135c3i2">阻塞 sleep 替换为 wait_for，关闭开关与退出应用响应降至 0ms。</li>
+                      <li data-i18n="cl.v135c3i3">全仓自动化单测扩充至 74 项（50 Rust + 24 Vitest），v1.3.x 收口完成。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.3.4 -->
-              <div class="changelog-panel active" data-ver-panel="1.3.4">
+              <div class="changelog-panel" data-ver-panel="1.3.4">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v134c1Title">彻底消除 macOS 钥匙串弹窗</h4>

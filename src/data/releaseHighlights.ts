@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.3.5": {
+    version: "1.3.5",
+    headline: "安全校验补强、打卡有限重试与潜行零唤醒守护",
+    subtitle:
+      "补齐壁纸路径规范化校验与跨平台 DPAPI 单测，让听歌打卡可从瞬断恢复，并彻底消除游戏守护潜行空转。",
+    items: [
+      {
+        tag: "安全与测试",
+        title: "壁纸路径 canonicalize 校验 & Windows DPAPI 封装单测",
+        description:
+          "导入本地壁纸先执行路径规范化与 JPG/PNG/WebP 白名单校验；抽离 DPAPI blob 封装/解包纯函数实现跨平台 CI 覆盖，并补齐 Win32 unsafe 安全注释。",
+      },
+      {
+        tag: "听歌打卡",
+        title: "Scrobble 打卡失败 10s 冷却有限重试",
+        description:
+          "引入显式 ScrobbleState 状态机，网络瞬断失败后冷却 10 秒最多自动重试 1 次（防风控硬上限 2 次），切歌时严格校验曲目 ID 防止状态错乱。",
+      },
+      {
+        tag: "极致省电",
+        title: "Game Guard 潜行态彻底零唤醒 & 0ms 响应退出",
+        description:
+          "游戏守护线程在进入潜行模式后于 Condvar 彻底休眠（0 唤醒/秒），唤出主窗自动恢复；退出与关闭配置从最坏等待 3 秒降至 0ms 即时响应。",
+      },
+    ],
+  },
   "1.3.4": {
     version: "1.3.4",
     headline: "根治 macOS 钥匙串弹窗、音频容错升级与设置中心解耦",
@@ -158,10 +184,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.3.4",
-      headline: `已更新至 v${clean || "1.3.4"}`,
+      version: clean || "1.3.5",
+      headline: `已更新至 v${clean || "1.3.5"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.3.4"].items,
+      items: RELEASE_HIGHLIGHTS["1.3.5"].items,
     }
   );
 }

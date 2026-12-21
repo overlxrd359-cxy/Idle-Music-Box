@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.3.4-10B981?style=flat-square" alt="Release v1.3.4" />
+    <img src="https://img.shields.io/badge/Release-v1.3.5-10B981?style=flat-square" alt="Release v1.3.5" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -259,6 +259,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 Recent Release Highlights</strong></summary>
 
+- [**v1.3.5**](./docs/release-notes-v1.3.5.md) — Wallpaper `canonicalize` validation, cross-platform DPAPI framing unit tests, bounded 10s-cooldown Scrobble retry state machine, and zero-wakeup Stealth Game Guard.
 - [**v1.3.4**](./docs/release-notes-v1.3.4.md) — Zero-popup macOS local session encryption (`0o600` `OsRng` key + AES-256-CBC-EtM, Windows DPAPI unchanged), audio decode/stream/crossfade & `.part` cache hardening, and `SettingsModal` modular split + unified settings hydration.
 - [**v1.3.3**](./docs/release-notes-v1.3.3.md) — Frontend Store error convergence & lyric retry, top-level `ErrorBoundary`, dead custom API removal, 15-case table-driven Listen Together FSM tests, and dual-OS release verify gate.
 - [**v1.3.2**](./docs/release-notes-v1.3.2.md) — `tauri-plugin-log` rotating logs & startup degradation alerts, typed `AppError` source construction + `weapi` business-code checks, and QR login `[object Object]` error rendering fix.

@@ -81,6 +81,18 @@
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v135c1Title": "壁纸安全校验 & DPAPI 单测",
+      "cl.v135c1i1": "本地壁纸导入先执行 fs::canonicalize 规范化与 JPG/PNG/WebP 白名单校验。",
+      "cl.v135c1i2": "抽离 Windows DPAPI blob 封装/解包纯函数，双平台 CI 同步覆盖魔数与截断边界。",
+      "cl.v135c1i3": "补全 game_guard 两处 Win32 unsafe 的 SAFETY 安全不变量注释。",
+      "cl.v135c2Title": "Scrobble 有限重试状态机",
+      "cl.v135c2i1": "听歌打卡引入显式 ScrobbleState 状态机，替代单一布尔标记。",
+      "cl.v135c2i2": "网络瞬断失败后冷却 10 秒最多自动重试 1 次（防风控硬上限 2 次）。",
+      "cl.v135c2i3": "异步回调严格校验曲目 ID，切歌期间绝不污染新曲目打卡状态。",
+      "cl.v135c3Title": "Game Guard 潜行零唤醒",
+      "cl.v135c3i1": "潜行销毁主窗后守护线程于 Condvar 彻底休眠，后台唤醒降至 0 次/秒。",
+      "cl.v135c3i2": "阻塞 sleep 替换为 wait_for，关闭开关与退出应用响应降至 0ms。",
+      "cl.v135c3i3": "全仓自动化单测扩充至 74 项（50 Rust + 24 Vitest），v1.3.x 收口完成。",
       "cl.v134c1Title": "彻底消除 macOS 钥匙串弹窗",
       "cl.v134c1i1": "macOS / Unix 停用系统 Login Keychain，改为 0600 独立 OsRng 主密钥 + AES-256-CBC-EtM 加密落盘并内存缓存，实现零密码弹窗。",
       "cl.v134c1i2": "Windows 继续使用原生静默 DPAPI 加密，无感无缝兼容。",
@@ -258,6 +270,18 @@
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v135c1Title": "Wallpaper Validation & DPAPI Tests",
+      "cl.v135c1i1": "Canonicalized local wallpaper paths with regular-file and JPG/PNG/WebP allowlist validation.",
+      "cl.v135c1i2": "Extracted Windows DPAPI blob framing into pure functions tested across macOS & Windows CI.",
+      "cl.v135c1i3": "Documented SAFETY invariants for Win32 unsafe blocks in game_guard.",
+      "cl.v135c2Title": "Bounded Scrobble Retry FSM",
+      "cl.v135c2i1": "Upgraded listening-time scrobble tracking to an explicit ScrobbleState machine.",
+      "cl.v135c2i2": "Retries transient failures at most once after a 10s cooldown (hard anti-abuse cap of 2 attempts).",
+      "cl.v135c2i3": "Validates track IDs on async completion so track switches never corrupt new sessions.",
+      "cl.v135c3Title": "Zero-Wakeup Stealth Game Guard",
+      "cl.v135c3i1": "Parks the Game Guard thread on Condvar with 0 wakeups/sec while in Stealth Mode.",
+      "cl.v135c3i2": "Replaced blocking sleep with wait_for for 0ms shutdown and toggle responsiveness.",
+      "cl.v135c3i3": "Expanded automated coverage to 74 tests (50 Rust + 24 Vitest), wrapping up v1.3.x hardening.",
       "cl.v134c1Title": "Zero-Popup macOS Session Encryption",
       "cl.v134c1i1": "Replaced macOS Login Keychain with a per-user 0600 OsRng master key + AES-256-CBC-EtM cached in memory for zero password popups.",
       "cl.v134c1i2": "Windows continues using silent native DPAPI encryption with zero breaking changes.",
@@ -358,7 +382,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.3.4", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.3.5", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.3.4-10B981?style=flat-square" alt="Release v1.3.4" />
+    <img src="https://img.shields.io/badge/Release-v1.3.5-10B981?style=flat-square" alt="Release v1.3.5" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -259,6 +259,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 近期版本发布记录</strong></summary>
 
+- [**v1.3.5**](./docs/release-notes-v1.3.5.md) — 壁纸导入 `canonicalize` 校验、Windows DPAPI 封装跨平台单测、Scrobble 有限重试状态机与 Game Guard 潜行零唤醒升级。
 - [**v1.3.4**](./docs/release-notes-v1.3.4.md) — 根治 macOS 钥匙串反复弹窗（`0o600` 随机主密钥 + AES-256-CBC-EtM，Windows 保持静默 DPAPI）、音频/缓存错误边界修复与 `.part` 自动清扫、拆分超千行 `SettingsModal` 并统一设置水合。
 - [**v1.3.3**](./docs/release-notes-v1.3.3.md) — 收敛前端 Store 静默吞错与歌词负缓存、新增顶层 `ErrorBoundary`、移除无效备用地址死设置、重写 15 组真表驱动 FSM 单测并补齐双平台 Tag 发布门禁。
 - [**v1.3.2**](./docs/release-notes-v1.3.2.md) — 接入 `tauri-plugin-log` 滚动日志与启动降级提醒、源头强类型 `AppError` 与 `weapi` 业务码校验、修复扫码登录 `[object Object]` 错误渲染。
