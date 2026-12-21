@@ -966,4 +966,9 @@ impl PlayerController {
             );
         }
     }
+
+    pub(crate) fn record_scrobble_outcome(&self, track_id: i64, succeeded: bool) {
+        let mut st = self.state.lock();
+        scrobble::record_scrobble_outcome(&mut st, track_id, succeeded);
+    }
 }

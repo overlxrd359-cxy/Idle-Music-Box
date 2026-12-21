@@ -15,7 +15,7 @@ interface UpdateStore {
 }
 
 export const useUpdateStore = create<UpdateStore>((set, get) => ({
-  appVersion: "1.3.4",
+  appVersion: "1.3.5",
   result: null,
   checking: false,
   isModalOpen: false,

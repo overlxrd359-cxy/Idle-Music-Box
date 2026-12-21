@@ -12,11 +12,7 @@
 
 ## 候选优化（Patch 小版本池，每版挑 2–3 项）
 
-### 规划中：`v1.3.5`（安全校验与后台细节收口）
-1. **安全校验、跨平台凭证纯函数测试与后台细节**
-   - `import_custom_wallpaper` 补充来源路径 `canonicalize` 与校验。
-   - `session_store.rs` 抽离 DPAPI blob 组装与 macOS 私有密钥加密为纯函数并补齐跨平台单测，测试名如实命名。
-   - `state/scrobble.rs` 失败回滚 `scrobbled` 标志允许下轮重试一次；`game_guard/mod.rs` 潜行态降低轮询频率。
+- （当前 `v1.3.x` 审查高优清单已全部清空，后续新需求按需记入）
 
 ---
 
@@ -31,6 +27,6 @@
 ## 工程与基础设施改进（Nit 追踪池）
 
 - **音频 / 缓存 Nit**：清理或实现 `StereoResampler::prev_frame`；`AudioEngine::send` 通道关闭时记录日志；`touch_mtime` 失败记日志；Windows `cache.rs` rename 回退改先移备份再覆盖。
-- **安全与加密 Nit**：`game_guard/mod.rs` 两处 Win32 `unsafe` 补 `// SAFETY:` 注释；`session_store.rs` MAC 升级为 HMAC-SHA256、主密钥直采 `OsRng`、Windows 回退文件 ACL 加固；数据目录解析失败显式报错而非静默回退 `temp_dir`。
+- **安全与加密 Nit**：`session_store.rs` MAC 升级为 HMAC-SHA256、Windows 回退文件 ACL 加固；数据目录解析失败显式报错而非静默回退 `temp_dir`。
 - **状态与前端 Nit**：`SyncFsmState` 改命名枚举；`prev_track` 抽纯函数补测试；清理或消费 `usePlayerStore.error` 死字段；快照双入口按时间戳丢弃旧包。
 - **CI / 文档口径 Nit**：`ci.yml` 补充 `cargo-audit` / `cargo-deny` 与 `tauri build` 校验；对齐双平台 `bench-stealth` CPU 测量方法论；修正 README 细节措辞（"64 KB 写缓冲"、"4+1 主题"、macOS `WKWebView`、scrobble `[25, 60]s` 阈值、双语对齐）。

@@ -41,6 +41,9 @@ pub fn show_or_recreate_main_window(app: &AppHandle) {
         let _ = win.show();
         let _ = win.unminimize();
         let _ = win.set_focus();
+        if let Some(guard) = app.try_state::<Arc<GameGuard>>() {
+            guard.notify_window_alive();
+        }
         return;
     }
 
@@ -70,6 +73,9 @@ pub fn show_or_recreate_main_window(app: &AppHandle) {
     match builder.build() {
         Ok(win) => {
             let _ = win.set_focus();
+            if let Some(guard) = app.try_state::<Arc<GameGuard>>() {
+                guard.notify_window_alive();
+            }
         }
         Err(e) => log::error!("Failed to recreate main WebView window: {e}"),
     }

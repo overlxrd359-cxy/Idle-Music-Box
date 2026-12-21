@@ -35,7 +35,7 @@ const MASTER_KEY_FILENAME: &str = "session_master.key";
 const MAGIC_FILEKEY_V1: &[u8; 9] = b"IMB_FK_V1";
 #[cfg(any(unix, test))]
 const LEGACY_MAGIC_KC_V1: &[u8; 9] = b"IMB_KC_V1";
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 const MAGIC_DPAPI_V1: &[u8; 12] = b"IMB_DPAPI_V1";
 
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -340,6 +340,22 @@ fn unprotect_bytes_in(dir: &Path, blob: &[u8]) -> Result<Vec<u8>> {
     decrypt_with_key(blob, &key)
 }
 
+#[cfg(any(windows, test))]
+fn wrap_dpapi_blob(raw_dpapi: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(MAGIC_DPAPI_V1.len() + raw_dpapi.len());
+    out.extend_from_slice(MAGIC_DPAPI_V1);
+    out.extend_from_slice(raw_dpapi);
+    out
+}
+
+#[cfg(any(windows, test))]
+fn unwrap_dpapi_blob(blob: &[u8]) -> Result<&[u8]> {
+    if blob.len() <= MAGIC_DPAPI_V1.len() || &blob[..MAGIC_DPAPI_V1.len()] != MAGIC_DPAPI_V1 {
+        return Err(anyhow!("Unsupported Windows session blob format"));
+    }
+    Ok(&blob[MAGIC_DPAPI_V1.len()..])
+}
+
 #[cfg(windows)]
 fn protect_bytes_in(_dir: &Path, plaintext: &[u8]) -> Result<(Vec<u8>, SessionStorageMode)> {
     use windows_sys::Win32::Foundation::LocalFree;
@@ -375,9 +391,7 @@ fn protect_bytes_in(_dir: &Path, plaintext: &[u8]) -> Result<(Vec<u8>, SessionSt
 
     let protected = unsafe {
         let slice = std::slice::from_raw_parts(output.pbData, output.cbData as usize);
-        let mut out = Vec::with_capacity(MAGIC_DPAPI_V1.len() + slice.len());
-        out.extend_from_slice(MAGIC_DPAPI_V1);
-        out.extend_from_slice(slice);
+        let out = wrap_dpapi_blob(slice);
         LocalFree(output.pbData as _);
         out
     };
@@ -391,10 +405,7 @@ fn unprotect_bytes_in(_dir: &Path, blob: &[u8]) -> Result<Vec<u8>> {
         CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     };
 
-    if blob.len() <= MAGIC_DPAPI_V1.len() || &blob[..MAGIC_DPAPI_V1.len()] != MAGIC_DPAPI_V1 {
-        return Err(anyhow!("Unsupported Windows session blob format"));
-    }
-    let payload = &blob[MAGIC_DPAPI_V1.len()..];
+    let payload = unwrap_dpapi_blob(blob)?;
 
     let input = CRYPT_INTEGER_BLOB {
         cbData: payload.len().try_into().context("Session blob too large")?,
@@ -539,5 +550,22 @@ mod tests {
             let loaded = load_session_from_dir::<DummySession>(tmp.path()).unwrap();
             assert_eq!(loaded, SessionLoadOutcome::Loaded(original));
         }
+    }
+
+    #[test]
+    fn dpapi_blob_framing_roundtrip_and_rejects_bad_magic_or_empty_payload() {
+        let raw = b"\x01\x02\x03\x04dpapi-ciphertext";
+        let wrapped = wrap_dpapi_blob(raw);
+        assert!(wrapped.starts_with(MAGIC_DPAPI_V1));
+        assert_eq!(unwrap_dpapi_blob(&wrapped).unwrap(), raw);
+
+        // Empty payload after magic header must be rejected
+        assert!(unwrap_dpapi_blob(MAGIC_DPAPI_V1).is_err());
+
+        // Truncated header or wrong magic must be rejected
+        assert!(unwrap_dpapi_blob(b"IMB_DPAPI").is_err());
+        let mut bad_magic = wrapped.clone();
+        bad_magic[0] ^= 0xFF;
+        assert!(unwrap_dpapi_blob(&bad_magic).is_err());
     }
 }

@@ -149,6 +149,29 @@ pub enum GuardAction {
 }
 
 #[cfg(any(target_os = "windows", test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuardLoopMode {
+    Exit,
+    ParkUntilNotified,
+    PollAfterInterval,
+}
+
+#[cfg(any(target_os = "windows", test))]
+pub fn evaluate_guard_loop_mode(
+    auto_stealth_enabled: bool,
+    window_alive: bool,
+    shutdown_triggered: bool,
+) -> GuardLoopMode {
+    if shutdown_triggered {
+        GuardLoopMode::Exit
+    } else if !auto_stealth_enabled || !window_alive {
+        GuardLoopMode::ParkUntilNotified
+    } else {
+        GuardLoopMode::PollAfterInterval
+    }
+}
+
+#[cfg(any(target_os = "windows", test))]
 pub fn evaluate_guard_step(
     state: GuardTickState,
     game_detected: bool,
@@ -218,44 +241,44 @@ impl GameGuard {
                         }
                         let cfg = {
                             let mut s = guard_clone.settings.lock();
-                            // Park with zero wakeups while auto-stealth is turned off.
-                            while !s.auto_stealth_on_game && !guard_clone.shutdown.is_triggered() {
-                                was_in_game = false;
-                                guard_clone
-                                    .manual_wake_override
-                                    .store(false, Ordering::Release);
-                                guard_clone.settings_cvar.wait(&mut s);
+                            // Park with zero wakeups while auto-stealth is off OR main window is in Stealth Mode.
+                            loop {
+                                let window_alive =
+                                    app.get_webview_window(tray::MAIN_WINDOW_LABEL).is_some();
+                                match evaluate_guard_loop_mode(
+                                    s.auto_stealth_on_game,
+                                    window_alive,
+                                    guard_clone.shutdown.is_triggered(),
+                                ) {
+                                    GuardLoopMode::Exit => break,
+                                    GuardLoopMode::ParkUntilNotified => {
+                                        if !s.auto_stealth_on_game {
+                                            was_in_game = false;
+                                            guard_clone
+                                                .manual_wake_override
+                                                .store(false, Ordering::Release);
+                                        }
+                                        guard_clone.settings_cvar.wait(&mut s);
+                                    }
+                                    GuardLoopMode::PollAfterInterval => {
+                                        // Wait up to 3s on condvar so shutdown/disable wakes in 0ms.
+                                        guard_clone
+                                            .settings_cvar
+                                            .wait_for(&mut s, Duration::from_secs(3));
+                                        break;
+                                    }
+                                }
                             }
                             if guard_clone.shutdown.is_triggered() {
                                 break;
                             }
-                            s.clone()
-                        };
-
-                        std::thread::sleep(Duration::from_secs(3));
-                        if guard_clone.shutdown.is_triggered() {
-                            break;
-                        }
-
-                        // Re-check after sleep in case user toggled it off
-                        let cfg = {
-                            let s = guard_clone.settings.lock();
-                            if !s.auto_stealth_on_game {
+                            if !s.auto_stealth_on_game
+                                || app.get_webview_window(tray::MAIN_WINDOW_LABEL).is_none()
+                            {
                                 continue;
                             }
-                            if s.detect_fullscreen != cfg.detect_fullscreen
-                                || s.game_processes != cfg.game_processes
-                            {
-                                s.clone()
-                            } else {
-                                cfg
-                            }
+                            s.clone()
                         };
-
-                        // Only scan when the main WebView window is actually alive
-                        if app.get_webview_window(tray::MAIN_WINDOW_LABEL).is_none() {
-                            continue;
-                        }
 
                         let reason = detect_windows_game(&cfg);
                         let manual = guard_clone.manual_wake_override.load(Ordering::Acquire);
@@ -295,6 +318,11 @@ impl GameGuard {
     /// immediately kicking the window back into stealth while the current game is running.
     pub fn mark_manual_wake(&self) {
         self.manual_wake_override.store(true, Ordering::Release);
+    }
+
+    /// Wake the Game Guard condvar once the main WebView window is alive again.
+    pub fn notify_window_alive(&self) {
+        self.settings_cvar.notify_one();
     }
 
     pub fn get_settings(&self) -> AppSettings {
@@ -359,6 +387,8 @@ fn detect_windows_game(cfg: &AppSettings) -> Option<String> {
     // 1. Check Direct3D exclusive / fullscreen game state
     if cfg.detect_fullscreen {
         let mut state: i32 = 0;
+        // SAFETY: `&mut state` is a valid, aligned out-pointer for `SHQueryUserNotificationState`
+        // for the duration of this synchronous Win32 call.
         let hr = unsafe { SHQueryUserNotificationState(&mut state) };
         if hr == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN {
             return Some("检测到全屏 Direct3D 游戏".into());
@@ -375,6 +405,9 @@ fn detect_windows_game(cfg: &AppSettings) -> Option<String> {
             .collect();
 
         if !targets.is_empty() {
+            // SAFETY: `CreateToolhelp32Snapshot` returns a valid handle or `INVALID_HANDLE_VALUE`;
+            // `PROCESSENTRY32W` is zero-initialized with `dwSize` set per Win32 contract, and `snap`
+            // is always closed via `CloseHandle` on every exit path.
             unsafe {
                 let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
                 if snap != INVALID_HANDLE_VALUE && !snap.is_null() {
@@ -453,5 +486,25 @@ mod tests {
         let s = AppSettings::default();
         assert!(!s.aurora_audio_reactive);
         assert!(!s.auto_check_updates);
+    }
+
+    #[test]
+    fn guard_loop_mode_parks_when_disabled_or_in_stealth_and_exits_on_shutdown() {
+        assert_eq!(
+            evaluate_guard_loop_mode(true, true, true),
+            GuardLoopMode::Exit
+        );
+        assert_eq!(
+            evaluate_guard_loop_mode(false, true, false),
+            GuardLoopMode::ParkUntilNotified
+        );
+        assert_eq!(
+            evaluate_guard_loop_mode(true, false, false),
+            GuardLoopMode::ParkUntilNotified
+        );
+        assert_eq!(
+            evaluate_guard_loop_mode(true, true, false),
+            GuardLoopMode::PollAfterInterval
+        );
     }
 }

@@ -75,6 +75,15 @@ pub(crate) struct PersistedPlaybackState {
     pub play_mode: PlayMode,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ScrobbleState {
+    Pending,
+    InFlight { attempt: u8 },
+    Succeeded,
+    RetryCooldown { attempts: u8, failed_at: Instant },
+    Exhausted,
+}
+
 pub(crate) struct ActiveListenSession {
     pub netease_id: i64,
     pub source_id: i64,
@@ -82,7 +91,7 @@ pub(crate) struct ActiveListenSession {
     pub duration_secs: f64,
     pub accumulated_secs: f64,
     pub last_tick: Option<Instant>,
-    pub scrobbled: bool,
+    pub scrobble_state: ScrobbleState,
 }
 
 pub(crate) struct QueueState {

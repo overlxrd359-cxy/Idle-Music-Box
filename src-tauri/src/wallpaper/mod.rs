@@ -16,6 +16,7 @@ const WALLPAPER_FILENAME: &str = "custom_wallpaper.jpg";
 const MAX_DIMENSION: u32 = 1920;
 const MAX_INPUT_BYTES: u64 = 25 * 1024 * 1024; // 25 MB safety cap
 const JPEG_QUALITY: u8 = 86;
+const ALLOWED_IMAGE_EXTS: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,11 +49,28 @@ pub fn import_wallpaper(source_path: &str) -> Result<WallpaperInfo> {
     import_wallpaper_to(Path::new(source_path), &wallpaper_path())
 }
 
-pub fn import_wallpaper_to(source: &Path, dest: &Path) -> Result<WallpaperInfo> {
-    let meta = fs::metadata(source)
-        .with_context(|| format!("无法读取所选图片文件：{}", source.display()))?;
+/// Canonicalize and validate a user-selected wallpaper path before reading or decoding.
+/// Rejects directories, missing paths, disallowed extensions, and oversized files.
+pub fn validate_wallpaper_source(source: &Path) -> Result<PathBuf> {
+    let canonical = fs::canonicalize(source).map_err(|_| {
+        AppError::InvalidInput(format!("无法读取所选图片文件：{}", source.display()))
+    })?;
+    let meta = fs::metadata(&canonical)
+        .with_context(|| format!("无法读取所选图片文件：{}", canonical.display()))?;
     if !meta.is_file() {
         return Err(AppError::InvalidInput("所选路径不是有效图片文件".into()).into());
+    }
+    let ext = canonical
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase());
+    if !ext
+        .as_deref()
+        .is_some_and(|e| ALLOWED_IMAGE_EXTS.contains(&e))
+    {
+        return Err(
+            AppError::InvalidInput("不支持的图片格式（仅支持 JPG / PNG / WebP）".into()).into(),
+        );
     }
     if meta.len() > MAX_INPUT_BYTES {
         return Err(AppError::InvalidInput(
@@ -60,8 +78,13 @@ pub fn import_wallpaper_to(source: &Path, dest: &Path) -> Result<WallpaperInfo> 
         )
         .into());
     }
+    Ok(canonical)
+}
 
-    let img = image::open(source)
+pub fn import_wallpaper_to(source: &Path, dest: &Path) -> Result<WallpaperInfo> {
+    let canonical = validate_wallpaper_source(source)?;
+
+    let img = image::open(&canonical)
         .map_err(|_| AppError::InvalidInput("不支持的图片格式（支持 JPG / PNG / WebP）".into()))?;
     let processed = resize_if_needed(img, MAX_DIMENSION);
     let (width, height) = processed.dimensions();
@@ -319,5 +342,26 @@ mod tests {
         let (_, s, l) = rgb_to_hsl(palette.accent[0], palette.accent[1], palette.accent[2]);
         assert!((0.40..=0.82).contains(&s), "saturation={s}");
         assert!((0.55..=0.75).contains(&l), "lightness={l}");
+    }
+
+    #[test]
+    fn validate_wallpaper_source_rejects_dirs_missing_and_non_image_extensions() {
+        let tmp = tempfile::tempdir().unwrap();
+        // Directory rejected
+        assert!(validate_wallpaper_source(tmp.path()).is_err());
+
+        // Missing path rejected
+        assert!(validate_wallpaper_source(&tmp.path().join("missing.png")).is_err());
+
+        // Non-image extension rejected even if file exists
+        let txt = tmp.path().join("secret.txt");
+        fs::write(&txt, b"not an image").unwrap();
+        assert!(validate_wallpaper_source(&txt).is_err());
+
+        // Valid image extension canonicalizes cleanly
+        let png = tmp.path().join("valid.PNG");
+        fs::write(&png, b"placeholder").unwrap();
+        let canonical = validate_wallpaper_source(&png).unwrap();
+        assert!(canonical.is_absolute());
     }
 }
