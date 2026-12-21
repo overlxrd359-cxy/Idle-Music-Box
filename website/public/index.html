@@ -336,7 +336,7 @@
 
       <section class="hero">
         <img class="hero-icon" src="./assets/icon.png" alt="Idle Music Box Logo" />
-        <div class="badge" id="version-badge">✨ 最新正式版 · v1.3.0 · MIT 开源</div>
+        <div class="badge" id="version-badge">✨ 最新正式版 · v1.3.1 · MIT 开源</div>
         <h1>为游戏与专注而生的<br />超轻量化极光音乐盒</h1>
         <p class="subtitle">
           原生连接网易云音乐，打开界面是流动的北极极光与流星雨；<br />
@@ -386,29 +386,29 @@
 
       <section class="changelog" id="changelog">
         <div class="changelog-head">
-          <h2>v1.3.0 更新说明</h2>
-          <span class="changelog-tag">v1.3.0 最新 · 主题工坊、无损 FLAC 与架构焕新</span>
+          <h2>v1.3.1 &amp; v1.3.0 更新说明</h2>
+          <span class="changelog-tag">v1.3.1 最新 · 系统媒体融合与音频播控进阶</span>
         </div>
         <div class="changelog-grid">
           <div class="changelog-col">
-            <h4>🎨 视觉主题与本地静态壁纸 DIY</h4>
+            <h4>🖥️ 系统媒体控制 &amp; 输出设备热切</h4>
             <ul>
-              <li>新增 5 套主题模式：极光夜空、黑胶黑曜（零动效纯黑）、专辑漫反射、磨砂雾灰与本地静态壁纸 DIY。</li>
-              <li>选图后由纯 Rust 自动压缩至 ≤1920px 并清除 EXIF 隐私元数据，自动提取高可读主题主色，支持暗幕压暗、高斯模糊与点缀色微调。</li>
+              <li>原生集成 Windows SMTC（任务栏/锁屏/Game Bar）与 macOS 正在播放，潜行销毁窗口后依然可用，附独立隐私开关。</li>
+              <li>支持自由切换扬声器 / 蓝牙耳机 / 外置声卡，拔插设备断连自动平滑重连；本地 MP3/FLAC/M4A 自动解析标签与内嵌封面。</li>
             </ul>
           </div>
           <div class="changelog-col">
-            <h4>🎧 流式分块缓存 + 无损 FLAC / Hi-Res</h4>
+            <h4>⌨️ 自定义快捷键、睡眠定时 &amp; 私人 FM</h4>
             <ul>
-              <li>音频下载升级为 64 KB 流式分块写盘与按音质分键 LRU 缓存，播放无损大文件不再出现内存尖峰。</li>
-              <li>设置中心支持自由切换标准 / 极高 / 无损 FLAC / Hi-Res 音质偏好，无权限时自动平滑降级。</li>
+              <li>设置中心支持可视化录制改键全局快捷键（带冲突检测与一键恢复默认）；底栏与歌词页新增潜行级睡眠定时器（最后 3 秒淡出）。</li>
+              <li>私人 FM 支持自动续杯与「不喜欢 / 垃圾桶」一键切歌反馈；后台线程统一接入协作式优雅退出信号。</li>
             </ul>
           </div>
           <div class="changelog-col">
-            <h4>✨ 更新亮点弹窗与 P2 底层重构</h4>
+            <h4>🎨 v1.3.0 主题壁纸工坊 &amp; 无损 FLAC</h4>
             <ul>
-              <li>新增纯本地「升级后更新亮点弹窗」，每次更新后首次打开一页速览本版变化，零静默联网，设置页可随时重看。</li>
-              <li>彻底移除前端残留假状态与定时轮询，落地强类型 <code>AppError</code>、超大模块拆分与「一起听」显式状态机单测。</li>
+              <li>内置 5 套主题 + 本地静态壁纸 DIY（Rust 自动缩放 ≤1920px 去 EXIF + 智能提色与暗幕模糊微调）。</li>
+              <li>64 KB 流式分块磁盘缓存 + 标准 / 极高 / 无损 FLAC / Hi-Res 切换，以及纯本地「更新亮点弹窗」。</li>
             </ul>
           </div>
         </div>

@@ -8,7 +8,7 @@
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
-![Release](https://img.shields.io/badge/Release-v1.3.0-10B981?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v1.3.1-10B981?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-纯原生音频与协议-DEA584?style=flat-square&logo=rust&logoColor=white)
@@ -63,7 +63,8 @@
   - 原生解码 **MP3 / FLAC / WAV / OGG / M4A / AAC**，不依赖外部解码器。
   - 支持 **0ms Gapless 无缝衔接** 与 **等功率 Crossfade 淡入淡出连播过渡**（0–8 秒自由调节）。
   - 内置 **500 MB 流式分块自动 LRU 磁盘缓存**，支持 **标准 / 极高 / 无损 FLAC / Hi-Res** 音质偏好自由切换（64 KB 分块落盘无内存尖峰），在线歌曲也能像本地无损一样实现零卡顿精准快进/后退（Seek）。
-  - 支持在音乐库直接导入本地音频，与网易云曲库无缝混播。
+  - 支持 **音频输出设备热切换与断连自动重连**（拔插蓝牙耳机/外置声卡不断音）、**潜行级睡眠定时器**（最后 3 秒自动柔和淡出），以及本地音频 **ID3 / FLAC / M4A 元数据与内嵌封面懒加载**，与网易云曲库无缝混播。
+  - 原生集成 **Windows SMTC / macOS 正在播放** 系统媒体控制中心（潜行模式同样有效，附独立隐私开关）与 **可视化自定义全局快捷键**。
 
 ### 3. 原生接入网易云音乐（零 Node.js 依赖）
 - **手机扫码登录**：纯 Rust 原生加密请求，登录凭证经由系统级保护加密落盘（**Windows DPAPI** / **macOS Keychain + AES-256-CBC-EtM**，不可用时回退至 `0o600` 原子写盘），下次启动自动静默登录。

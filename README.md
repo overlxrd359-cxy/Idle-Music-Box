@@ -8,7 +8,7 @@
 
 [English](./README.md) · [简体中文](./README_zh.md)
 
-![Release](https://img.shields.io/badge/Release-v1.3.0-10B981?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v1.3.1-10B981?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-Native%20Audio%20%26%20API-DEA584?style=flat-square&logo=rust&logoColor=white)
@@ -63,7 +63,8 @@ Have you ever wanted to listen to your favorite NetEase Cloud Music playlists wh
   - Plays **MP3, FLAC, WAV, OGG, M4A, AAC** seamlessly without external codecs.
   - **0ms Gapless Playback** & **Equal-Power Crossfade** transitions (configurable 0–8s).
   - **Streaming Chunked 500 MB LRU Cache & Lossless FLAC / Hi-Res**: 64 KB chunked disk streaming eliminates memory spikes on large lossless tracks, with a 4-tier quality toggle (`Standard` / `ExHigh` / `Lossless FLAC` / `Hi-Res`) and instant millisecond seek.
-  - Supports mixing your **local lossless library** right alongside NetEase Cloud Music.
+  - **Hot-Switch Audio Output Devices, Auto-Reconnect & Local Metadata**: Switch speakers/headsets/DACs live with automatic disconnect recovery, Stealth-safe **Sleep Timer** (with 3s fade-out), and native **ID3/FLAC/M4A tag + lazy embedded artwork** parsing for your local library.
+  - **OS Media Controls & Custom Global Shortcuts**: Native **Windows SMTC / macOS Now Playing** integration (survives Stealth Mode, with privacy toggle) and interactive customizable global hotkey recording.
 
 ### 3. Native NetEase Cloud Music Integration (Zero Node.js)
 - **QR Code Login**: Pure Rust `weapi` encryption (`AES-128-CBC` + `RSA-1024`) with OS-protected local session encryption (**Windows DPAPI** / **macOS Keychain + AES-256-CBC-EtM**, falling back to `0o600` atomic files)—no Node.js proxy required.
