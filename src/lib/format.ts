@@ -21,10 +21,7 @@ export function formatBytes(bytes: number): string {
 }
 
 /** Find the active lyric line index for the current playback position. */
-export function findActiveLyricIndex(
-  lyrics: readonly TimedLyric[],
-  positionSecs: number,
-): number {
+export function findActiveLyricIndex(lyrics: readonly TimedLyric[], positionSecs: number): number {
   if (lyrics.length === 0) return 0;
   let activeIdx = 0;
   for (let i = 0; i < lyrics.length; i++) {

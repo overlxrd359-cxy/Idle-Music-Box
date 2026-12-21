@@ -1,11 +1,10 @@
 import { useEffect } from "react";
-import { usePlayerStore } from "@/stores/usePlayerStore";
-import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import type { NeteaseTrackDto } from "@/lib/tauri";
+import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { usePlayerStore } from "@/stores/usePlayerStore";
 import type { MusicTrack } from "@/types/music";
 
-const DEFAULT_GRADIENT =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const DEFAULT_GRADIENT = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 /**
  * Single source of truth playback hook backed 100% by the pure-Rust PlayerController.
@@ -45,9 +44,7 @@ export function useUnifiedPlayback() {
   const usingRust = rustSnap.currentTrack !== null;
   const activeNcmId = rustSnap.currentTrack?.neteaseId ?? null;
   const activeLocalPath =
-    rustSnap.currentTrack && !rustSnap.currentTrack.neteaseId
-      ? rustSnap.currentTrack.path
-      : null;
+    rustSnap.currentTrack && !rustSnap.currentTrack.neteaseId ? rustSnap.currentTrack.path : null;
 
   // Auto-fetch real bilingual lyrics whenever a NetEase track becomes active
   useEffect(() => {
@@ -65,7 +62,7 @@ export function useUnifiedPlayback() {
 
   const resolvedCoverUrl =
     rustSnap.currentTrack?.coverUrl ||
-    (activeLocalPath ? localCoverCache[activeLocalPath] ?? undefined : undefined);
+    (activeLocalPath ? (localCoverCache[activeLocalPath] ?? undefined) : undefined);
 
   const currentTrack: MusicTrack | null = rustSnap.currentTrack
     ? {
@@ -76,8 +73,7 @@ export function useUnifiedPlayback() {
         album: rustSnap.currentTrack.album || "本地音频",
         albumId: rustSnap.currentTrack.albumId || undefined,
         coverUrl: resolvedCoverUrl || undefined,
-        durationSecs:
-          rustSnap.durationSecs || rustSnap.currentTrack.durationSecs,
+        durationSecs: rustSnap.durationSecs || rustSnap.currentTrack.durationSecs,
         coverGradient: DEFAULT_GRADIENT,
         coverAccent: "#5eead4",
         palette: {
@@ -85,9 +81,7 @@ export function useUnifiedPlayback() {
           secondary: "#38bdf8",
           accent: "#818cf8",
         },
-        qualityTag:
-          (rustSnap.currentTrack.qualityTag as MusicTrack["qualityTag"]) ||
-          "LOCAL",
+        qualityTag: (rustSnap.currentTrack.qualityTag as MusicTrack["qualityTag"]) || "LOCAL",
         sampleRate: rustSnap.currentTrack.sampleRate,
         localPath: rustSnap.currentTrack.path || undefined,
         neteaseId: rustSnap.currentTrack.neteaseId ?? undefined,

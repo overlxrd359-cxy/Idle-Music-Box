@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import QRCode from "qrcode";
 import { CheckCircle2, LogOut, RefreshCw, Smartphone, X } from "lucide-react";
+import QRCode from "qrcode";
+import { useEffect, useRef, useState } from "react";
 import { isTauriEnv, neteaseApi } from "@/lib/tauri";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 
@@ -117,9 +117,7 @@ export function QrLoginModal() {
                 {user.vipType > 0 ? "黑胶 VIP 会员" : "网易云音乐账号"}
               </p>
               {user.signature && (
-                <p className="mt-2 line-clamp-2 text-xs text-white/45">
-                  {user.signature}
-                </p>
+                <p className="mt-2 line-clamp-2 text-xs text-white/45">{user.signature}</p>
               )}
             </div>
 
@@ -168,13 +166,9 @@ export function QrLoginModal() {
                 {statusText}
               </p>
               {scannedNick && (
-                <p className="text-xs font-semibold text-teal-300">
-                  欢迎回来，{scannedNick}
-                </p>
+                <p className="text-xs font-semibold text-teal-300">欢迎回来，{scannedNick}</p>
               )}
-              {errorMsg && (
-                <p className="mt-1 text-xs text-rose-300">{errorMsg}</p>
-              )}
+              {errorMsg && <p className="mt-1 text-xs text-rose-300">{errorMsg}</p>}
             </div>
 
             <p className="text-[11px] leading-relaxed text-white/40">

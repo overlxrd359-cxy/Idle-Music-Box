@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { useAppStore } from "@/stores/useAppStore";
 import type { AuroraPalette } from "@/types/music";
@@ -59,8 +59,7 @@ export function Coverflow3D({
     // Intentionally sync when activeItemId or list membership changes
   }, [activeItemId, items.length]);
 
-  const safeIndex =
-    items.length === 0 ? 0 : Math.min(Math.max(0, activeIndex), items.length - 1);
+  const safeIndex = items.length === 0 ? 0 : Math.min(Math.max(0, activeIndex), items.length - 1);
   const active = items[safeIndex];
   const activeId = active?.id;
 
@@ -84,8 +83,7 @@ export function Coverflow3D({
       const len = itemsLenRef.current;
       if (len <= 1) return;
 
-      const primaryDelta =
-        Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const primaryDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (Math.abs(primaryDelta) < WHEEL_DELTA_THRESHOLD) return;
 
       const now = performance.now();
@@ -205,9 +203,7 @@ export function Coverflow3D({
       {/* Editorial Caption */}
       {active && (
         <div className="mt-2 text-center">
-          <p className="text-base font-bold tracking-tight text-white">
-            {active.title}
-          </p>
+          <p className="text-base font-bold tracking-tight text-white">{active.title}</p>
           <p className="mt-0.5 text-xs font-medium text-white/50">
             {active.subtitle}
             {active.meta ? ` · ${active.meta}` : ""}

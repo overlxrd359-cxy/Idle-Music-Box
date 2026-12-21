@@ -1,10 +1,6 @@
-import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
-import {
-  isTauriEnv,
-  playerApi,
-  type NeteaseTrackDto,
-} from "@/lib/tauri";
+import { create } from "zustand";
+import { isTauriEnv, type NeteaseTrackDto, playerApi } from "@/lib/tauri";
 import { useToastStore } from "@/stores/useToastStore";
 import type {
   AudioEnergy,
@@ -28,24 +24,12 @@ interface PlayerStore {
     startIndex: number,
     sourceId?: number | null,
   ) => Promise<void>;
-  playPersonalFm: (
-    tracks: NeteaseTrackDto[],
-    startIndex: number,
-  ) => Promise<void>;
+  playPersonalFm: (tracks: NeteaseTrackDto[], startIndex: number) => Promise<void>;
   fmTrashCurrent: () => Promise<void>;
-  setSleepTimer: (
-    mode: SleepTimerMode,
-    minutes?: number | null,
-  ) => Promise<void>;
+  setSleepTimer: (mode: SleepTimerMode, minutes?: number | null) => Promise<void>;
   loadLocalCover: (path: string) => Promise<void>;
-  playNextNetease: (
-    track: NeteaseTrackDto,
-    sourceId?: number | null,
-  ) => Promise<void>;
-  enqueueNetease: (
-    track: NeteaseTrackDto,
-    sourceId?: number | null,
-  ) => Promise<void>;
+  playNextNetease: (track: NeteaseTrackDto, sourceId?: number | null) => Promise<void>;
+  enqueueNetease: (track: NeteaseTrackDto, sourceId?: number | null) => Promise<void>;
   removeFromQueue: (index: number) => Promise<void>;
   playIndex: (index: number) => Promise<void>;
   togglePlay: () => Promise<void>;
@@ -156,14 +140,11 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     const unlistenNotice = await listen<string>("player://notice", (e) => {
       useToastStore.getState().showToast(e.payload, "info", 3200);
     });
-    const unlistenScrobble = await listen<ScrobbleStatus>(
-      "player://scrobble",
-      (e) => {
-        set((s) => ({
-          snapshot: { ...s.snapshot, scrobbleStatus: e.payload },
-        }));
-      },
-    );
+    const unlistenScrobble = await listen<ScrobbleStatus>("player://scrobble", (e) => {
+      set((s) => ({
+        snapshot: { ...s.snapshot, scrobbleStatus: e.payload },
+      }));
+    });
 
     return () => {
       unlistenState();
@@ -210,9 +191,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     } else if (mode === "afterTrack") {
       useToastStore.getState().showToast("已设置：播完本曲后自动暂停", "success");
     } else if (minutes) {
-      useToastStore
-        .getState()
-        .showToast(`已开启睡眠定时器：${minutes} 分钟后淡出暂停`, "success");
+      useToastStore.getState().showToast(`已开启睡眠定时器：${minutes} 分钟后淡出暂停`, "success");
     }
   },
 

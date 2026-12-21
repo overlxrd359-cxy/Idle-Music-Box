@@ -1,12 +1,11 @@
-import { useRef } from "react";
 import { Crosshair, Disc3, FolderPlus, Play, Trash2, X } from "lucide-react";
+import { useRef } from "react";
+import { CoverArt } from "@/components/CoverArt";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { useAppStore } from "@/stores/useAppStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import { CoverArt } from "@/components/CoverArt";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 export function QueueDrawer() {
   const isQueueOpen = useAppStore((s) => s.isQueueOpen);
@@ -118,9 +117,7 @@ export function QueueDrawer() {
                 ref={track.active ? activeItemRef : null}
                 onClick={() => void playRustIndex(track.index)}
                 className={`group flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition ${
-                  track.active
-                    ? "bg-teal-400/16 ring-1 ring-teal-300/35"
-                    : "hover:bg-white/8"
+                  track.active ? "bg-teal-400/16 ring-1 ring-teal-300/35" : "hover:bg-white/8"
                 }`}
               >
                 <div className="relative h-10 w-10 shrink-0">
@@ -153,9 +150,7 @@ export function QueueDrawer() {
                       {track.qualityTag}
                     </span>
                   </div>
-                  <p className="truncate text-xs text-slate-400">
-                    {track.artist}
-                  </p>
+                  <p className="truncate text-xs text-slate-400">{track.artist}</p>
                 </div>
 
                 <button

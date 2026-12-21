@@ -8,12 +8,7 @@ interface WhatsNewModalProps {
   onDismiss: () => void;
 }
 
-export function WhatsNewModal({
-  isOpen,
-  version,
-  isUpgrade,
-  onDismiss,
-}: WhatsNewModalProps) {
+export function WhatsNewModal({ isOpen, version, isUpgrade, onDismiss }: WhatsNewModalProps) {
   if (!isOpen) return null;
 
   const entry = getHighlightsForVersion(version);
@@ -70,18 +65,14 @@ export function WhatsNewModal({
                   </span>
                   <h4 className="text-xs font-bold text-white">{item.title}</h4>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-white/60">
-                  {item.description}
-                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-white/60">{item.description}</p>
               </div>
             ))}
           </div>
         </div>
 
         <div className="flex items-center justify-between border-t border-white/8 px-6 py-4">
-          <p className="text-[11px] text-white/40">
-            随时可在「设置 → 版本与软件更新」中重看
-          </p>
+          <p className="text-[11px] text-white/40">随时可在「设置 → 版本与软件更新」中重看</p>
           <button
             onClick={onDismiss}
             className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-white/90"

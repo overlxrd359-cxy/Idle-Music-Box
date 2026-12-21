@@ -1,20 +1,15 @@
-import { useEffect, useState } from "react";
 import { Heart, ListPlus, Play } from "lucide-react";
-import { CoverArt } from "@/components/CoverArt";
+import { useEffect, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
+import { CoverArt } from "@/components/CoverArt";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
+import { isTauriEnv, type NeteaseAlbumDetailDto, neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import {
-  isTauriEnv,
-  neteaseApi,
-  type NeteaseAlbumDetailDto,
-} from "@/lib/tauri";
-import { parseAppError } from "@/lib/errors";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 function formatDuration(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -67,19 +62,11 @@ export function AlbumDetailView({ albumId }: { albumId: number }) {
   }, [albumId, showToast]);
 
   if (loading && !detail) {
-    return (
-      <div className="py-20 text-center text-sm text-white/50">
-        正在加载专辑详情...
-      </div>
-    );
+    return <div className="py-20 text-center text-sm text-white/50">正在加载专辑详情...</div>;
   }
 
   if (!detail) {
-    return (
-      <div className="py-20 text-center text-sm text-white/50">
-        专辑加载失败
-      </div>
-    );
+    return <div className="py-20 text-center text-sm text-white/50">专辑加载失败</div>;
   }
 
   const { album, description, tracks } = detail;
@@ -105,9 +92,7 @@ export function AlbumDetailView({ albumId }: { albumId: number }) {
             <p className="text-xs font-semibold tracking-widest text-teal-300/90 uppercase">
               ALBUM
             </p>
-            <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white">
-              {album.name}
-            </h1>
+            <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white">{album.name}</h1>
             <p className="mt-2.5 text-sm font-medium text-white/75">
               Album by{" "}
               <button
@@ -121,8 +106,8 @@ export function AlbumDetailView({ albumId }: { albumId: number }) {
               >
                 {album.artist}
               </button>
-              {album.publishTime > 0 && ` · ${formatYear(album.publishTime)}`} ·{" "}
-              {tracks.length} 首歌
+              {album.publishTime > 0 && ` · ${formatYear(album.publishTime)}`} · {tracks.length}{" "}
+              首歌
             </p>
 
             {description && (
@@ -176,9 +161,7 @@ export function AlbumDetailView({ albumId }: { albumId: number }) {
               }`}
             >
               <div className="flex min-w-0 flex-1 items-center gap-4">
-                <span className="w-6 text-right font-mono text-xs text-white/35">
-                  {idx + 1}
-                </span>
+                <span className="w-6 text-right font-mono text-xs text-white/35">{idx + 1}</span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <p
@@ -210,11 +193,7 @@ export function AlbumDetailView({ albumId }: { albumId: number }) {
                   }}
                   className="cursor-pointer rounded-lg p-1.5 text-white/45 hover:text-rose-400"
                 >
-                  <Heart
-                    className={`h-4 w-4 ${
-                      liked ? "fill-rose-500 text-rose-500" : ""
-                    }`}
-                  />
+                  <Heart className={`h-4 w-4 ${liked ? "fill-rose-500 text-rose-500" : ""}`} />
                 </button>
                 <button
                   onClick={(e) => {
@@ -236,8 +215,7 @@ export function AlbumDetailView({ albumId }: { albumId: number }) {
                         secondary: "#38bdf8",
                         accent: "#818cf8",
                       },
-                      qualityTag:
-                        (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
+                      qualityTag: (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
                     });
                   }}
                   className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:text-white"

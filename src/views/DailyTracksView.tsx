@@ -1,12 +1,11 @@
 import { Heart, ListPlus, Play } from "lucide-react";
-import { CoverArt } from "@/components/CoverArt";
 import { ArtistLinks } from "@/components/ArtistLinks";
+import { CoverArt } from "@/components/CoverArt";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 function formatDuration(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -32,9 +31,7 @@ export function DailyTracksView() {
           <p className="text-xs font-semibold tracking-[0.22em] text-teal-300/90 uppercase">
             DAILY TRACKS
           </p>
-          <h1 className="mt-1.5 text-4xl font-extrabold tracking-tight text-white">
-            每日歌曲推荐
-          </h1>
+          <h1 className="mt-1.5 text-4xl font-extrabold tracking-tight text-white">每日歌曲推荐</h1>
           <p className="mt-2 text-xs text-white/50">
             根据你的听歌口味每日 6:00 更新 · 共 {dailyTracks.length} 首
           </p>
@@ -75,9 +72,7 @@ export function DailyTracksView() {
               }`}
             >
               <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                <span className="w-6 text-right font-mono text-xs text-white/35">
-                  {idx + 1}
-                </span>
+                <span className="w-6 text-right font-mono text-xs text-white/35">{idx + 1}</span>
                 <CoverArt
                   gradient={FALLBACK_GRAD}
                   coverUrl={tr.coverUrl}
@@ -130,11 +125,7 @@ export function DailyTracksView() {
                   }}
                   className="cursor-pointer rounded-lg p-1.5 text-white/45 hover:text-rose-400"
                 >
-                  <Heart
-                    className={`h-4 w-4 ${
-                      liked ? "fill-rose-500 text-rose-500" : ""
-                    }`}
-                  />
+                  <Heart className={`h-4 w-4 ${liked ? "fill-rose-500 text-rose-500" : ""}`} />
                 </button>
                 <button
                   onClick={(e) => {
@@ -156,8 +147,7 @@ export function DailyTracksView() {
                         secondary: "#38bdf8",
                         accent: "#818cf8",
                       },
-                      qualityTag:
-                        (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
+                      qualityTag: (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
                     });
                   }}
                   className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:text-white"

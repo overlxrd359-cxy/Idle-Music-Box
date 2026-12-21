@@ -1,25 +1,16 @@
+import { Disc3, FolderPlus, Heart, LayoutGrid, LogIn, Play, Sparkles } from "lucide-react";
 import { useState } from "react";
-import {
-  Disc3,
-  FolderPlus,
-  Heart,
-  LayoutGrid,
-  LogIn,
-  Play,
-  Sparkles,
-} from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
+import { neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import { neteaseApi } from "@/lib/tauri";
-import { parseAppError } from "@/lib/errors";
 import type { LibraryTab } from "@/types/music";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 const DEFAULT_PALETTE = {
   primary: "#2dd4bf",
   secondary: "#38bdf8",
@@ -131,9 +122,7 @@ export function LibraryView() {
 
           <div className="mt-6 flex items-end justify-between">
             <div>
-              <h3 className="text-2xl font-extrabold tracking-tight text-white">
-                我喜欢的音乐
-              </h3>
+              <h3 className="text-2xl font-extrabold tracking-tight text-white">我喜欢的音乐</h3>
               <p className="mt-1 text-xs font-medium text-white/55">
                 {user
                   ? `${ncmLikedIds.length || likedPlaylist?.trackCount || 0} 首歌 · 已连接网易云`
@@ -312,9 +301,7 @@ export function LibraryView() {
                         className="h-full w-full"
                       />
                     </div>
-                    <p className="mt-3 truncate text-sm font-semibold text-white/95">
-                      {pl.title}
-                    </p>
+                    <p className="mt-3 truncate text-sm font-semibold text-white/95">{pl.title}</p>
                     <p className="mt-0.5 text-xs text-white/45">
                       {pl.trackCount} 首 · {pl.creator}
                     </p>
@@ -390,12 +377,8 @@ export function LibraryView() {
                       className="flex cursor-pointer items-center justify-between rounded-xl px-4 py-3 transition hover:bg-white/8"
                     >
                       <div className="flex min-w-0 items-center gap-3.5">
-                        <span className="w-6 font-mono text-xs text-white/35">
-                          {idx + 1}
-                        </span>
-                        <p className="truncate text-sm font-semibold text-white">
-                          {item.title}
-                        </p>
+                        <span className="w-6 font-mono text-xs text-white/35">{idx + 1}</span>
+                        <p className="truncate text-sm font-semibold text-white">{item.title}</p>
                       </div>
                       <span className="font-mono text-xs text-white/45">
                         {(item.sampleRate / 1000).toFixed(1)} kHz
@@ -436,9 +419,7 @@ export function LibraryView() {
                         className="h-10 w-10 shrink-0"
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-white">
-                          {tr.title}
-                        </p>
+                        <p className="truncate text-sm font-semibold text-white">{tr.title}</p>
                         <p className="truncate text-xs text-white/45">{tr.artist}</p>
                       </div>
                     </div>

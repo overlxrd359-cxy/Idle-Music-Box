@@ -182,18 +182,12 @@ export interface ListenTogetherStateDto {
 }
 
 export const isTauriEnv = () =>
-  typeof window !== "undefined" &&
-  ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
+  typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
 
 export const playerApi = {
   getState: () => invoke<PlayerSnapshot>("get_player_state"),
-  addLocalFiles: (paths: string[]) =>
-    invoke<PlayerSnapshot>("add_local_files", { paths }),
-  playNeteaseQueue: (
-    tracks: NeteaseTrackDto[],
-    startIndex: number,
-    sourceId?: number | null,
-  ) =>
+  addLocalFiles: (paths: string[]) => invoke<PlayerSnapshot>("add_local_files", { paths }),
+  playNeteaseQueue: (tracks: NeteaseTrackDto[], startIndex: number, sourceId?: number | null) =>
     invoke<PlayerSnapshot>("play_netease_queue", {
       tracks,
       startIndex,
@@ -210,10 +204,8 @@ export const playerApi = {
       mode,
       minutes: minutes ?? null,
     }),
-  listAudioOutputDevices: () =>
-    invoke<AudioOutputDeviceDto[]>("list_audio_output_devices"),
-  getLocalTrackCover: (path: string) =>
-    invoke<string | null>("get_local_track_cover", { path }),
+  listAudioOutputDevices: () => invoke<AudioOutputDeviceDto[]>("list_audio_output_devices"),
+  getLocalTrackCover: (path: string) => invoke<string | null>("get_local_track_cover", { path }),
   playNextNetease: (track: NeteaseTrackDto, sourceId?: number | null) =>
     invoke<PlayerSnapshot>("play_next_netease", {
       track,
@@ -224,24 +216,17 @@ export const playerApi = {
       track,
       sourceId: sourceId ?? null,
     }),
-  removeFromQueue: (index: number) =>
-    invoke<PlayerSnapshot>("remove_from_queue", { index }),
-  clearPersistedPlaybackState: () =>
-    invoke<void>("clear_persisted_playback_state"),
-  playIndex: (index: number) =>
-    invoke<PlayerSnapshot>("play_index", { index }),
+  removeFromQueue: (index: number) => invoke<PlayerSnapshot>("remove_from_queue", { index }),
+  clearPersistedPlaybackState: () => invoke<void>("clear_persisted_playback_state"),
+  playIndex: (index: number) => invoke<PlayerSnapshot>("play_index", { index }),
   togglePlay: () => invoke<PlayerSnapshot>("toggle_play"),
   nextTrack: () => invoke<PlayerSnapshot>("next_track"),
   prevTrack: () => invoke<PlayerSnapshot>("prev_track"),
-  seekTrack: (seconds: number) =>
-    invoke<PlayerSnapshot>("seek_track", { seconds }),
+  seekTrack: (seconds: number) => invoke<PlayerSnapshot>("seek_track", { seconds }),
   setVolume: (volume: number) => invoke<number>("set_volume", { volume }),
-  setCrossfade: (seconds: number) =>
-    invoke<number>("set_crossfade", { seconds }),
-  setPlayMode: (mode: PlayMode) =>
-    invoke<PlayerSnapshot>("set_play_mode", { mode }),
-  toggleLike: (trackId: string) =>
-    invoke<PlayerSnapshot>("toggle_like", { trackId }),
+  setCrossfade: (seconds: number) => invoke<number>("set_crossfade", { seconds }),
+  setPlayMode: (mode: PlayMode) => invoke<PlayerSnapshot>("set_play_mode", { mode }),
+  toggleLike: (trackId: string) => invoke<PlayerSnapshot>("toggle_like", { trackId }),
   clearQueue: () => invoke<PlayerSnapshot>("clear_queue"),
   enterStealthMode: () => invoke<void>("enter_stealth_mode"),
 
@@ -263,8 +248,7 @@ export const playerApi = {
 
 export const neteaseApi = {
   getQrKey: () => invoke<QrKeyInfo>("netease_qr_key"),
-  checkQrStatus: (unikey: string) =>
-    invoke<QrCheckStatus>("netease_qr_check", { unikey }),
+  checkQrStatus: (unikey: string) => invoke<QrCheckStatus>("netease_qr_check", { unikey }),
   getAccount: () => invoke<NeteaseUser | null>("netease_account"),
   logout: () => invoke<void>("netease_logout"),
   getDailyTracks: () => invoke<NeteaseTrackDto[]>("netease_daily_tracks"),
@@ -282,25 +266,20 @@ export const neteaseApi = {
     invoke<boolean>("netease_like_track", { trackId, like }),
   playlistAddTrack: (playlistId: number, trackId: number) =>
     invoke<boolean>("netease_playlist_add_track", { playlistId, trackId }),
-  createPlaylist: (name: string) =>
-    invoke<NeteasePlaylistDto>("netease_create_playlist", { name }),
+  createPlaylist: (name: string) => invoke<NeteasePlaylistDto>("netease_create_playlist", { name }),
   searchSongs: (keywords: string, limit = 30) =>
     invoke<NeteaseTrackDto[]>("netease_search_songs", { keywords, limit }),
-  searchAll: (keywords: string) =>
-    invoke<NeteaseSearchAllDto>("netease_search_all", { keywords }),
-  getSubscribedAlbums: () =>
-    invoke<NeteaseAlbumCardDto[]>("netease_subscribed_albums"),
+  searchAll: (keywords: string) => invoke<NeteaseSearchAllDto>("netease_search_all", { keywords }),
+  getSubscribedAlbums: () => invoke<NeteaseAlbumCardDto[]>("netease_subscribed_albums"),
   getAlbumDetail: (albumId: number) =>
     invoke<NeteaseAlbumDetailDto>("netease_album_detail", { albumId }),
   getArtistDetail: (artistId: number) =>
     invoke<NeteaseArtistDetailDto>("netease_artist_detail", { artistId }),
-  getLyric: (trackId: number) =>
-    invoke<LyricLineDto[]>("netease_lyric", { trackId }),
+  getLyric: (trackId: number) => invoke<LyricLineDto[]>("netease_lyric", { trackId }),
   getUserRecord: (uid: number, weekOnly: boolean) =>
     invoke<NeteaseTrackDto[]>("netease_user_record", { uid, weekOnly }),
   getScrobbleStatus: () => invoke<ScrobbleStatus>("netease_scrobble_status"),
-  setCustomApiBase: (base: string | null) =>
-    invoke<void>("netease_set_custom_api_base", { base }),
+  setCustomApiBase: (base: string | null) => invoke<void>("netease_set_custom_api_base", { base }),
   getCustomApiBase: () => invoke<string | null>("netease_get_custom_api_base"),
 };
 
@@ -326,8 +305,7 @@ export const updaterApi = {
   getAppVersion: () => invoke<string>("get_app_version"),
   checkForUpdates: (force: boolean) =>
     invoke<UpdateCheckResultDto | null>("check_for_updates", { force }),
-  openReleasePage: (url: string) =>
-    invoke<void>("open_release_page", { url }),
+  openReleasePage: (url: string) => invoke<void>("open_release_page", { url }),
 };
 
 export const wallpaperApi = {
@@ -344,8 +322,7 @@ export const wallpaperApi = {
     if (!selected) return null;
     return Array.isArray(selected) ? (selected[0] ?? null) : selected;
   },
-  importWallpaper: (path: string) =>
-    invoke<WallpaperInfoDto>("import_custom_wallpaper", { path }),
+  importWallpaper: (path: string) => invoke<WallpaperInfoDto>("import_custom_wallpaper", { path }),
   getWallpaper: () => invoke<WallpaperInfoDto>("get_custom_wallpaper"),
   clearWallpaper: () => invoke<void>("clear_custom_wallpaper"),
 };

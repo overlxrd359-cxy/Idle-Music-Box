@@ -1,11 +1,7 @@
 import { create } from "zustand";
-import {
-  isTauriEnv,
-  updaterApi,
-  type UpdateCheckResultDto,
-} from "@/lib/tauri";
-import { useToastStore } from "@/stores/useToastStore";
 import { parseAppError } from "@/lib/errors";
+import { isTauriEnv, type UpdateCheckResultDto, updaterApi } from "@/lib/tauri";
+import { useToastStore } from "@/stores/useToastStore";
 
 interface UpdateStore {
   appVersion: string;
@@ -52,15 +48,11 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
             .showToast(`发现新版本 v${res.latestVersion}，可前往下载更新`, "info", 4200);
         }
       } else if (force) {
-        useToastStore
-          .getState()
-          .showToast(`当前已是最新版本 (v${res.currentVersion})`, "success");
+        useToastStore.getState().showToast(`当前已是最新版本 (v${res.currentVersion})`, "success");
       }
     } catch (err) {
       if (force) {
-        useToastStore
-          .getState()
-          .showToast(parseAppError(err).message, "error", 4000);
+        useToastStore.getState().showToast(parseAppError(err).message, "error", 4000);
       }
     } finally {
       set({ checking: false });

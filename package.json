@@ -8,7 +8,14 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check",
+    "lint:fix": "biome check --write",
     "test": "vitest run",
+    "check:release": "node scripts/check-release.mjs",
+    "check:frontend": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "check:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml -- --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked --lib",
+    "check:all": "pnpm check:frontend && pnpm check:rust && pnpm check:release",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -21,6 +28,7 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@tailwindcss/vite": "^4.0.0",
     "@tauri-apps/cli": "^2.2.0",
     "@types/qrcode": "^1.5.5",

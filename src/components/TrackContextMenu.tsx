@@ -1,20 +1,11 @@
+import { Disc3, Heart, ListEnd, ListPlus, ListStart, Play, User } from "lucide-react";
 import { useEffect } from "react";
-import {
-  Disc3,
-  Heart,
-  ListEnd,
-  ListPlus,
-  ListStart,
-  Play,
-  User,
-} from "lucide-react";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 export function TrackContextMenu() {
   const menu = useAppStore((s) => s.contextMenu);
@@ -26,8 +17,7 @@ export function TrackContextMenu() {
   const toggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
   const showToast = useToastStore((s) => s.showToast);
 
-  const { playNeteaseTracks, playNextNetease, enqueueNetease } =
-    useUnifiedPlayback();
+  const { playNeteaseTracks, playNextNetease, enqueueNetease } = useUnifiedPlayback();
 
   useEffect(() => {
     if (!menu) return;
@@ -109,9 +99,7 @@ export function TrackContextMenu() {
           className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
         >
           <Heart
-            className={`h-3.5 w-3.5 ${
-              liked ? "fill-rose-500 text-rose-500" : "text-white/70"
-            }`}
+            className={`h-3.5 w-3.5 ${liked ? "fill-rose-500 text-rose-500" : "text-white/70"}`}
           />
           {liked ? "取消喜欢" : "添加到我喜欢"}
         </button>

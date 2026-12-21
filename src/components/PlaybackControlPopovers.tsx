@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import {
   Moon,
   Repeat,
@@ -9,6 +8,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { PlayMode, SleepTimerMode } from "@/types/player";
 
 export function formatSleepRemaining(secs: number | null): string {
@@ -48,9 +48,7 @@ export function PlayModeButton({
       ) : playMode === "repeatOne" ? (
         <Repeat1 className="h-4 w-4 text-indigo-300" />
       ) : (
-        <Repeat
-          className={`h-4 w-4 ${playMode === "repeatAll" ? "text-indigo-300" : ""}`}
-        />
+        <Repeat className={`h-4 w-4 ${playMode === "repeatAll" ? "text-indigo-300" : ""}`} />
       )}
     </button>
   );
@@ -99,9 +97,7 @@ export function CrossfadeControlPopover({
           <div className="mb-2 flex items-center justify-between text-xs">
             <span className="font-medium text-slate-200">连播过渡</span>
             <span className="font-mono text-indigo-300">
-              {crossfadeSecs <= 0.05
-                ? "Gapless 无缝"
-                : `${crossfadeSecs.toFixed(1)}s 淡入淡出`}
+              {crossfadeSecs <= 0.05 ? "Gapless 无缝" : `${crossfadeSecs.toFixed(1)}s 淡入淡出`}
             </span>
           </div>
           <input
@@ -114,9 +110,7 @@ export function CrossfadeControlPopover({
             className="w-full cursor-pointer accent-indigo-400"
             aria-label="连播过渡时长"
           />
-          <p className="mt-1.5 text-[11px] text-slate-400">
-            切歌与自然连播时平滑淡入淡出过渡。
-          </p>
+          <p className="mt-1.5 text-[11px] text-slate-400">切歌与自然连播时平滑淡入淡出过渡。</p>
         </div>
       )}
     </div>
@@ -156,10 +150,7 @@ export function VolumeControlPopover({
       e.preventDefault();
       e.stopPropagation();
       const delta = e.deltaY < 0 ? 0.05 : -0.05;
-      const next = Math.min(
-        1,
-        Math.max(0, Number((latestVolumeRef.current + delta).toFixed(2))),
-      );
+      const next = Math.min(1, Math.max(0, Number((latestVolumeRef.current + delta).toFixed(2))));
       onChangeRef.current(next);
     };
     el.addEventListener("wheel", handleWheel, { passive: false });
@@ -191,9 +182,7 @@ export function VolumeControlPopover({
 
       {isOpen && (
         <div className="glass-panel absolute bottom-12 left-1/2 z-30 flex w-12 -translate-x-1/2 flex-col items-center gap-2.5 rounded-2xl py-3 shadow-2xl">
-          <span className="font-mono text-[10px] font-semibold text-white/75">
-            {pct}%
-          </span>
+          <span className="font-mono text-[10px] font-semibold text-white/75">{pct}%</span>
 
           {/* Vertical Slider Track */}
           <div className="relative flex h-28 w-6 items-center justify-center">

@@ -110,27 +110,65 @@ export function CoverArt({
                 )}
                 {variant === 1 && (
                   <>
-                    <circle cx="145" cy="140" r="64" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="0.8" />
-                    <circle cx="145" cy="140" r="42" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="0.8" />
+                    <circle
+                      cx="145"
+                      cy="140"
+                      r="64"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.16)"
+                      strokeWidth="0.8"
+                    />
+                    <circle
+                      cx="145"
+                      cy="140"
+                      r="42"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.1)"
+                      strokeWidth="0.8"
+                    />
                   </>
                 )}
                 {variant === 2 && (
                   <>
-                    <path d="M0 120 Q 55 88, 110 116 T 200 102 L 200 200 L 0 200 Z" fill="rgba(4,7,14,0.38)" />
+                    <path
+                      d="M0 120 Q 55 88, 110 116 T 200 102 L 200 200 L 0 200 Z"
+                      fill="rgba(4,7,14,0.38)"
+                    />
                     <circle cx="62" cy="58" r="24" fill={`url(#orb-${hash})`} />
                   </>
                 )}
                 {variant === 3 && (
                   <>
                     <polygon points="0,200 200,40 200,200" fill="rgba(0,0,0,0.28)" />
-                    <circle cx="82" cy="92" r="42" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.9" />
+                    <circle
+                      cx="82"
+                      cy="92"
+                      r="42"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.22)"
+                      strokeWidth="0.9"
+                    />
                   </>
                 )}
                 {variant === 4 && (
                   <>
                     <circle cx="100" cy="86" r="58" fill={`url(#orb-${hash})`} />
-                    <line x1="26" y1="138" x2="174" y2="138" stroke="rgba(255,255,255,0.2)" strokeWidth="0.7" />
-                    <line x1="26" y1="146" x2="140" y2="146" stroke="rgba(255,255,255,0.14)" strokeWidth="0.7" />
+                    <line
+                      x1="26"
+                      y1="138"
+                      x2="174"
+                      y2="138"
+                      stroke="rgba(255,255,255,0.2)"
+                      strokeWidth="0.7"
+                    />
+                    <line
+                      x1="26"
+                      y1="146"
+                      x2="140"
+                      y2="146"
+                      stroke="rgba(255,255,255,0.14)"
+                      strokeWidth="0.7"
+                    />
                   </>
                 )}
               </svg>
@@ -151,9 +189,7 @@ export function CoverArt({
               {title}
             </p>
             {subtitle && (
-              <p className="truncate text-[11px] font-medium text-white/60">
-                {subtitle}
-              </p>
+              <p className="truncate text-[11px] font-medium text-white/60">{subtitle}</p>
             )}
           </div>
         )}

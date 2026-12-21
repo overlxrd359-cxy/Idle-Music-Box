@@ -1,11 +1,7 @@
 export type VisualMode = "full" | "balanced" | "lite";
 
 export type ThemePreset =
-  | "aurora"
-  | "vinyl_obsidian"
-  | "album_glow"
-  | "matte_slate"
-  | "custom_wallpaper";
+  "aurora" | "vinyl_obsidian" | "album_glow" | "matte_slate" | "custom_wallpaper";
 
 export type AudioQualityLevel = "standard" | "exhigh" | "lossless" | "hires";
 

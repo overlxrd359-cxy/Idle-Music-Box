@@ -18,11 +18,7 @@ export function ToastHost() {
               : "border-white/15 bg-slate-900/88 text-white/95";
 
         const Icon =
-          toast.kind === "error"
-            ? AlertCircle
-            : toast.kind === "success"
-              ? CheckCircle2
-              : Info;
+          toast.kind === "error" ? AlertCircle : toast.kind === "success" ? CheckCircle2 : Info;
 
         const iconColor =
           toast.kind === "error"

@@ -3,16 +3,12 @@ import { parseAppError } from "@/lib/errors";
 
 describe("parseAppError", () => {
   it("parses structured Rust tagged AppError objects", () => {
-    expect(
-      parseAppError({ kind: "authExpired", detail: "登录状态已过期" }),
-    ).toEqual({
+    expect(parseAppError({ kind: "authExpired", detail: "登录状态已过期" })).toEqual({
       kind: "authExpired",
       message: "登录状态已过期",
     });
 
-    expect(
-      parseAppError({ kind: "trackUnavailable", detail: "该曲目暂无版权" }),
-    ).toEqual({
+    expect(parseAppError({ kind: "trackUnavailable", detail: "该曲目暂无版权" })).toEqual({
       kind: "trackUnavailable",
       message: "该曲目暂无版权",
     });
@@ -35,8 +31,6 @@ describe("parseAppError", () => {
       kind: "unknown",
       message: "plain failure",
     });
-    expect(parseAppError({ kind: "notARealKind", detail: "x" }).kind).toBe(
-      "unknown",
-    );
+    expect(parseAppError({ kind: "notARealKind", detail: "x" }).kind).toBe("unknown");
   });
 });

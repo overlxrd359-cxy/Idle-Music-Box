@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   ArrowUpCircle,
   Gamepad2,
@@ -16,32 +15,30 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import {
-  isTauriEnv,
-  neteaseApi,
-  playerApi,
-  settingsApi,
-  wallpaperApi,
-  type AppSettingsDto,
-  type CacheStatsDto,
-  type PlatformInfoDto,
-  type WallpaperInfoDto,
-} from "@/lib/tauri";
+import { useEffect, useState } from "react";
 import { parseAppError } from "@/lib/errors";
 import {
   DEFAULT_GLOBAL_SHORTCUTS,
   formatShortcutLabel,
   keyboardEventToShortcut,
 } from "@/lib/shortcuts";
+import {
+  type AppSettingsDto,
+  type CacheStatsDto,
+  isTauriEnv,
+  neteaseApi,
+  type PlatformInfoDto,
+  playerApi,
+  settingsApi,
+  type WallpaperInfoDto,
+  wallpaperApi,
+} from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useToastStore } from "@/stores/useToastStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 import type { AudioQualityLevel, ThemePreset } from "@/types/music";
-import type {
-  AudioOutputDeviceDto,
-  GlobalShortcutsDto,
-} from "@/types/player";
+import type { AudioOutputDeviceDto, GlobalShortcutsDto } from "@/types/player";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -96,36 +93,31 @@ const THEME_PRESETS: Array<{
     key: "aurora",
     label: "极光夜空",
     desc: "经典极光 + 流星氛围",
-    preview:
-      "linear-gradient(135deg, #0b1628 0%, #115e59 52%, #1d4ed8 100%)",
+    preview: "linear-gradient(135deg, #0b1628 0%, #115e59 52%, #1d4ed8 100%)",
   },
   {
     key: "vinyl_obsidian",
     label: "黑胶黑曜",
     desc: "零动效深邃护眼纯黑",
-    preview:
-      "radial-gradient(circle at 30% 25%, #27272a 0%, #09090b 65%, #050507 100%)",
+    preview: "radial-gradient(circle at 30% 25%, #27272a 0%, #09090b 65%, #050507 100%)",
   },
   {
     key: "album_glow",
     label: "专辑漫反射",
     desc: "封面柔焦光晕随曲变换",
-    preview:
-      "linear-gradient(135deg, #1e1b4b 0%, #4c1d95 45%, #0f172a 100%)",
+    preview: "linear-gradient(135deg, #1e1b4b 0%, #4c1d95 45%, #0f172a 100%)",
   },
   {
     key: "matte_slate",
     label: "磨砂雾灰",
     desc: "低对比度极简办公美学",
-    preview:
-      "linear-gradient(135deg, #1e293b 0%, #111827 55%, #0b0f17 100%)",
+    preview: "linear-gradient(135deg, #1e293b 0%, #111827 55%, #0b0f17 100%)",
   },
   {
     key: "custom_wallpaper",
     label: "本地壁纸 DIY",
     desc: "静态图 + 智能提色",
-    preview:
-      "linear-gradient(135deg, #0f172a 0%, #0d9488 45%, #6366f1 100%)",
+    preview: "linear-gradient(135deg, #0f172a 0%, #0d9488 45%, #6366f1 100%)",
   },
 ];
 
@@ -141,14 +133,7 @@ const AUDIO_QUALITIES: Array<{
   { key: "hires", label: "Hi-Res", badge: "24bit", desc: "母带解析，自动降级" },
 ];
 
-const ACCENT_SWATCHES = [
-  "#5eead4",
-  "#38bdf8",
-  "#818cf8",
-  "#c084fc",
-  "#f472b6",
-  "#fbbf24",
-];
+const ACCENT_SWATCHES = ["#5eead4", "#38bdf8", "#818cf8", "#c084fc", "#f472b6", "#fbbf24"];
 
 export function SettingsModal() {
   const isOpen = useAppStore((s) => s.isSettingsOpen);
@@ -184,12 +169,8 @@ export function SettingsModal() {
   const [platform, setPlatform] = useState<PlatformInfoDto | null>(null);
   const [cache, setCache] = useState<CacheStatsDto | null>(null);
   const [audioDevices, setAudioDevices] = useState<AudioOutputDeviceDto[]>([]);
-  const [recordingShortcut, setRecordingShortcut] = useState<
-    keyof GlobalShortcutsDto | null
-  >(null);
-  const [wallpaperInfo, setWallpaperInfo] = useState<WallpaperInfoDto | null>(
-    null,
-  );
+  const [recordingShortcut, setRecordingShortcut] = useState<keyof GlobalShortcutsDto | null>(null);
+  const [wallpaperInfo, setWallpaperInfo] = useState<WallpaperInfoDto | null>(null);
   const [importingWp, setImportingWp] = useState(false);
   const [customApi, setCustomApi] = useState("");
   const [newProc, setNewProc] = useState("");
@@ -335,10 +316,7 @@ export function SettingsModal() {
         themePreset: "custom_wallpaper",
         wallpaperAccent: info.accentHex,
       });
-      showToast(
-        `已导入壁纸（${info.width}×${info.height}）并自动提取主题色`,
-        "success",
-      );
+      showToast(`已导入壁纸（${info.width}×${info.height}）并自动提取主题色`, "success");
     } catch (err) {
       showToast(parseAppError(err).message, "error", 4000);
     } finally {
@@ -367,10 +345,7 @@ export function SettingsModal() {
     setAudioQuality(quality);
     void persist({ ...settings, audioQuality: quality }).then(() => {
       const item = AUDIO_QUALITIES.find((q) => q.key === quality);
-      showToast(
-        `音质偏好已切换为「${item?.label ?? quality}」，下一首起生效`,
-        "info",
-      );
+      showToast(`音质偏好已切换为「${item?.label ?? quality}」，下一首起生效`, "info");
     });
   };
 
@@ -449,9 +424,7 @@ export function SettingsModal() {
                       style={{ background: item.preview }}
                     />
                     <p className="text-xs font-bold text-white">{item.label}</p>
-                    <p className="mt-0.5 text-[11px] text-white/45">
-                      {item.desc}
-                    </p>
+                    <p className="mt-0.5 text-[11px] text-white/45">{item.desc}</p>
                   </button>
                 );
               })}
@@ -480,12 +453,8 @@ export function SettingsModal() {
                           : "bg-white/5 hover:bg-white/10"
                       }`}
                     >
-                      <p className="text-xs font-bold text-white">
-                        {item.label}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-white/45">
-                        {item.desc}
-                      </p>
+                      <p className="text-xs font-bold text-white">{item.label}</p>
+                      <p className="mt-0.5 text-[11px] text-white/45">{item.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -707,9 +676,7 @@ export function SettingsModal() {
             <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
               <div>
                 <p className="font-semibold text-white">自动识别全屏游戏</p>
-                <p className="text-xs text-white/50">
-                  检测到全屏游戏时自动切入极轻潜行模式
-                </p>
+                <p className="text-xs text-white/50">检测到全屏游戏时自动切入极轻潜行模式</p>
               </div>
               <input
                 type="checkbox"
@@ -791,8 +758,7 @@ export function SettingsModal() {
             <div className="grid grid-cols-1 gap-2 rounded-2xl bg-white/5 p-4 text-xs sm:grid-cols-2">
               {SHORTCUT_ITEMS.map((sc) => {
                 const isRecording = recordingShortcut === sc.key;
-                const combo =
-                  settings.shortcuts?.[sc.key] ?? DEFAULT_GLOBAL_SHORTCUTS[sc.key];
+                const combo = settings.shortcuts?.[sc.key] ?? DEFAULT_GLOBAL_SHORTCUTS[sc.key];
                 return (
                   <div
                     key={sc.key}
@@ -800,14 +766,10 @@ export function SettingsModal() {
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-white/90">{sc.label}</p>
-                      <p className="truncate text-[10px] text-white/40">
-                        {sc.hint}
-                      </p>
+                      <p className="truncate text-[10px] text-white/40">{sc.hint}</p>
                     </div>
                     <button
-                      onClick={() =>
-                        setRecordingShortcut(isRecording ? null : sc.key)
-                      }
+                      onClick={() => setRecordingShortcut(isRecording ? null : sc.key)}
                       className={`shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-semibold transition ${
                         isRecording
                           ? "animate-pulse bg-sky-400/25 text-sky-200 ring-1 ring-sky-300/60"
@@ -851,9 +813,7 @@ export function SettingsModal() {
                         setAudioDevices(list);
                         showToast(`已刷新 ${list.length} 个音频输出设备`, "info");
                       })
-                      .catch((err) =>
-                        showToast(parseAppError(err).message, "error"),
-                      );
+                      .catch((err) => showToast(parseAppError(err).message, "error"));
                   }}
                   className="shrink-0 cursor-pointer rounded-lg bg-white/10 p-1.5 text-white/75 transition hover:bg-white/18 hover:text-white"
                   title="刷新音频设备列表"
@@ -910,9 +870,7 @@ export function SettingsModal() {
                 <p className="text-xs font-semibold text-white/90">
                   优先播放音质（流式分块缓存，无损不涨内存）
                 </p>
-                <span className="text-[11px] text-white/45">
-                  账号无权限时自动平滑降级
-                </span>
+                <span className="text-[11px] text-white/45">账号无权限时自动平滑降级</span>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {AUDIO_QUALITIES.map((q) => {
@@ -928,9 +886,7 @@ export function SettingsModal() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-bold text-white">
-                          {q.label}
-                        </span>
+                        <span className="text-xs font-bold text-white">{q.label}</span>
                         <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-200">
                           {q.badge}
                         </span>
@@ -992,9 +948,7 @@ export function SettingsModal() {
             <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
               <div>
                 <p className="font-semibold text-white">本地播放记录隐私清理</p>
-                <p className="text-xs text-white/50">
-                  立即删除本机保存的上次队列、音量与进度记录
-                </p>
+                <p className="text-xs text-white/50">立即删除本机保存的上次队列、音量与进度记录</p>
               </div>
               <button
                 onClick={async () => {
@@ -1022,11 +976,10 @@ export function SettingsModal() {
             </div>
             <div className="space-y-3 rounded-2xl bg-white/5 p-4 text-xs">
               <p className="text-white/75">
-                本次运行已潜行 <strong className="text-white">{stealthCount}</strong> 次 · 已同步网易云听歌{" "}
+                本次运行已潜行 <strong className="text-white">{stealthCount}</strong> 次 ·
+                已同步网易云听歌{" "}
                 <strong className="text-emerald-300">{scrobble.syncedCount}</strong> 首（约{" "}
-                <strong className="text-emerald-300">
-                  {Math.round(scrobble.syncedSecs / 60)}
-                </strong>{" "}
+                <strong className="text-emerald-300">{Math.round(scrobble.syncedSecs / 60)}</strong>{" "}
                 分钟）
               </p>
               <div className="flex gap-2">
@@ -1101,9 +1054,7 @@ export function SettingsModal() {
                   onClick={() => void checkUpdates(true)}
                   className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90 transition hover:bg-white/18 disabled:opacity-50"
                 >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${checkingUpdates ? "animate-spin" : ""}`}
-                  />
+                  <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdates ? "animate-spin" : ""}`} />
                   {checkingUpdates ? "检查中..." : "检查更新"}
                 </button>
               </div>
@@ -1111,9 +1062,7 @@ export function SettingsModal() {
 
             <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
               <div>
-                <p className="font-semibold text-white">
-                  启动时自动提醒新版本（默认关闭）
-                </p>
+                <p className="font-semibold text-white">启动时自动提醒新版本（默认关闭）</p>
                 <p className="text-xs text-white/50">
                   开启后启动时每 24 小时最多检查 1 次 GitHub 公开版本；关闭即零静默联网
                 </p>

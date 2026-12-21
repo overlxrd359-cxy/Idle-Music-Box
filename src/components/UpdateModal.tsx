@@ -1,4 +1,4 @@
-import { ArrowUpRight, Sparkles, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 
 export function UpdateModal() {
@@ -24,9 +24,7 @@ export function UpdateModal() {
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">
-                发现新版本 v{result.latestVersion}
-              </h3>
+              <h3 className="text-base font-bold text-white">发现新版本 v{result.latestVersion}</h3>
               <p className="text-[11px] text-white/45">
                 当前版本 v{result.currentVersion} → 最新版 v{result.latestVersion}
               </p>

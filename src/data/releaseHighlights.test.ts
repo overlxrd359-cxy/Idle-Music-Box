@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  getHighlightsForVersion,
-  shouldShowWhatsNew,
-} from "@/data/releaseHighlights";
+import { getHighlightsForVersion, shouldShowWhatsNew } from "@/data/releaseHighlights";
 
 describe("releaseHighlights", () => {
   it("shows What's New on first run or after version upgrade", () => {

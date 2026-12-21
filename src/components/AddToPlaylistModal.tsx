@@ -1,14 +1,13 @@
-import { useState } from "react";
 import { LogIn, Plus, X } from "lucide-react";
+import { useState } from "react";
+import { CoverArt } from "@/components/CoverArt";
+import { parseAppError } from "@/lib/errors";
+import { isTauriEnv, neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { CoverArt } from "@/components/CoverArt";
-import { isTauriEnv, neteaseApi } from "@/lib/tauri";
-import { parseAppError } from "@/lib/errors";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 export function AddToPlaylistModal() {
   const track = useAppStore((s) => s.addToPlaylistTrack);
@@ -146,9 +145,7 @@ export function AddToPlaylistModal() {
                       rounded="rounded-lg"
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-white">
-                        {pl.title}
-                      </p>
+                      <p className="truncate text-sm font-semibold text-white">{pl.title}</p>
                       <p className="text-xs text-white/45">{pl.trackCount} 首</p>
                     </div>
                   </li>

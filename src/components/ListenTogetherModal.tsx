@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Check,
   Copy,
@@ -13,6 +12,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { useState } from "react";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
@@ -67,9 +67,7 @@ export function ListenTogetherModal() {
             <div>
               <h3 className="text-base font-bold text-white">网易云一起听</h3>
               <p className="text-[11px] text-white/45">
-                {ltState.inRoom
-                  ? "同步进行中 · 潜行模式不断线"
-                  : "与好友共享歌单与播放进度"}
+                {ltState.inRoom ? "同步进行中 · 潜行模式不断线" : "与好友共享歌单与播放进度"}
               </p>
             </div>
           </div>
@@ -106,13 +104,9 @@ export function ListenTogetherModal() {
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300">
                     <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
-                    {ltState.status === "WAIT"
-                      ? "等待好友加入中"
-                      : "一起听同步中"}
+                    {ltState.status === "WAIT" ? "等待好友加入中" : "一起听同步中"}
                   </span>
-                  <span className="font-mono text-[11px] text-white/45">
-                    ID: {ltState.roomId}
-                  </span>
+                  <span className="font-mono text-[11px] text-white/45">ID: {ltState.roomId}</span>
                 </div>
 
                 {/* Members */}
@@ -138,12 +132,8 @@ export function ListenTogetherModal() {
                             {m.nickname.slice(0, 1)}
                           </span>
                         )}
-                        <span className="text-xs font-medium text-white/90">
-                          {m.nickname}
-                        </span>
-                        {m.isCreator && (
-                          <Crown className="h-3 w-3 text-amber-300" />
-                        )}
+                        <span className="text-xs font-medium text-white/90">{m.nickname}</span>
+                        {m.isCreator && <Crown className="h-3 w-3 text-amber-300" />}
                       </div>
                     ))}
                   </div>

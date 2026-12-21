@@ -1,22 +1,12 @@
-import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import {
-  Copy,
-  Ghost,
-  Headphones,
-  Minus,
-  Search,
-  Settings,
-  Square,
-  User,
-  X,
-} from "lucide-react";
+import { Copy, Ghost, Headphones, Minus, Search, Settings, Square, User, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { isTauriEnv } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 
 function detectIsMac(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -30,12 +20,7 @@ function VipBadge() {
       title="网易云黑胶 VIP"
       className="inline-flex shrink-0 items-center justify-center drop-shadow-[0_0_6px_rgba(245,192,107,0.35)]"
     >
-      <svg
-        viewBox="0 0 22 20"
-        className="h-[15px] w-auto"
-        fill="none"
-        aria-label="VIP"
-      >
+      <svg viewBox="0 0 22 20" className="h-[15px] w-auto" fill="none" aria-label="VIP">
         <defs>
           <linearGradient
             id="vipCrownGold"
@@ -50,10 +35,7 @@ function VipBadge() {
             <stop offset="1" stopColor="#e06d53" />
           </linearGradient>
         </defs>
-        <path
-          d="M6.4 5.8L7.6 2.8L11 4.6L14.4 2.8L15.6 5.8H6.4Z"
-          fill="url(#vipCrownGold)"
-        />
+        <path d="M6.4 5.8L7.6 2.8L11 4.6L14.4 2.8L15.6 5.8H6.4Z" fill="url(#vipCrownGold)" />
         <path
           d="M3.2 7.2H6.8L10.8 15.8L15.2 7.2H18.8L12.3 18.6H9.3L3.2 7.2Z"
           fill="url(#vipCrownGold)"
@@ -143,11 +125,7 @@ export function Navbar() {
       data-tauri-drag-region
       onDoubleClick={handleHeaderDoubleClick}
       className={`glass-nav relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 ${
-        inTauri && isMac
-          ? "pl-[84px] pr-6"
-          : showWinControls
-            ? "pl-6 pr-2.5"
-            : "px-8 md:px-14"
+        inTauri && isMac ? "pl-[84px] pr-6" : showWinControls ? "pl-6 pr-2.5" : "px-8 md:px-14"
       }`}
     >
       {/* Left: Main 4-Tab Navigation (Back/Forward moved to main content area) */}
@@ -171,10 +149,7 @@ export function Navbar() {
       </nav>
 
       {/* Center: Spacious Search Input */}
-      <form
-        onSubmit={handleSearchSubmit}
-        className="relative mx-2 flex-1 max-w-sm"
-      >
+      <form onSubmit={handleSearchSubmit} className="relative mx-2 flex-1 max-w-sm">
         <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
         <input
           ref={inputRef}
@@ -276,11 +251,7 @@ export function Navbar() {
               title={isMaximized ? "向下还原" : "最大化"}
               className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
             >
-              {isMaximized ? (
-                <Copy className="h-3.5 w-3.5" />
-              ) : (
-                <Square className="h-3 w-3" />
-              )}
+              {isMaximized ? <Copy className="h-3.5 w-3.5" /> : <Square className="h-3 w-3" />}
             </button>
             <button
               onClick={() => void getCurrentWindow().close()}

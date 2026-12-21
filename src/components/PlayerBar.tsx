@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import {
   ChevronUp,
   Ghost,
@@ -11,17 +10,18 @@ import {
   SkipForward,
   ThumbsDown,
 } from "lucide-react";
-import { CoverArt } from "@/components/CoverArt";
+import { useEffect, useRef, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
+import { CoverArt } from "@/components/CoverArt";
 import {
   CrossfadeControlPopover,
   PlayModeButton,
   SleepTimerPopover,
   VolumeControlPopover,
 } from "@/components/PlaybackControlPopovers";
-import { useAppStore } from "@/stores/useAppStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { formatTime } from "@/lib/format";
+import { useAppStore } from "@/stores/useAppStore";
 
 export function PlayerBar() {
   const setLyricsOpen = useAppStore((s) => s.setLyricsOpen);
@@ -66,10 +66,7 @@ export function PlayerBar() {
   useEffect(() => {
     if (!showCrossfade && !showSleepTimer && !showVolume) return;
     const onOutsideClick = (e: MouseEvent) => {
-      if (
-        popoverAreaRef.current &&
-        !popoverAreaRef.current.contains(e.target as Node)
-      ) {
+      if (popoverAreaRef.current && !popoverAreaRef.current.contains(e.target as Node)) {
         setShowCrossfade(false);
         setShowSleepTimer(false);
         setShowVolume(false);
@@ -197,9 +194,7 @@ export function PlayerBar() {
                   className="text-xs text-slate-400"
                 />
               ) : (
-                <p className="truncate text-xs text-slate-400">
-                  选择曲目或导入本地音频
-                </p>
+                <p className="truncate text-xs text-slate-400">选择曲目或导入本地音频</p>
               )}
             </div>
           </div>
@@ -211,11 +206,7 @@ export function PlayerBar() {
                 title={isLiked ? "取消红心" : "喜欢这首歌"}
                 className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-rose-400"
               >
-                <Heart
-                  className={`h-4 w-4 ${
-                    isLiked ? "fill-rose-500 text-rose-500" : ""
-                  }`}
-                />
+                <Heart className={`h-4 w-4 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
               </button>
               {isPersonalFm && (
                 <button
@@ -297,9 +288,7 @@ export function PlayerBar() {
               }`}
             />
             <span className="font-mono">
-              {scrobbleStatus.syncedCount > 0
-                ? `${scrobbleStatus.syncedCount}首`
-                : "SYNC"}
+              {scrobbleStatus.syncedCount > 0 ? `${scrobbleStatus.syncedCount}首` : "SYNC"}
             </span>
           </div>
 

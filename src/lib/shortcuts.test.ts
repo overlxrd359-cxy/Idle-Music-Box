@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatShortcutLabel,
-  keyboardEventToShortcut,
-} from "@/lib/shortcuts";
+import { formatShortcutLabel, keyboardEventToShortcut } from "@/lib/shortcuts";
 
 describe("shortcuts helpers", () => {
   it("converts valid keyboard combos and rejects bare letters or modifier-only events", () => {

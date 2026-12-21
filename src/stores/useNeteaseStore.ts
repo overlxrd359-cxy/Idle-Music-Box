@@ -1,14 +1,14 @@
 import { create } from "zustand";
+import { parseAppError } from "@/lib/errors";
 import {
   isTauriEnv,
-  neteaseApi,
   type LyricLineDto,
   type NeteaseAlbumCardDto,
   type NeteasePlaylistDto,
   type NeteaseTrackDto,
   type NeteaseUser,
+  neteaseApi,
 } from "@/lib/tauri";
-import { parseAppError } from "@/lib/errors";
 import { useToastStore } from "@/stores/useToastStore";
 
 interface NeteaseStore {

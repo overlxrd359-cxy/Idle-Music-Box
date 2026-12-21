@@ -159,11 +159,7 @@ interface Star {
 }
 
 type MeteorArchetype =
-  | "glacier_starburst"
-  | "solar_ember"
-  | "aurora_ribbon"
-  | "prism_comet"
-  | "silver_lance";
+  "glacier_starburst" | "solar_ember" | "aurora_ribbon" | "prism_comet" | "silver_lance";
 
 interface MeteorSpark {
   x: number;
@@ -326,11 +322,7 @@ export function ArcticAuroraSky() {
 
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-      gl.STATIC_DRAW,
-    );
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
     const posLoc = gl.getAttribLocation(prog, "a_pos");
     const resLoc = gl.getUniformLocation(prog, "u_res");
@@ -338,6 +330,7 @@ export function ArcticAuroraSky() {
     const bassLoc = gl.getUniformLocation(prog, "u_bass");
     const tintLoc = gl.getUniformLocation(prog, "u_tint");
 
+    // biome-ignore lint/correctness/useHookAtTopLevel: WebGL2RenderingContext.useProgram is not a React hook
     gl.useProgram(prog);
     gl.enableVertexAttribArray(posLoc);
     gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
@@ -353,8 +346,8 @@ export function ArcticAuroraSky() {
     window.addEventListener("resize", resize);
 
     let rafId = 0;
-    let startTime = performance.now();
-    let smoothTint = hexToVec3(useAppStore.getState().activeAurora.primary);
+    const startTime = performance.now();
+    const smoothTint = hexToVec3(useAppStore.getState().activeAurora.primary);
     let smoothBass = 0;
 
     const drawFrame = (now: number) => {
@@ -437,7 +430,9 @@ export function ArcticAuroraSky() {
       const primaryFromRight = Math.random() > 0.32;
       for (let k = 0; k < count; k++) {
         const archetype =
-          ARCHETYPE_LIST[(k + Math.floor(Math.random() * ARCHETYPE_LIST.length)) % ARCHETYPE_LIST.length];
+          ARCHETYPE_LIST[
+            (k + Math.floor(Math.random() * ARCHETYPE_LIST.length)) % ARCHETYPE_LIST.length
+          ];
         const dirRight = Math.random() > 0.18 ? primaryFromRight : !primaryFromRight;
         pendingSpawns.push({
           at: baseTime + k * (140 + Math.random() * 240) + Math.random() * 180,
@@ -452,12 +447,8 @@ export function ArcticAuroraSky() {
 
     const spawnMeteor = (archetype: MeteorArchetype, fromRight: boolean) => {
       const spec = ARCHETYPE_SPECS[archetype];
-      const scale =
-        spec.scaleRange[0] +
-        Math.random() * (spec.scaleRange[1] - spec.scaleRange[0]);
-      const speed =
-        spec.speedRange[0] +
-        Math.random() * (spec.speedRange[1] - spec.speedRange[0]);
+      const scale = spec.scaleRange[0] + Math.random() * (spec.scaleRange[1] - spec.scaleRange[0]);
+      const speed = spec.speedRange[0] + Math.random() * (spec.speedRange[1] - spec.speedRange[0]);
       const length =
         (spec.lenRange[0] + Math.random() * (spec.lenRange[1] - spec.lenRange[0])) *
         (0.75 + scale * 0.25);
@@ -540,10 +531,7 @@ export function ArcticAuroraSky() {
             continue;
           }
 
-          const alpha =
-            progress < 0.14
-              ? progress / 0.14
-              : Math.pow(1 - (progress - 0.14) / 0.86, 1.35);
+          const alpha = progress < 0.14 ? progress / 0.14 : (1 - (progress - 0.14) / 0.86) ** 1.35;
 
           const speedNorm = Math.hypot(m.vx, m.vy) || 1;
           const dirX = m.vx / speedNorm;
@@ -595,7 +583,12 @@ export function ArcticAuroraSky() {
             ctx.lineWidth = m.width * 0.95;
             ctx.beginPath();
             ctx.moveTo(m.x, m.y);
-            ctx.quadraticCurveTo(ctrlX * 0.5 + ((m.x + tailX) * 0.25), ctrlY * 0.5 + ((m.y + tailY) * 0.25), tailX, tailY);
+            ctx.quadraticCurveTo(
+              ctrlX * 0.5 + (m.x + tailX) * 0.25,
+              ctrlY * 0.5 + (m.y + tailY) * 0.25,
+              tailX,
+              tailY,
+            );
             ctx.stroke();
           } else if (m.archetype === "prism_comet") {
             // Iridescent 4-stop rainbow prism comet tail + soft side aura
@@ -716,8 +709,7 @@ export function ArcticAuroraSky() {
                 size: (0.7 + Math.random() * 1.4) * Math.min(1.5, m.scale),
                 life: 0,
                 maxLife: 16 + Math.random() * 22,
-                color:
-                  m.sparkColors[Math.floor(Math.random() * m.sparkColors.length)],
+                color: m.sparkColors[Math.floor(Math.random() * m.sparkColors.length)],
                 twinkle: m.archetype === "prism_comet" || m.archetype === "glacier_starburst",
               });
             }
@@ -771,14 +763,8 @@ export function ArcticAuroraSky() {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040711]">
-      <canvas
-        ref={glCanvasRef}
-        className="absolute inset-0 h-full w-full object-cover"
-      />
-      <canvas
-        ref={starCanvasRef}
-        className="absolute inset-0 h-full w-full"
-      />
+      <canvas ref={glCanvasRef} className="absolute inset-0 h-full w-full object-cover" />
+      <canvas ref={starCanvasRef} className="absolute inset-0 h-full w-full" />
       {/* Ultra-soft dark atmospheric scrim so foreground typography pops effortlessly */}
       <div
         className="absolute inset-0"

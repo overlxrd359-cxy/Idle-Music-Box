@@ -1,40 +1,36 @@
-import { useCallback, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { ThemeBackdrop } from "@/components/visuals/ThemeBackdrop";
+import { useCallback, useEffect } from "react";
+import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
+import { ListenTogetherModal } from "@/components/ListenTogetherModal";
+import { LyricsStageModal } from "@/components/LyricsStageModal";
 import { Navbar } from "@/components/Navbar";
 import { PlayerBar } from "@/components/PlayerBar";
-import { QueueDrawer } from "@/components/QueueDrawer";
-import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
-import { LyricsStageModal } from "@/components/LyricsStageModal";
 import { QrLoginModal } from "@/components/QrLoginModal";
+import { QueueDrawer } from "@/components/QueueDrawer";
 import { SettingsModal } from "@/components/SettingsModal";
-import { TrackContextMenu } from "@/components/TrackContextMenu";
-import { ListenTogetherModal } from "@/components/ListenTogetherModal";
-import { UpdateModal } from "@/components/UpdateModal";
-import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { ToastHost } from "@/components/ToastHost";
-import { HomeView } from "@/views/HomeView";
-import { ExploreView } from "@/views/ExploreView";
-import { AlbumsView } from "@/views/AlbumsView";
+import { TrackContextMenu } from "@/components/TrackContextMenu";
+import { UpdateModal } from "@/components/UpdateModal";
+import { ThemeBackdrop } from "@/components/visuals/ThemeBackdrop";
+import { WhatsNewModal } from "@/components/WhatsNewModal";
+import { shouldShowWhatsNew } from "@/data/releaseHighlights";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { isTauriEnv, settingsApi, wallpaperApi } from "@/lib/tauri";
+import { useAppStore } from "@/stores/useAppStore";
+import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
+import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { usePlayerStore } from "@/stores/usePlayerStore";
+import { useUpdateStore } from "@/stores/useUpdateStore";
+import type { AudioQualityLevel, ThemePreset, VisualMode } from "@/types/music";
 import { AlbumDetailView } from "@/views/AlbumDetailView";
+import { AlbumsView } from "@/views/AlbumsView";
 import { ArtistDetailView } from "@/views/ArtistDetailView";
 import { DailyTracksView } from "@/views/DailyTracksView";
+import { ExploreView } from "@/views/ExploreView";
+import { HomeView } from "@/views/HomeView";
 import { LibraryView } from "@/views/LibraryView";
 import { PlaylistDetailView } from "@/views/PlaylistDetailView";
 import { SearchView } from "@/views/SearchView";
-import { isTauriEnv, settingsApi, wallpaperApi } from "@/lib/tauri";
-import { shouldShowWhatsNew } from "@/data/releaseHighlights";
-import { usePlayerStore } from "@/stores/usePlayerStore";
-import { useAppStore } from "@/stores/useAppStore";
-import { useNeteaseStore } from "@/stores/useNeteaseStore";
-import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
-import { useUpdateStore } from "@/stores/useUpdateStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import type {
-  AudioQualityLevel,
-  ThemePreset,
-  VisualMode,
-} from "@/types/music";
 
 const VALID_THEMES: ThemePreset[] = [
   "aurora",
@@ -44,12 +40,7 @@ const VALID_THEMES: ThemePreset[] = [
   "custom_wallpaper",
 ];
 
-const VALID_QUALITIES: AudioQualityLevel[] = [
-  "standard",
-  "exhigh",
-  "lossless",
-  "hires",
-];
+const VALID_QUALITIES: AudioQualityLevel[] = ["standard", "exhigh", "lossless", "hires"];
 
 export function App() {
   const initRustPlayer = usePlayerStore((s) => s.init);
@@ -131,9 +122,7 @@ export function App() {
             : "aurora";
           setThemePreset(preset);
 
-          const quality = VALID_QUALITIES.includes(
-            cfg.audioQuality as AudioQualityLevel,
-          )
+          const quality = VALID_QUALITIES.includes(cfg.audioQuality as AudioQualityLevel)
             ? (cfg.audioQuality as AudioQualityLevel)
             : "exhigh";
           setAudioQuality(quality);
@@ -292,10 +281,7 @@ export function App() {
         {route.name === "daily" && <DailyTracksView />}
         {route.name === "library" && <LibraryView />}
         {route.name === "playlist" && (
-          <PlaylistDetailView
-            playlistId={route.id}
-            neteaseId={route.neteaseId}
-          />
+          <PlaylistDetailView playlistId={route.id} neteaseId={route.neteaseId} />
         )}
         {route.name === "search" && <SearchView query={route.query} />}
       </main>

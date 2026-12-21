@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { NeteaseTrackDto } from "@/lib/tauri";
 import type {
   AppRoute,
   AudioQualityLevel,
@@ -7,7 +8,6 @@ import type {
   ThemePreset,
   VisualMode,
 } from "@/types/music";
-import type { NeteaseTrackDto } from "@/lib/tauri";
 
 export interface TrackContextMenuState {
   x: number;
@@ -137,8 +137,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
   isWhatsNewOpen: false,
   whatsNewIsUpgrade: false,
-  openWhatsNew: (whatsNewIsUpgrade) =>
-    set({ isWhatsNewOpen: true, whatsNewIsUpgrade }),
+  openWhatsNew: (whatsNewIsUpgrade) => set({ isWhatsNewOpen: true, whatsNewIsUpgrade }),
   closeWhatsNew: () => set({ isWhatsNewOpen: false }),
   contextMenu: null,
   openContextMenu: (contextMenu) => set({ contextMenu }),

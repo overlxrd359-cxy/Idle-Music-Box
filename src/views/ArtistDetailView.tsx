@@ -1,19 +1,14 @@
-import { useEffect, useState } from "react";
 import { Heart, ListPlus, Play } from "lucide-react";
+import { useEffect, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
+import { isTauriEnv, type NeteaseArtistDetailDto, neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import {
-  isTauriEnv,
-  neteaseApi,
-  type NeteaseArtistDetailDto,
-} from "@/lib/tauri";
-import { parseAppError } from "@/lib/errors";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 function formatDuration(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -63,24 +58,14 @@ export function ArtistDetailView({ artistId }: { artistId: number }) {
   }, [artistId, showToast]);
 
   if (loading && !detail) {
-    return (
-      <div className="py-20 text-center text-sm text-white/50">
-        正在加载艺人主页...
-      </div>
-    );
+    return <div className="py-20 text-center text-sm text-white/50">正在加载艺人主页...</div>;
   }
 
   if (!detail) {
-    return (
-      <div className="py-20 text-center text-sm text-white/50">
-        艺人信息加载失败
-      </div>
-    );
+    return <div className="py-20 text-center text-sm text-white/50">艺人信息加载失败</div>;
   }
 
-  const displayedSongs = showAllSongs
-    ? detail.hotSongs
-    : detail.hotSongs.slice(0, 12);
+  const displayedSongs = showAllSongs ? detail.hotSongs : detail.hotSongs.slice(0, 12);
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-12 pb-14">
@@ -103,9 +88,7 @@ export function ArtistDetailView({ artistId }: { artistId: number }) {
         </div>
 
         <div className="flex-1">
-          <p className="text-xs font-semibold tracking-widest text-teal-300/90 uppercase">
-            ARTIST
-          </p>
+          <p className="text-xs font-semibold tracking-widest text-teal-300/90 uppercase">ARTIST</p>
           <h1 className="mt-1.5 text-4xl font-extrabold tracking-tight text-white">
             {detail.name}
           </h1>
@@ -142,9 +125,7 @@ export function ArtistDetailView({ artistId }: { artistId: number }) {
       {/* Hot Songs Section */}
       <section>
         <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="text-2xl font-extrabold tracking-tight text-white">
-            热门单曲
-          </h2>
+          <h2 className="text-2xl font-extrabold tracking-tight text-white">热门单曲</h2>
           {detail.hotSongs.length > 12 && (
             <button
               onClick={() => setShowAllSongs((v) => !v)}
@@ -219,9 +200,7 @@ export function ArtistDetailView({ artistId }: { artistId: number }) {
                     className="cursor-pointer rounded-lg p-1.5 text-white/40 hover:text-rose-400"
                   >
                     <Heart
-                      className={`h-3.5 w-3.5 ${
-                        liked ? "fill-rose-500 text-rose-500" : ""
-                      }`}
+                      className={`h-3.5 w-3.5 ${liked ? "fill-rose-500 text-rose-500" : ""}`}
                     />
                   </button>
                   <button
@@ -244,8 +223,7 @@ export function ArtistDetailView({ artistId }: { artistId: number }) {
                           secondary: "#38bdf8",
                           accent: "#818cf8",
                         },
-                        qualityTag:
-                          (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
+                        qualityTag: (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
                       });
                     }}
                     className="cursor-pointer rounded-lg p-1.5 text-white/40 opacity-0 transition group-hover:opacity-100 hover:text-white"
@@ -265,9 +243,7 @@ export function ArtistDetailView({ artistId }: { artistId: number }) {
       {/* Artist Albums Grid */}
       {detail.albums.length > 0 && (
         <section>
-          <h2 className="mb-5 text-2xl font-extrabold tracking-tight text-white">
-            专辑
-          </h2>
+          <h2 className="mb-5 text-2xl font-extrabold tracking-tight text-white">专辑</h2>
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
             {detail.albums.map((al) => (
               <div
@@ -286,12 +262,9 @@ export function ArtistDetailView({ artistId }: { artistId: number }) {
                     className="h-full w-full"
                   />
                 </div>
-                <p className="mt-3 truncate text-sm font-semibold text-white/95">
-                  {al.name}
-                </p>
+                <p className="mt-3 truncate text-sm font-semibold text-white/95">{al.name}</p>
                 <p className="mt-0.5 text-xs text-white/45">
-                  {al.publishTime > 0 ? new Date(al.publishTime).getFullYear() : ""}{" "}
-                  · {al.size} 首
+                  {al.publishTime > 0 ? new Date(al.publishTime).getFullYear() : ""} · {al.size} 首
                 </p>
               </div>
             ))}

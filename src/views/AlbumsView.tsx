@@ -1,16 +1,15 @@
-import { useState } from "react";
 import { LayoutGrid, LogIn, Play, Sparkles } from "lucide-react";
+import { useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
+import { neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import { neteaseApi } from "@/lib/tauri";
-import { parseAppError } from "@/lib/errors";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 const DEFAULT_PALETTE = {
   primary: "#2dd4bf",
   secondary: "#38bdf8",
@@ -42,9 +41,7 @@ export function AlbumsView() {
     <div className="mx-auto max-w-[1200px] space-y-8 pb-14">
       <div className="flex items-baseline justify-between">
         <div>
-          <h2 className="text-[32px] font-extrabold tracking-tight text-white">
-            收藏的专辑
-          </h2>
+          <h2 className="text-[32px] font-extrabold tracking-tight text-white">收藏的专辑</h2>
           {user && (
             <p className="mt-1 text-xs font-medium text-white/45">
               共收藏 {subscribedAlbums.length} 张专辑
@@ -78,9 +75,7 @@ export function AlbumsView() {
 
       {!user ? (
         <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
-          <p className="text-sm text-white/60">
-            登录网易云音乐后查看你收藏的全部专辑
-          </p>
+          <p className="text-sm text-white/60">登录网易云音乐后查看你收藏的全部专辑</p>
           <button
             onClick={() => setLoginModalOpen(true)}
             className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-slate-950 transition hover:scale-105"
@@ -106,9 +101,7 @@ export function AlbumsView() {
               meta: `${al.size} 首`,
             }))}
             onPlayItem={(item) => void playAlbum(Number(item.id))}
-            onOpenItem={(item) =>
-              navigate({ name: "album", albumId: Number(item.id) })
-            }
+            onOpenItem={(item) => navigate({ name: "album", albumId: Number(item.id) })}
           />
         </div>
       ) : (
@@ -139,9 +132,7 @@ export function AlbumsView() {
                   <Play className="ml-0.5 h-5 w-5 fill-current" />
                 </button>
               </div>
-              <p className="mt-3 truncate text-sm font-semibold text-white/95">
-                {al.name}
-              </p>
+              <p className="mt-3 truncate text-sm font-semibold text-white/95">{al.name}</p>
               <button
                 type="button"
                 onClick={(e) => {

@@ -1,25 +1,16 @@
+import { FolderPlus, Heart, LogIn, Play, Radio, SkipForward, Sparkles } from "lucide-react";
 import { useState } from "react";
-import {
-  FolderPlus,
-  Heart,
-  LogIn,
-  Play,
-  Radio,
-  SkipForward,
-  Sparkles,
-} from "lucide-react";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
-import { ArtistLinks } from "@/components/ArtistLinks";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
+import { neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import { neteaseApi } from "@/lib/tauri";
-import { parseAppError } from "@/lib/errors";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 const DEFAULT_PALETTE = {
   primary: "#2dd4bf",
   secondary: "#38bdf8",
@@ -46,8 +37,7 @@ export function HomeView() {
   const refreshFm = useNeteaseStore((s) => s.refreshPersonalFm);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
 
-  const { playNeteaseTracks, playPersonalFm, pickLocalFiles } =
-    useUnifiedPlayback();
+  const { playNeteaseTracks, playPersonalFm, pickLocalFiles } = useUnifiedPlayback();
 
   const [fmIndex, setFmIndex] = useState(0);
   const [showCoverflow, setShowCoverflow] = useState(false);
@@ -122,9 +112,7 @@ export function HomeView() {
               <p className="text-[11px] font-semibold tracking-[0.22em] text-teal-300/90 uppercase">
                 DAILY TRACKS
               </p>
-              <h3 className="mt-1 text-4xl font-extrabold tracking-tight text-white">
-                每日推荐
-              </h3>
+              <h3 className="mt-1 text-4xl font-extrabold tracking-tight text-white">每日推荐</h3>
               <p className="mt-2 text-xs font-medium text-white/65">
                 {ncmDaily.length > 0
                   ? `为你精选 ${ncmDaily.length} 首歌曲 · 每日更新`
@@ -178,9 +166,7 @@ export function HomeView() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() =>
-                          playPersonalFm(ncmFm, fmIndex % ncmFm.length)
-                        }
+                        onClick={() => playPersonalFm(ncmFm, fmIndex % ncmFm.length)}
                         className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 transition hover:scale-105"
                         title="播放私人 FM（支持自动续杯与垃圾桶反馈）"
                       >
@@ -207,9 +193,7 @@ export function HomeView() {
                       >
                         <Heart
                           className={`h-4 w-4 ${
-                            ncmLiked.includes(activeFmNcm.id)
-                              ? "fill-rose-500 text-rose-500"
-                              : ""
+                            ncmLiked.includes(activeFmNcm.id) ? "fill-rose-500 text-rose-500" : ""
                           }`}
                         />
                       </button>
@@ -231,9 +215,7 @@ export function HomeView() {
                   <h3 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
                     私人漫游电台
                   </h3>
-                  <p className="mt-2 text-xs text-white/55">
-                    登录后为你持续推荐契合口味的精选曲目
-                  </p>
+                  <p className="mt-2 text-xs text-white/55">登录后为你持续推荐契合口味的精选曲目</p>
                 </div>
                 <button
                   onClick={() => setLoginModalOpen(true)}
@@ -250,9 +232,7 @@ export function HomeView() {
       {/* Section 2: Recommended Playlists */}
       <section>
         <div className="mb-5 flex items-baseline justify-between">
-          <h2 className="text-[28px] font-extrabold tracking-tight text-white">
-            推荐歌单
-          </h2>
+          <h2 className="text-[28px] font-extrabold tracking-tight text-white">推荐歌单</h2>
           <div className="flex items-center gap-4">
             {hasNcmRec && (
               <button
@@ -371,9 +351,7 @@ export function HomeView() {
       {ncmDaily.length > 0 && (
         <section>
           <div className="mb-5 flex items-baseline justify-between">
-            <h2 className="text-[28px] font-extrabold tracking-tight text-white">
-              今日日推精选
-            </h2>
+            <h2 className="text-[28px] font-extrabold tracking-tight text-white">今日日推精选</h2>
             <button
               onClick={() => navigate({ name: "daily" })}
               className="cursor-pointer text-xs font-semibold text-white/50 transition hover:text-white"
@@ -413,9 +391,7 @@ export function HomeView() {
                   </div>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-white/95">
-                    {tr.title}
-                  </p>
+                  <p className="truncate text-sm font-semibold text-white/95">{tr.title}</p>
                   <div className="flex">
                     <ArtistLinks
                       artistText={tr.artist}

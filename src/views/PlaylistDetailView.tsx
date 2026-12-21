@@ -1,20 +1,15 @@
-import { useEffect, useState } from "react";
 import { Heart, ListPlus, Play, Search, X } from "lucide-react";
-import { CoverArt } from "@/components/CoverArt";
+import { useEffect, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
+import { CoverArt } from "@/components/CoverArt";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
+import { isTauriEnv, type NeteasePlaylistDetailDto, neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import {
-  isTauriEnv,
-  neteaseApi,
-  type NeteasePlaylistDetailDto,
-} from "@/lib/tauri";
-import { parseAppError } from "@/lib/errors";
 
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 function formatDuration(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -22,12 +17,7 @@ function formatDuration(secs: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export function PlaylistDetailView({
-  neteaseId,
-}: {
-  playlistId?: string;
-  neteaseId?: number;
-}) {
+export function PlaylistDetailView({ neteaseId }: { playlistId?: string; neteaseId?: number }) {
   const navigate = useAppStore((s) => s.navigate);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
@@ -39,9 +29,7 @@ export function PlaylistDetailView({
   const { currentTrack, playNeteaseTracks } = useUnifiedPlayback();
 
   const [filter, setFilter] = useState("");
-  const [ncmDetail, setNcmDetail] = useState<NeteasePlaylistDetailDto | null>(
-    null,
-  );
+  const [ncmDetail, setNcmDetail] = useState<NeteasePlaylistDetailDto | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -69,16 +57,12 @@ export function PlaylistDetailView({
   if (neteaseId) {
     if (loading && !ncmDetail) {
       return (
-        <div className="py-20 text-center text-sm text-white/50">
-          正在加载网易云歌单详情...
-        </div>
+        <div className="py-20 text-center text-sm text-white/50">正在加载网易云歌单详情...</div>
       );
     }
     if (!ncmDetail) {
       return (
-        <div className="py-20 text-center text-sm text-white/50">
-          歌单加载失败，请检查网络连接
-        </div>
+        <div className="py-20 text-center text-sm text-white/50">歌单加载失败，请检查网络连接</div>
       );
     }
 
@@ -194,9 +178,7 @@ export function PlaylistDetailView({
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <span className="w-6 text-right font-mono text-xs text-white/35">
-                    {idx + 1}
-                  </span>
+                  <span className="w-6 text-right font-mono text-xs text-white/35">{idx + 1}</span>
                   <CoverArt
                     gradient={FALLBACK_GRAD}
                     coverUrl={tr.coverUrl}
@@ -255,11 +237,7 @@ export function PlaylistDetailView({
                     className="cursor-pointer rounded-lg p-1.5 text-white/45 transition hover:bg-white/10 hover:text-rose-400"
                     title="喜欢"
                   >
-                    <Heart
-                      className={`h-4 w-4 ${
-                        liked ? "fill-rose-500 text-rose-500" : ""
-                      }`}
-                    />
+                    <Heart className={`h-4 w-4 ${liked ? "fill-rose-500 text-rose-500" : ""}`} />
                   </button>
                   <button
                     onClick={(e) => {
@@ -279,8 +257,7 @@ export function PlaylistDetailView({
                           secondary: "#38bdf8",
                           accent: "#818cf8",
                         },
-                        qualityTag:
-                          (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
+                        qualityTag: (tr.qualityTag as "Hi-Res" | "SQ" | "HQ") || "HQ",
                       });
                     }}
                     className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/10 hover:text-white"

@@ -1,19 +1,25 @@
-import { useEffect, useState } from "react";
 import { Play, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
+import { isTauriEnv, type NeteasePlaylistDto, neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useToastStore } from "@/stores/useToastStore";
-import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import {
-  isTauriEnv,
-  neteaseApi,
-  type NeteasePlaylistDto,
-} from "@/lib/tauri";
-import { parseAppError } from "@/lib/errors";
 
-const NETEASE_CATS = ["全部", "华语", "欧美", "日语", "电子", "ACG", "游戏", "轻音乐", "摇滚", "民谣"];
-const FALLBACK_GRAD =
-  "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const NETEASE_CATS = [
+  "全部",
+  "华语",
+  "欧美",
+  "日语",
+  "电子",
+  "ACG",
+  "游戏",
+  "轻音乐",
+  "摇滚",
+  "民谣",
+];
+const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 export function ExploreView() {
   const navigate = useAppStore((s) => s.navigate);
@@ -120,18 +126,14 @@ export function ExploreView() {
                   <Play className="ml-0.5 h-5 w-5 fill-current" />
                 </button>
               </div>
-              <p className="mt-3 line-clamp-2 text-sm font-semibold text-white/95">
-                {pl.title}
-              </p>
+              <p className="mt-3 line-clamp-2 text-sm font-semibold text-white/95">{pl.title}</p>
               <p className="mt-0.5 text-xs text-white/45">by {pl.creator}</p>
             </div>
           ))}
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-16 text-center">
-          <p className="text-sm font-medium text-white/70">
-            暂未加载到「{selectedCat}」分类歌单
-          </p>
+          <p className="text-sm font-medium text-white/70">暂未加载到「{selectedCat}」分类歌单</p>
           <button
             onClick={() => setReloadNonce((n) => n + 1)}
             className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/12 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20"

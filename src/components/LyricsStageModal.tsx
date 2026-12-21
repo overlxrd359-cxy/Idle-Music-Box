@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ChevronDown,
@@ -19,19 +18,20 @@ import {
   Type,
   X,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
-import { ArtistLinks } from "@/components/ArtistLinks";
 import {
   CrossfadeControlPopover,
   PlayModeButton,
   SleepTimerPopover,
   VolumeControlPopover,
 } from "@/components/PlaybackControlPopovers";
-import { isTauriEnv } from "@/lib/tauri";
-import { findActiveLyricIndex, formatTime } from "@/lib/format";
-import { useAppStore } from "@/stores/useAppStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { findActiveLyricIndex, formatTime } from "@/lib/format";
+import { isTauriEnv } from "@/lib/tauri";
+import { useAppStore } from "@/stores/useAppStore";
 
 function detectIsMac(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -115,10 +115,7 @@ export function LyricsStageModal() {
   useEffect(() => {
     if (!showCrossfade && !showSleepTimer && !showVolume) return;
     const onOutsideClick = (e: MouseEvent) => {
-      if (
-        popoverAreaRef.current &&
-        !popoverAreaRef.current.contains(e.target as Node)
-      ) {
+      if (popoverAreaRef.current && !popoverAreaRef.current.contains(e.target as Node)) {
         setShowCrossfade(false);
         setShowSleepTimer(false);
         setShowVolume(false);
@@ -175,11 +172,7 @@ export function LyricsStageModal() {
         data-tauri-drag-region
         onDoubleClick={handleHeaderDoubleClick}
         className={`flex h-16 shrink-0 items-center justify-between gap-3 ${
-          inTauri && isMac
-            ? "pl-[84px] pr-6"
-            : showWinControls
-              ? "pl-6 pr-2.5"
-              : "px-10"
+          inTauri && isMac ? "pl-[84px] pr-6" : showWinControls ? "pl-6 pr-2.5" : "px-10"
         }`}
       >
         <button
@@ -204,15 +197,12 @@ export function LyricsStageModal() {
                   : "bg-white/8 text-white/65 hover:bg-white/16 hover:text-white"
               }`}
             >
-              <Languages className="h-3.5 w-3.5" />
-              译
+              <Languages className="h-3.5 w-3.5" />译
             </button>
           )}
 
           <button
-            onClick={() =>
-              setFontScale((s) => (s === "sm" ? "md" : s === "md" ? "lg" : "sm"))
-            }
+            onClick={() => setFontScale((s) => (s === "sm" ? "md" : s === "md" ? "lg" : "sm"))}
             title="切换歌词字号"
             className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/8 px-3 py-2 text-xs font-semibold text-white/75 backdrop-blur-md transition hover:bg-white/16 hover:text-white"
           >
@@ -264,11 +254,7 @@ export function LyricsStageModal() {
                 title={isMaximized ? "向下还原" : "最大化"}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
               >
-                {isMaximized ? (
-                  <Copy className="h-3.5 w-3.5" />
-                ) : (
-                  <Square className="h-3 w-3" />
-                )}
+                {isMaximized ? <Copy className="h-3.5 w-3.5" /> : <Square className="h-3 w-3" />}
               </button>
               <button
                 onClick={() => void getCurrentWindow().close()}
@@ -296,8 +282,7 @@ export function LyricsStageModal() {
                   title: q.title,
                   subtitle: q.artist,
                   coverUrl: q.coverUrl || undefined,
-                  coverGradient:
-                    "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)",
+                  coverGradient: "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)",
                   palette: {
                     primary: "#2dd4bf",
                     secondary: "#38bdf8",
@@ -353,11 +338,7 @@ export function LyricsStageModal() {
                   title={isLiked ? "取消红心" : "喜欢这首歌"}
                   className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-rose-400"
                 >
-                  <Heart
-                    className={`h-5 w-5 ${
-                      isLiked ? "fill-rose-500 text-rose-500" : ""
-                    }`}
-                  />
+                  <Heart className={`h-5 w-5 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
                 </button>
                 {isPersonalFm && (
                   <button
@@ -440,10 +421,7 @@ export function LyricsStageModal() {
             </div>
 
             {/* Playback Utility Controls: Play Mode + Crossfade + Volume + Queue */}
-            <div
-              ref={popoverAreaRef}
-              className="mt-4 flex items-center justify-center gap-2"
-            >
+            <div ref={popoverAreaRef} className="mt-4 flex items-center justify-center gap-2">
               <PlayModeButton playMode={playMode} onCycle={cyclePlayMode} />
 
               <SleepTimerPopover
@@ -521,15 +499,11 @@ export function LyricsStageModal() {
                       : "text-white/70 opacity-30 blur-[0.4px] hover:opacity-75 hover:blur-0"
                   }`}
                 >
-                  <p
-                    className={`${lyricFontClass} font-extrabold leading-snug tracking-tight`}
-                  >
+                  <p className={`${lyricFontClass} font-extrabold leading-snug tracking-tight`}>
                     {line.text}
                   </p>
                   {showTranslation && line.subText && (
-                    <p className="mt-1.5 text-sm font-medium text-white/60">
-                      {line.subText}
-                    </p>
+                    <p className="mt-1.5 text-sm font-medium text-white/60">{line.subText}</p>
                   )}
                 </button>
               );
