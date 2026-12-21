@@ -149,7 +149,7 @@ export function Coverflow3D({
               }}
             >
               <div
-                className={`relative ${cardSize} rounded-2xl`}
+                className={`relative ${cardSize} overflow-hidden rounded-2xl`}
                 style={{
                   boxShadow:
                     offset === 0
@@ -164,7 +164,7 @@ export function Coverflow3D({
                   subtitle={item.subtitle}
                   size={compact ? "md" : "lg"}
                   rounded="rounded-2xl"
-                  ambientShadow={offset === 0}
+                  ambientShadow={false}
                   className="h-full w-full"
                 />
 

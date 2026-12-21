@@ -62,11 +62,11 @@ export function CoverArt({
             alt=""
             aria-hidden="true"
             loading="lazy"
-            className={`pointer-events-none absolute inset-1 h-full w-full translate-y-2.5 scale-[0.94] object-cover opacity-50 blur-xl transition-all duration-300 group-hover:translate-y-3 group-hover:opacity-75 ${rounded}`}
+            className={`pointer-events-none absolute inset-2 translate-y-2 scale-[0.94] object-cover opacity-50 blur-xl transition-all duration-300 group-hover:translate-y-2.5 group-hover:opacity-75 ${rounded}`}
           />
         ) : (
           <div
-            className={`pointer-events-none absolute inset-1 translate-y-2.5 scale-[0.94] opacity-45 blur-xl transition-all duration-300 group-hover:translate-y-3 group-hover:opacity-70 ${rounded}`}
+            className={`pointer-events-none absolute inset-2 translate-y-2 scale-[0.94] opacity-45 blur-xl transition-all duration-300 group-hover:translate-y-2.5 group-hover:opacity-70 ${rounded}`}
             style={{ background: gradient }}
           />
         ))}
