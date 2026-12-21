@@ -8,8 +8,10 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
+  Speaker,
   Trash2,
   Upload,
   X,
@@ -26,11 +28,20 @@ import {
   type WallpaperInfoDto,
 } from "@/lib/tauri";
 import { parseAppError } from "@/lib/errors";
+import {
+  DEFAULT_GLOBAL_SHORTCUTS,
+  formatShortcutLabel,
+  keyboardEventToShortcut,
+} from "@/lib/shortcuts";
 import { useAppStore } from "@/stores/useAppStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useToastStore } from "@/stores/useToastStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 import type { AudioQualityLevel, ThemePreset } from "@/types/music";
+import type {
+  AudioOutputDeviceDto,
+  GlobalShortcutsDto,
+} from "@/types/player";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -59,7 +70,21 @@ const DEFAULT_SETTINGS: AppSettingsDto = {
   wallpaperBlur: 8.0,
   wallpaperAccent: null,
   lastSeenVersion: null,
+  audioOutputDevice: null,
+  systemMediaControls: true,
+  shortcuts: DEFAULT_GLOBAL_SHORTCUTS,
 };
+
+const SHORTCUT_ITEMS: Array<{
+  key: keyof GlobalShortcutsDto;
+  label: string;
+  hint: string;
+}> = [
+  { key: "playPause", label: "播放 / 暂停", hint: "硬件媒体播放键始终生效" },
+  { key: "nextTrack", label: "下一首 (Crossfade)", hint: "硬件下一曲键始终生效" },
+  { key: "prevTrack", label: "上一首", hint: "硬件上一曲键始终生效" },
+  { key: "toggleStealth", label: "一键潜行 / 唤出窗口", hint: "全屏游戏内一键切出/收起" },
+];
 
 const THEME_PRESETS: Array<{
   key: ThemePreset;
@@ -158,6 +183,10 @@ export function SettingsModal() {
   const [settings, setSettings] = useState<AppSettingsDto>(DEFAULT_SETTINGS);
   const [platform, setPlatform] = useState<PlatformInfoDto | null>(null);
   const [cache, setCache] = useState<CacheStatsDto | null>(null);
+  const [audioDevices, setAudioDevices] = useState<AudioOutputDeviceDto[]>([]);
+  const [recordingShortcut, setRecordingShortcut] = useState<
+    keyof GlobalShortcutsDto | null
+  >(null);
   const [wallpaperInfo, setWallpaperInfo] = useState<WallpaperInfoDto | null>(
     null,
   );
@@ -170,7 +199,14 @@ export function SettingsModal() {
     if (!isOpen || !isTauriEnv()) return;
     void Promise.all([
       settingsApi.getSettings().then((cfg) => {
-        setSettings(cfg);
+        setSettings({
+          ...DEFAULT_SETTINGS,
+          ...cfg,
+          shortcuts: {
+            ...DEFAULT_GLOBAL_SHORTCUTS,
+            ...(cfg.shortcuts ?? {}),
+          },
+        });
         setAuroraAudioReactive(Boolean(cfg.auroraAudioReactive));
         if (cfg.themePreset) setThemePreset(cfg.themePreset as ThemePreset);
         if (cfg.audioQuality) {
@@ -186,6 +222,7 @@ export function SettingsModal() {
       }),
       settingsApi.getPlatformInfo().then(setPlatform),
       settingsApi.getCacheStats().then(setCache),
+      playerApi.listAudioOutputDevices().then(setAudioDevices),
       neteaseApi.getCustomApiBase().then((v) => setCustomApi(v ?? "")),
       wallpaperApi.getWallpaper().then((wp) => {
         setWallpaperInfo(wp);
@@ -206,16 +243,60 @@ export function SettingsModal() {
     showToast,
   ]);
 
+  useEffect(() => {
+    if (!recordingShortcut) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        setRecordingShortcut(null);
+        return;
+      }
+      const combo = keyboardEventToShortcut(e);
+      if (!combo) return;
+
+      const targetKey = recordingShortcut;
+      setRecordingShortcut(null);
+      const prevSettings = settings;
+      const nextSettings: AppSettingsDto = {
+        ...settings,
+        shortcuts: {
+          ...settings.shortcuts,
+          [targetKey]: combo,
+        },
+      };
+      setSettings(nextSettings);
+      if (isTauriEnv()) {
+        void settingsApi
+          .saveSettings(nextSettings)
+          .then((saved) => {
+            setSettings(saved);
+            setSavedToast(true);
+            window.setTimeout(() => setSavedToast(false), 1200);
+          })
+          .catch((err) => {
+            setSettings(prevSettings);
+            showToast(parseAppError(err).message, "error", 4000);
+          });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [recordingShortcut, settings, showToast]);
+
   if (!isOpen) return null;
 
   const persist = async (next: AppSettingsDto) => {
+    const prev = settings;
     setSettings(next);
     if (isTauriEnv()) {
       try {
-        await settingsApi.saveSettings(next);
+        const saved = await settingsApi.saveSettings(next);
+        setSettings(saved);
         setSavedToast(true);
         window.setTimeout(() => setSavedToast(false), 1200);
       } catch (err) {
+        setSettings(prev);
         showToast(parseAppError(err).message, "error");
       }
     }
@@ -686,34 +767,142 @@ export function SettingsModal() {
             </div>
           </section>
 
-          {/* 2. Global Shortcuts */}
+          {/* 2. Customizable Global Shortcuts */}
           <section className="space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-sky-300 uppercase">
-              <Keyboard className="h-4 w-4" />
-              游戏内免切屏全局快捷键（潜行模式同样生效）
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-sky-300 uppercase">
+                <Keyboard className="h-4 w-4" />
+                自定义全局快捷键（全屏游戏 / 潜行模式均生效）
+              </div>
+              <button
+                onClick={() => {
+                  setRecordingShortcut(null);
+                  void persist({
+                    ...settings,
+                    shortcuts: DEFAULT_GLOBAL_SHORTCUTS,
+                  });
+                }}
+                className="flex cursor-pointer items-center gap-1 rounded-lg bg-white/8 px-2 py-1 text-[11px] font-medium text-white/70 transition hover:bg-white/15 hover:text-white"
+              >
+                <RotateCcw className="h-3 w-3" />
+                恢复默认
+              </button>
             </div>
-            <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white/5 p-4 text-xs">
-              {[
-                { label: "播放 / 暂停", keys: "Alt + Shift + P / 媒体键" },
-                { label: "下一首 (Crossfade)", keys: "Alt + Shift + → / 媒体键" },
-                { label: "上一首", keys: "Alt + Shift + ← / 媒体键" },
-                { label: "一键潜行 / 唤出窗口", keys: "Alt + Shift + H" },
-              ].map((sc) => (
-                <div key={sc.label} className="flex flex-col gap-0.5">
-                  <span className="text-white/50">{sc.label}</span>
-                  <span className="font-mono font-semibold text-white/90">
-                    {sc.keys}
-                  </span>
-                </div>
-              ))}
+            <div className="grid grid-cols-1 gap-2 rounded-2xl bg-white/5 p-4 text-xs sm:grid-cols-2">
+              {SHORTCUT_ITEMS.map((sc) => {
+                const isRecording = recordingShortcut === sc.key;
+                const combo =
+                  settings.shortcuts?.[sc.key] ?? DEFAULT_GLOBAL_SHORTCUTS[sc.key];
+                return (
+                  <div
+                    key={sc.key}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-3 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-white/90">{sc.label}</p>
+                      <p className="truncate text-[10px] text-white/40">
+                        {sc.hint}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() =>
+                        setRecordingShortcut(isRecording ? null : sc.key)
+                      }
+                      className={`shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-semibold transition ${
+                        isRecording
+                          ? "animate-pulse bg-sky-400/25 text-sky-200 ring-1 ring-sky-300/60"
+                          : "bg-white/10 text-white/90 hover:bg-white/18"
+                      }`}
+                      title="点击后按下新组合键（Esc 取消）"
+                    >
+                      {isRecording ? "请按组合键..." : formatShortcutLabel(combo)}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </section>
 
-          {/* 3. Audio Quality, Cache & Crossfade */}
+          {/* 3. Audio Output, System Media Controls, Quality & Cache */}
           <section className="space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-indigo-300 uppercase">
               <HardDrive className="h-4 w-4" />
-              音质偏好、缓存与连播
+              音频输出、音质偏好与缓存
+            </div>
+
+            {/* Audio Output Device Selector + Auto-Reconnect */}
+            <div className="space-y-2 rounded-2xl bg-white/5 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Speaker className="h-4 w-4 text-indigo-300" />
+                  <div>
+                    <p className="font-semibold text-white">音频输出设备（拔插自动重连）</p>
+                    <p className="text-[11px] text-white/45">
+                      支持指定扬声器 / 蓝牙耳机 / 外置声卡，拔出设备时自动平滑切回默认输出
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    if (!isTauriEnv()) return;
+                    void playerApi
+                      .listAudioOutputDevices()
+                      .then((list) => {
+                        setAudioDevices(list);
+                        showToast(`已刷新 ${list.length} 个音频输出设备`, "info");
+                      })
+                      .catch((err) =>
+                        showToast(parseAppError(err).message, "error"),
+                      );
+                  }}
+                  className="shrink-0 cursor-pointer rounded-lg bg-white/10 p-1.5 text-white/75 transition hover:bg-white/18 hover:text-white"
+                  title="刷新音频设备列表"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <select
+                value={settings.audioOutputDevice ?? ""}
+                onChange={(e) => {
+                  const val = e.target.value.trim();
+                  void persist({
+                    ...settings,
+                    audioOutputDevice: val ? val : null,
+                  });
+                }}
+                className="w-full cursor-pointer rounded-xl border border-white/10 bg-slate-900/90 px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none"
+              >
+                <option value="">跟随系统默认输出</option>
+                {audioDevices.map((dev) => (
+                  <option key={dev.name} value={dev.name}>
+                    {dev.name}
+                    {dev.isDefault ? "（系统默认）" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* OS Media Controls (Windows SMTC / macOS Now Playing) */}
+            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
+              <div>
+                <p className="font-semibold text-white">
+                  系统媒体控制中心（Windows SMTC / macOS 正在播放）
+                </p>
+                <p className="text-xs text-white/50">
+                  在系统任务栏、锁屏与 Xbox Game Bar 展示当前曲目并响应切歌（关闭即停止广播）
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.systemMediaControls}
+                onChange={(e) =>
+                  void persist({
+                    ...settings,
+                    systemMediaControls: e.target.checked,
+                  })
+                }
+                className="h-4 w-4 cursor-pointer accent-teal-400"
+              />
             </div>
 
             <div className="space-y-2 rounded-2xl bg-white/5 p-4">

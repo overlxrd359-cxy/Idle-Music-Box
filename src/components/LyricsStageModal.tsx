@@ -15,6 +15,7 @@ import {
   SkipBack,
   SkipForward,
   Square,
+  ThumbsDown,
   Type,
   X,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { ArtistLinks } from "@/components/ArtistLinks";
 import {
   CrossfadeControlPopover,
   PlayModeButton,
+  SleepTimerPopover,
   VolumeControlPopover,
 } from "@/components/PlaybackControlPopovers";
 import { isTauriEnv } from "@/lib/tauri";
@@ -52,6 +54,9 @@ export function LyricsStageModal() {
     volume,
     crossfadeSecs,
     playMode,
+    sleepTimerMode,
+    sleepTimerRemainingSecs,
+    isPersonalFm,
     rustQueue,
     togglePlay,
     next,
@@ -60,6 +65,8 @@ export function LyricsStageModal() {
     setVolume,
     setCrossfade,
     cyclePlayMode,
+    setSleepTimer,
+    fmTrashCurrent,
     playRustIndex,
     toggleCurrentLike,
     enterStealthMode,
@@ -70,6 +77,7 @@ export function LyricsStageModal() {
   const [fontScale, setFontScale] = useState<"sm" | "md" | "lg">("md");
   const [draggingPos, setDraggingPos] = useState<number | null>(null);
   const [showCrossfade, setShowCrossfade] = useState(false);
+  const [showSleepTimer, setShowSleepTimer] = useState(false);
   const [showVolume, setShowVolume] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
 
@@ -105,23 +113,25 @@ export function LyricsStageModal() {
 
   // Close popovers when clicking outside or closing modal
   useEffect(() => {
-    if (!showCrossfade && !showVolume) return;
+    if (!showCrossfade && !showSleepTimer && !showVolume) return;
     const onOutsideClick = (e: MouseEvent) => {
       if (
         popoverAreaRef.current &&
         !popoverAreaRef.current.contains(e.target as Node)
       ) {
         setShowCrossfade(false);
+        setShowSleepTimer(false);
         setShowVolume(false);
       }
     };
     window.addEventListener("mousedown", onOutsideClick);
     return () => window.removeEventListener("mousedown", onOutsideClick);
-  }, [showCrossfade, showVolume]);
+  }, [showCrossfade, showSleepTimer, showVolume]);
 
   useEffect(() => {
     if (!isLyricsOpen) {
       setShowCrossfade(false);
+      setShowSleepTimer(false);
       setShowVolume(false);
     }
   }, [isLyricsOpen]);
@@ -349,6 +359,15 @@ export function LyricsStageModal() {
                     }`}
                   />
                 </button>
+                {isPersonalFm && (
+                  <button
+                    onClick={() => void fmTrashCurrent()}
+                    title="不喜欢（移入私人 FM 垃圾桶并切下一首）"
+                    className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-amber-300"
+                  >
+                    <ThumbsDown className="h-5 w-5" />
+                  </button>
+                )}
                 <button
                   onClick={() => openAddToPlaylist(currentTrack)}
                   title="添加到收藏歌单"
@@ -427,12 +446,26 @@ export function LyricsStageModal() {
             >
               <PlayModeButton playMode={playMode} onCycle={cyclePlayMode} />
 
+              <SleepTimerPopover
+                mode={sleepTimerMode}
+                remainingSecs={sleepTimerRemainingSecs}
+                onSelect={(mode, mins) => void setSleepTimer(mode, mins)}
+                isOpen={showSleepTimer}
+                align="center"
+                onToggle={() => {
+                  setShowCrossfade(false);
+                  setShowVolume(false);
+                  setShowSleepTimer((v) => !v);
+                }}
+              />
+
               <CrossfadeControlPopover
                 crossfadeSecs={crossfadeSecs}
                 onChange={setCrossfade}
                 isOpen={showCrossfade}
                 align="center"
                 onToggle={() => {
+                  setShowSleepTimer(false);
                   setShowVolume(false);
                   setShowCrossfade((v) => !v);
                 }}
@@ -444,6 +477,7 @@ export function LyricsStageModal() {
                 isOpen={showVolume}
                 onToggle={() => {
                   setShowCrossfade(false);
+                  setShowSleepTimer(false);
                   setShowVolume((v) => !v);
                 }}
               />

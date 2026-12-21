@@ -12,6 +12,7 @@ import type {
   PlayerSnapshot,
   PlayMode,
   ScrobbleStatus,
+  SleepTimerMode,
 } from "@/types/player";
 
 interface PlayerStore {
@@ -19,6 +20,7 @@ interface PlayerStore {
   energy: AudioEnergy;
   error: string | null;
   hydrated: boolean;
+  localCoverCache: Record<string, string | null>;
   init: () => Promise<() => void>;
   pickAndAddFiles: () => Promise<void>;
   playNeteaseQueue: (
@@ -26,6 +28,16 @@ interface PlayerStore {
     startIndex: number,
     sourceId?: number | null,
   ) => Promise<void>;
+  playPersonalFm: (
+    tracks: NeteaseTrackDto[],
+    startIndex: number,
+  ) => Promise<void>;
+  fmTrashCurrent: () => Promise<void>;
+  setSleepTimer: (
+    mode: SleepTimerMode,
+    minutes?: number | null,
+  ) => Promise<void>;
+  loadLocalCover: (path: string) => Promise<void>;
   playNextNetease: (
     track: NeteaseTrackDto,
     sourceId?: number | null,
@@ -65,6 +77,9 @@ const DEFAULT_SNAPSHOT: PlayerSnapshot = {
     lastTrackTitle: null,
     lastSyncedAtMs: null,
   },
+  sleepTimerMode: "off",
+  sleepTimerRemainingSecs: null,
+  isPersonalFm: false,
 };
 
 const MODE_ORDER: PlayMode[] = ["repeatAll", "sequence", "repeatOne", "shuffle"];
@@ -101,6 +116,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   energy: { bass: 0, rms: 0, peak: 0 },
   error: null,
   hydrated: false,
+  localCoverCache: {},
 
   init: async () => {
     if (!isTauriEnv()) {
@@ -125,6 +141,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
           isPlaying: e.payload.isPlaying,
           positionSecs: e.payload.positionSecs,
           durationSecs: e.payload.durationSecs,
+          sleepTimerMode: e.payload.sleepTimerMode,
+          sleepTimerRemainingSecs: e.payload.sleepTimerRemainingSecs,
         },
       }));
     });
@@ -134,6 +152,9 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     const unlistenError = await listen<string>("player://error", (e) => {
       set({ error: e.payload });
       useToastStore.getState().showToast(e.payload, "error", 3800);
+    });
+    const unlistenNotice = await listen<string>("player://notice", (e) => {
+      useToastStore.getState().showToast(e.payload, "info", 3200);
     });
     const unlistenScrobble = await listen<ScrobbleStatus>(
       "player://scrobble",
@@ -149,6 +170,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       unlistenTick();
       unlistenEnergy();
       unlistenError();
+      unlistenNotice();
       unlistenScrobble();
     };
   },
@@ -164,6 +186,51 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     if (!isTauriEnv() || tracks.length === 0) return;
     const snap = await playerApi.playNeteaseQueue(tracks, startIndex, sourceId);
     set({ snapshot: snap, error: null });
+  },
+
+  playPersonalFm: async (tracks, startIndex) => {
+    if (!isTauriEnv() || tracks.length === 0) return;
+    const snap = await playerApi.playPersonalFm(tracks, startIndex);
+    set({ snapshot: snap, error: null });
+  },
+
+  fmTrashCurrent: async () => {
+    if (!isTauriEnv()) return;
+    const snap = await playerApi.fmTrashCurrent();
+    set({ snapshot: snap, error: null });
+    useToastStore.getState().showToast("已移入私人 FM 垃圾桶并切下一首", "info");
+  },
+
+  setSleepTimer: async (mode, minutes) => {
+    if (!isTauriEnv()) return;
+    const snap = await playerApi.setSleepTimer(mode, minutes ?? null);
+    set({ snapshot: snap });
+    if (mode === "off") {
+      useToastStore.getState().showToast("已关闭睡眠定时器", "info");
+    } else if (mode === "afterTrack") {
+      useToastStore.getState().showToast("已设置：播完本曲后自动暂停", "success");
+    } else if (minutes) {
+      useToastStore
+        .getState()
+        .showToast(`已开启睡眠定时器：${minutes} 分钟后淡出暂停`, "success");
+    }
+  },
+
+  loadLocalCover: async (path) => {
+    if (!isTauriEnv() || !path) return;
+    if (path in get().localCoverCache) return;
+    // Mark in-flight with null to prevent duplicate probes
+    set((s) => ({
+      localCoverCache: { ...s.localCoverCache, [path]: null },
+    }));
+    try {
+      const dataUrl = await playerApi.getLocalTrackCover(path);
+      set((s) => ({
+        localCoverCache: { ...s.localCoverCache, [path]: dataUrl },
+      }));
+    } catch {
+      // ignore cover decode failures cleanly
+    }
   },
 
   playNextNetease: async (track, sourceId) => {

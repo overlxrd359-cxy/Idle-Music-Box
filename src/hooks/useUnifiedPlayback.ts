@@ -24,6 +24,11 @@ export function useUnifiedPlayback() {
   const rustCycleMode = usePlayerStore((s) => s.cyclePlayMode);
   const rustPlayIndex = usePlayerStore((s) => s.playIndex);
   const rustPlayNeteaseQueue = usePlayerStore((s) => s.playNeteaseQueue);
+  const rustPlayPersonalFm = usePlayerStore((s) => s.playPersonalFm);
+  const rustFmTrashCurrent = usePlayerStore((s) => s.fmTrashCurrent);
+  const rustSetSleepTimer = usePlayerStore((s) => s.setSleepTimer);
+  const localCoverCache = usePlayerStore((s) => s.localCoverCache);
+  const loadLocalCover = usePlayerStore((s) => s.loadLocalCover);
   const rustPlayNextNetease = usePlayerStore((s) => s.playNextNetease);
   const rustEnqueueNetease = usePlayerStore((s) => s.enqueueNetease);
   const rustRemoveFromQueue = usePlayerStore((s) => s.removeFromQueue);
@@ -39,6 +44,10 @@ export function useUnifiedPlayback() {
 
   const usingRust = rustSnap.currentTrack !== null;
   const activeNcmId = rustSnap.currentTrack?.neteaseId ?? null;
+  const activeLocalPath =
+    rustSnap.currentTrack && !rustSnap.currentTrack.neteaseId
+      ? rustSnap.currentTrack.path
+      : null;
 
   // Auto-fetch real bilingual lyrics whenever a NetEase track becomes active
   useEffect(() => {
@@ -46,6 +55,17 @@ export function useUnifiedPlayback() {
       void ncmLoadLyric(activeNcmId);
     }
   }, [activeNcmId, ncmLyricsCache, ncmLoadLyric]);
+
+  // Lazily extract embedded album cover for active local audio file
+  useEffect(() => {
+    if (activeLocalPath && !(activeLocalPath in localCoverCache)) {
+      void loadLocalCover(activeLocalPath);
+    }
+  }, [activeLocalPath, localCoverCache, loadLocalCover]);
+
+  const resolvedCoverUrl =
+    rustSnap.currentTrack?.coverUrl ||
+    (activeLocalPath ? localCoverCache[activeLocalPath] ?? undefined : undefined);
 
   const currentTrack: MusicTrack | null = rustSnap.currentTrack
     ? {
@@ -55,7 +75,7 @@ export function useUnifiedPlayback() {
         artists: rustSnap.currentTrack.artists,
         album: rustSnap.currentTrack.album || "本地音频",
         albumId: rustSnap.currentTrack.albumId || undefined,
-        coverUrl: rustSnap.currentTrack.coverUrl || undefined,
+        coverUrl: resolvedCoverUrl || undefined,
         durationSecs:
           rustSnap.durationSecs || rustSnap.currentTrack.durationSecs,
         coverGradient: DEFAULT_GRADIENT,
@@ -96,6 +116,10 @@ export function useUnifiedPlayback() {
     void rustPlayNeteaseQueue(tracks, startIndex, sourceId);
   };
 
+  const playPersonalFm = (tracks: NeteaseTrackDto[], startIndex: number) => {
+    void rustPlayPersonalFm(tracks, startIndex);
+  };
+
   const playNextNetease = (track: NeteaseTrackDto, sourceId?: number | null) => {
     void rustPlayNextNetease(track, sourceId);
   };
@@ -134,10 +158,16 @@ export function useUnifiedPlayback() {
     error: rustError,
     stealthCount: rustSnap.stealthCount,
     scrobbleStatus: rustSnap.scrobbleStatus,
+    sleepTimerMode: rustSnap.sleepTimerMode,
+    sleepTimerRemainingSecs: rustSnap.sleepTimerRemainingSecs,
+    isPersonalFm: rustSnap.isPersonalFm,
     rustQueue: rustSnap.queue,
     rustCurrentIndex: rustSnap.currentIndex,
     playTrack,
     playNeteaseTracks,
+    playPersonalFm,
+    fmTrashCurrent: rustFmTrashCurrent,
+    setSleepTimer: rustSetSleepTimer,
     playNextNetease,
     enqueueNetease,
     removeFromQueue: rustRemoveFromQueue,

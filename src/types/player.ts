@@ -1,5 +1,19 @@
 export type PlayMode = "sequence" | "repeatAll" | "repeatOne" | "shuffle";
 
+export type SleepTimerMode = "off" | "countdown" | "afterTrack";
+
+export interface AudioOutputDeviceDto {
+  name: string;
+  isDefault: boolean;
+}
+
+export interface GlobalShortcutsDto {
+  playPause: string;
+  nextTrack: string;
+  prevTrack: string;
+  toggleStealth: string;
+}
+
 export interface ScrobbleStatus {
   syncedCount: number;
   syncedSecs: number;
@@ -42,6 +56,9 @@ export interface PlayerSnapshot {
   playMode: PlayMode;
   stealthCount: number;
   scrobbleStatus: ScrobbleStatus;
+  sleepTimerMode: SleepTimerMode;
+  sleepTimerRemainingSecs: number | null;
+  isPersonalFm: boolean;
 }
 
 export interface AudioEnergy {
@@ -54,4 +71,6 @@ export interface PlayerProgressTick {
   isPlaying: boolean;
   positionSecs: number;
   durationSecs: number;
+  sleepTimerMode: SleepTimerMode;
+  sleepTimerRemainingSecs: number | null;
 }

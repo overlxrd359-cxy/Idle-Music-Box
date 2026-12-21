@@ -1,6 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { PlayerSnapshot, PlayMode, ScrobbleStatus } from "@/types/player";
+import type {
+  AudioOutputDeviceDto,
+  GlobalShortcutsDto,
+  PlayerSnapshot,
+  PlayMode,
+  ScrobbleStatus,
+  SleepTimerMode,
+} from "@/types/player";
 
 export interface NeteaseUser {
   userId: number;
@@ -118,6 +125,9 @@ export interface AppSettingsDto {
   wallpaperBlur: number;
   wallpaperAccent: string | null;
   lastSeenVersion: string | null;
+  audioOutputDevice: string | null;
+  systemMediaControls: boolean;
+  shortcuts: GlobalShortcutsDto;
   autoCheckUpdates: boolean;
   lastUpdateCheckMs: number;
 }
@@ -189,6 +199,21 @@ export const playerApi = {
       startIndex,
       sourceId: sourceId ?? null,
     }),
+  playPersonalFm: (tracks: NeteaseTrackDto[], startIndex: number) =>
+    invoke<PlayerSnapshot>("play_personal_fm", {
+      tracks,
+      startIndex,
+    }),
+  fmTrashCurrent: () => invoke<PlayerSnapshot>("fm_trash_current"),
+  setSleepTimer: (mode: SleepTimerMode, minutes?: number | null) =>
+    invoke<PlayerSnapshot>("set_sleep_timer", {
+      mode,
+      minutes: minutes ?? null,
+    }),
+  listAudioOutputDevices: () =>
+    invoke<AudioOutputDeviceDto[]>("list_audio_output_devices"),
+  getLocalTrackCover: (path: string) =>
+    invoke<string | null>("get_local_track_cover", { path }),
   playNextNetease: (track: NeteaseTrackDto, sourceId?: number | null) =>
     invoke<PlayerSnapshot>("play_next_netease", {
       track,

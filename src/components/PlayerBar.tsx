@@ -9,12 +9,14 @@ import {
   Play,
   SkipBack,
   SkipForward,
+  ThumbsDown,
 } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import {
   CrossfadeControlPopover,
   PlayModeButton,
+  SleepTimerPopover,
   VolumeControlPopover,
 } from "@/components/PlaybackControlPopovers";
 import { useAppStore } from "@/stores/useAppStore";
@@ -38,6 +40,9 @@ export function PlayerBar() {
     playMode,
     usingRust,
     scrobbleStatus,
+    sleepTimerMode,
+    sleepTimerRemainingSecs,
+    isPersonalFm,
     togglePlay,
     next,
     prev,
@@ -45,6 +50,8 @@ export function PlayerBar() {
     setVolume,
     setCrossfade,
     cyclePlayMode,
+    setSleepTimer,
+    fmTrashCurrent,
     toggleCurrentLike,
     enterStealthMode,
   } = useUnifiedPlayback();
@@ -52,23 +59,26 @@ export function PlayerBar() {
   const [draggingPos, setDraggingPos] = useState<number | null>(null);
   const [hoverPercent, setHoverPercent] = useState<number | null>(null);
   const [showCrossfade, setShowCrossfade] = useState(false);
+  const [showSleepTimer, setShowSleepTimer] = useState(false);
   const [showVolume, setShowVolume] = useState(false);
   const popoverAreaRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!showCrossfade && !showVolume) return;
+    if (!showCrossfade && !showSleepTimer && !showVolume) return;
     const onOutsideClick = (e: MouseEvent) => {
       if (
         popoverAreaRef.current &&
         !popoverAreaRef.current.contains(e.target as Node)
       ) {
         setShowCrossfade(false);
+        setShowSleepTimer(false);
         setShowVolume(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setShowCrossfade(false);
+        setShowSleepTimer(false);
         setShowVolume(false);
       }
     };
@@ -78,7 +88,7 @@ export function PlayerBar() {
       window.removeEventListener("mousedown", onOutsideClick);
       window.removeEventListener("keydown", onKey);
     };
-  }, [showCrossfade, showVolume]);
+  }, [showCrossfade, showSleepTimer, showVolume]);
 
   const displayPos = draggingPos ?? positionSecs;
   const progressPct = Math.min(100, Math.max(0, (displayPos / durationSecs) * 100));
@@ -207,6 +217,15 @@ export function PlayerBar() {
                   }`}
                 />
               </button>
+              {isPersonalFm && (
+                <button
+                  onClick={() => void fmTrashCurrent()}
+                  title="不喜欢（移入私人 FM 垃圾桶并切下一首）"
+                  className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-amber-300"
+                >
+                  <ThumbsDown className="h-4 w-4" />
+                </button>
+              )}
               <button
                 onClick={() => openAddToPlaylist(currentTrack)}
                 title="添加到收藏歌单"
@@ -284,11 +303,24 @@ export function PlayerBar() {
             </span>
           </div>
 
+          <SleepTimerPopover
+            mode={sleepTimerMode}
+            remainingSecs={sleepTimerRemainingSecs}
+            onSelect={(mode, mins) => void setSleepTimer(mode, mins)}
+            isOpen={showSleepTimer}
+            onToggle={() => {
+              setShowCrossfade(false);
+              setShowVolume(false);
+              setShowSleepTimer((v) => !v);
+            }}
+          />
+
           <CrossfadeControlPopover
             crossfadeSecs={crossfadeSecs}
             onChange={setCrossfade}
             isOpen={showCrossfade}
             onToggle={() => {
+              setShowSleepTimer(false);
               setShowVolume(false);
               setShowCrossfade((v) => !v);
             }}
@@ -312,6 +344,7 @@ export function PlayerBar() {
             isOpen={showVolume}
             onToggle={() => {
               setShowCrossfade(false);
+              setShowSleepTimer(false);
               setShowVolume((v) => !v);
             }}
           />

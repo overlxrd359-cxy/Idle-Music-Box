@@ -19,10 +19,16 @@ describe("releaseHighlights", () => {
     expect(shouldShowWhatsNew("", null)).toBe(false);
   });
 
-  it("returns bundled highlights for 1.3.0 and graceful fallback for unknown versions", () => {
-    const known = getHighlightsForVersion("v1.3.0");
-    expect(known.version).toBe("1.3.0");
-    expect(known.items.length).toBeGreaterThanOrEqual(3);
+  it("returns bundled highlights for 1.3.1 & 1.3.0 and graceful fallback for unknown versions", () => {
+    const latest = getHighlightsForVersion("v1.3.1");
+    expect(latest.version).toBe("1.3.1");
+    expect(latest.items.length).toBeGreaterThanOrEqual(3);
+
+    const prev = getHighlightsForVersion("v1.3.0");
+    expect(prev.version).toBe("1.3.0");
+    expect(prev.items.length).toBeGreaterThanOrEqual(3);
+
+    expect(shouldShowWhatsNew("1.3.1", "1.3.0")).toBe(true);
 
     const fallback = getHighlightsForVersion("1.4.0");
     expect(fallback.version).toBe("1.4.0");

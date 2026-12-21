@@ -46,7 +46,8 @@ export function HomeView() {
   const refreshFm = useNeteaseStore((s) => s.refreshPersonalFm);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
 
-  const { playNeteaseTracks, pickLocalFiles } = useUnifiedPlayback();
+  const { playNeteaseTracks, playPersonalFm, pickLocalFiles } =
+    useUnifiedPlayback();
 
   const [fmIndex, setFmIndex] = useState(0);
   const [showCoverflow, setShowCoverflow] = useState(false);
@@ -178,10 +179,10 @@ export function HomeView() {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() =>
-                          playNeteaseTracks(ncmFm, fmIndex % ncmFm.length, null)
+                          playPersonalFm(ncmFm, fmIndex % ncmFm.length)
                         }
                         className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 transition hover:scale-105"
-                        title="播放私人 FM"
+                        title="播放私人 FM（支持自动续杯与垃圾桶反馈）"
                       >
                         <Play className="ml-0.5 h-4 w-4 fill-current" />
                       </button>

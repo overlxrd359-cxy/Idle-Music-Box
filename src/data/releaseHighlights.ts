@@ -12,6 +12,37 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.3.1": {
+    version: "1.3.1",
+    headline: "系统媒体控制、输出设备热切与日常听歌进阶",
+    subtitle: "补齐系统级媒体融合、硬件热插拔容错与高频实用播控，依然保持 ~10–15 MB 极轻潜行体验。",
+    items: [
+      {
+        tag: "系统融合",
+        title: "Windows SMTC & macOS 正在播放集成",
+        description:
+          "当前曲目与封面直连任务栏、锁屏与 Xbox Game Bar 媒体浮窗（潜行销毁窗口后依然常驻有效），设置页附带独立隐私开关随时停播。",
+      },
+      {
+        tag: "音频进阶",
+        title: "输出设备热切换、断连自动重连 & 本地标签解析",
+        description:
+          "可在设置中自由切换耳机/音箱/外置声卡，拔出设备自动平滑回退不中断；导入本地 MP3/FLAC/M4A 自动解析 ID3/Vorbis 歌名歌手专辑并懒加载内嵌封面。",
+      },
+      {
+        tag: "随心播控",
+        title: "自定义全局快捷键 & 潜行级睡眠定时器",
+        description:
+          "全局快捷键支持设置页可视化录制改键与冲突检测；底栏与沉浸歌词页新增睡眠定时器（支持定时淡出或播完本曲暂停，潜行同样生效）。",
+      },
+      {
+        tag: "电台与稳定",
+        title: "私人 FM 自动续杯 / 垃圾桶 & 优雅退出回收",
+        description:
+          "播放私人 FM 快见底时自动续杯，新增「不喜欢/垃圾桶」一键切歌反馈；全后台线程与协程统一接入协作式退出信号。",
+      },
+    ],
+  },
   "1.3.0": {
     version: "1.3.0",
     headline: "主题工坊、无损 FLAC 音质与架构焕新",
@@ -49,10 +80,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.3.0",
-      headline: `已更新至 v${clean || "1.3.0"}`,
+      version: clean || "1.3.1",
+      headline: `已更新至 v${clean || "1.3.1"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.3.0"].items,
+      items: RELEASE_HIGHLIGHTS["1.3.1"].items,
     }
   );
 }
