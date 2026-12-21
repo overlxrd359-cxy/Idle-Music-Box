@@ -1,0 +1,661 @@
+(() => {
+  const I18N = {
+    zh: {
+      pageTitle: "Idle Music Box — 为游戏与专注而生的超轻量极光音乐盒",
+      "nav.showcase": "界面展台",
+      "nav.benchmarks": "潜行性能",
+      "nav.features": "核心特性",
+      "nav.changelog": "更新日志",
+      "nav.guide": "安装指南",
+      "nav.download": "立即下载",
+      "hero.badge": "最新正式版 · {tag} · MIT 开源免费",
+      "hero.title": "打游戏不断歌，<br />后台仅占 12 MB 的极光音乐盒",
+      "hero.subtitle":
+        "纯 Rust 原生直连网易云音乐。打开界面是流动的北极极光、多彩流星雨与 5 套主题工坊；切入游戏自动销毁 WebView 进入潜行模式，仅保留 <strong>~10–15 MB 内存与 0% GPU</strong>，同时持续无损播放与同步听歌时长。",
+      "hero.winBtn": "下载 Windows 版 (.exe)",
+      "hero.macBtn": "下载 macOS 通用版 (.dmg)",
+      "hero.meta":
+        '全球边缘加速直链 · 支持 Windows 10/11 与 macOS (Apple Silicon / Intel) · <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases" target="_blank" rel="noopener">查看全部 Releases</a>',
+      "stats.ram": "潜行模式常驻内存",
+      "stats.gpu": "游戏潜行显卡占用",
+      "stats.audio": "64 KB 流式无损解码",
+      "stats.rust": "纯 Rust 协议与零静默外联",
+      "stage.tabHome": "极光主界面",
+      "stage.tabLyrics": "全屏双语歌词",
+      "stage.tabWorkshop": "5 套主题工坊体验",
+      "themes.aurora": "极光夜空",
+      "themes.obsidian": "黑胶黑曜",
+      "themes.glow": "专辑漫反射",
+      "themes.slate": "磨砂雾灰",
+      "themes.wallpaper": "本地壁纸 DIY",
+      "workshop.artist": "Idle Music Box · 主题工坊实时预览",
+      "workshop.dim": "暗幕压暗度（可读性保护）",
+      "workshop.blur": "背景高斯模糊",
+      "workshop.descDefault": "点击上方切换全部 5 套内置主题，拖动滑块体验自定义壁纸压暗与模糊效果。",
+      "workshop.privacy": "纯 Rust 压缩 ≤1920px · 自动清除 EXIF 隐私信息",
+      "bench.title": "打破「高颜值」与「不卡游戏」的二选一",
+      "bench.subtitle": "点击切换下方运行状态，直观查看销毁 WebView 后系统资源的断崖式释放。",
+      "bench.btnStealth": "👻 潜行 / 游戏模式",
+      "bench.btnInteractive": "🖥️ 亮窗交互模式",
+      "bench.legacyLabel": "主流官方 / Electron 音乐客户端",
+      "bench.idleStealthLabel": "Idle Music Box（潜行模式）",
+      "bench.idleInteractiveLabel": "Idle Music Box（亮窗交互）",
+      "bench.footnote":
+        "* 典型实测区间基于潜行销毁 WebView 后播放本地/缓存音频的常驻内存；可用仓库自带的 <code>scripts/bench-stealth.ps1</code> 与 <code>scripts/bench-stealth.sh</code> 在本机复现 60 秒采样。",
+      "bench.telemetryTitle": "实时进程与内核状态",
+      "bench.rowWebview": "WebView 渲染进程",
+      "bench.valWebviewStealth": "已彻底销毁（0 进程）",
+      "bench.valWebviewInteractive": "单窗渲染（失焦自动 0fps 冻结）",
+      "bench.rowAudio": "Rust 双轨音频核心",
+      "bench.valAudio": "48kHz 无缝连播中",
+      "bench.rowSmtc": "SMTC / Now Playing & 热键",
+      "bench.valSmtc": "常驻响应（不依赖窗体）",
+      "bench.rowSync": "网易云时长同步 & 一起听",
+      "bench.valSync": "后台精准同步不断线",
+      "bench.rowNode": "Node.js 额外子进程",
+      "bench.valNode": "零依赖（纯 Rust 原生）",
+      "feat.title": "小而强悍的每一个核心细节",
+      "feat.subtitle": "没有广告、没有直播、没有臃肿信息流，只保留真正高频打磨过的听歌体验。",
+      "feat.c1Title": "纯 Rust 双轨音频引擎 · 无损 FLAC & 设备热切",
+      "feat.c1Desc":
+        "自研 Symphonia + CPAL + 无锁环形缓冲双轨架构，支持 0ms Gapless 无缝衔接与等功率 Crossfade 过渡。64 KB 流式分块 LRU 缓存消除无损大文件内存尖峰；支持运行中热切换耳机/声卡与拔插断连自动重连，并原生解析本地 MP3/FLAC/M4A 标签与内嵌封面。",
+      "feat.c2Title": "Windows 游戏自动感知潜行",
+      "feat.c2Desc":
+        "自动识别全屏 Direct3D 游戏与自定义进程名单进游戏即潜行；游戏期间主动唤出窗口切歌享有「本局豁免」不再强行踢回，再次点击桌面快捷方式单实例秒级拉回前台。",
+      "feat.c3Title": "Windows SMTC & macOS 正在播放",
+      "feat.c3Desc":
+        "原生融合系统任务栏、锁屏与 Xbox Game Bar 媒体卡片，展示高清封面并响应系统切歌与拖拽进度。Windows 采用零 UI 常驻消息窗口，潜行期间依然有效，且提供独立隐私开关。",
+      "feat.c4Title": "纯 Rust 原生网易云生态（零 Node.js）",
+      "feat.c4Desc":
+        "扫码登录凭证经由 Windows DPAPI / macOS Keychain 加密存储。完整支持每日推荐 30 首、私人 FM（自动续杯 + 垃圾桶反馈）、网易云「一起听」房间同步、双语点词跳转歌词，以及潜行期间持续精准上报的防风控听歌时长同步。",
+      "feat.c5Title": "5 套主题与静态壁纸 DIY",
+      "feat.c5Desc":
+        "极光夜空、黑胶黑曜、专辑漫反射、磨砂雾灰与本地静态壁纸 DIY。自动缩放 ≤1920px、清除 EXIF 隐私并智能提取高可读主色。",
+      "feat.c6Title": "自定义热键 & 睡眠定时",
+      "feat.c6Desc":
+        "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
+      "feat.c7Title": "严格隐私与 MIT 开源",
+      "feat.c7Desc":
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心，配备 57 项前后端自动化单测与双平台 CI 门禁。",
+      "cl.title": "持续打磨的版本演进",
+      "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
+      "cl.latest": "最新",
+      "cl.allReleases": "全部 Release 详情 →",
+      "cl.v131c1Title": "系统媒体控制 & 输出热切",
+      "cl.v131c1i1": "原生接入 Windows SMTC 与 macOS 正在播放，潜行销毁窗口后任务栏/锁屏/Game Bar 依然可用，带独立隐私开关。",
+      "cl.v131c1i2": "支持自由切换扬声器、蓝牙耳机与外置声卡；拔插设备断连自动平滑重连不中断播放。",
+      "cl.v131c1i3": "零新增依赖解析本地 MP3/FLAC/M4A 真实标签（歌名/歌手/专辑）并懒加载内嵌封面。",
+      "cl.v131c2Title": "自定义快捷键 & 睡眠定时",
+      "cl.v131c2i1": "设置页支持可视化录制全局快捷键，自动校验合法性与按键冲突，可一键恢复默认。",
+      "cl.v131c2i2": "底栏与沉浸歌词页新增潜行级睡眠定时器，支持 15/30/45/60/自定义分钟及「播完本曲暂停」。",
+      "cl.v131c2i3": "倒计时最后 3 秒自动柔和淡出并恢复用户原音量，关闭主窗体同样准时触发。",
+      "cl.v131c3Title": "私人 FM 进阶 & 优雅退出",
+      "cl.v131c3i1": "私人 FM 进入专属电台队列，即将播完时后台自动续杯（潜行同样持续续播）。",
+      "cl.v131c3i2": "新增「不喜欢 / 垃圾桶」一键上报反馈并顺滑切至下一首。",
+      "cl.v131c3i3": "全后台线程统一接入协作式 ShutdownSignal，退出干净回收；自动化单测扩充至 57 项。",
+      "cl.v130c1Title": "5 套主题与静态壁纸 DIY",
+      "cl.v130c1i1": "新增极光夜空、黑胶黑曜、专辑漫反射、磨砂雾灰与本地静态壁纸 DIY 五套视觉主题。",
+      "cl.v130c1i2": "选图后由纯 Rust 自动等比缩放至 ≤1920px 并清除 EXIF 隐私元数据。",
+      "cl.v130c1i3": "64×64 色相桶智能提取深色可读主色，支持暗幕压暗、高斯模糊与手动调色。",
+      "cl.v130c2Title": "流式缓存 + 无损 FLAC / Hi-Res",
+      "cl.v130c2i1": "下载落盘升级为 64 KB 流式分块写入与按音质分键 LRU，彻底消除大文件内存尖峰。",
+      "cl.v130c2i2": "设置页自由切换标准 / 极高 / 无损 FLAC / Hi-Res，账号无权限自动平滑降级。",
+      "cl.v130c3Title": "更新亮点弹窗 & P2 架构重构",
+      "cl.v130c3i1": "新增纯本地「升级后首次启动更新亮点弹窗」，零静默外联，设置页随时重看。",
+      "cl.v130c3i2": "彻底砍掉前端残留 Mock 假状态，引入强类型 AppError、超大模块拆分与一起听显式状态机。",
+      "cl.v122c1Title": "0ms 音量 & 歌词页体验精修",
+      "cl.v122c1i1": "彻底根治 Windows 调音量滑块延迟回弹，采用原子直写 + 0ms 乐观更新。",
+      "cl.v122c1i2": "沉浸歌词页补齐音量/过渡/队列入口与顶栏拖拽，移除封面呼吸缩放，极光律动默认关闭可选。",
+      "cl.v122c2Title": "潜行单实例 & 3D Coverflow",
+      "cl.v122c2i1": "单实例守护：潜行后台时双击桌面快捷方式直接唤回现有窗口不重复多开。",
+      "cl.v122c2i2": "游戏守护新增本局主动唤醒豁免；3D Coverflow 自动跟随切歌并完全拦截页面滚轮穿透。",
+      "cl.v122c3Title": "P0 安全底盘 & CI 门禁",
+      "cl.v122c3i1": "MIT 开源协议，会话凭证升级 Windows DPAPI / macOS Keychain 加密存储。",
+      "cl.v122c3i2": "收紧严格 CSP、真 LRU 并发安全缓存、零 unsafe 音频核心，全面接入双平台 CI 门禁。",
+      "cl.v120c1Title": "无边框一体化顶栏",
+      "cl.v120c1i1": "Windows 去除系统黑框融入极简窗口三键，macOS 原生 Overlay 融合顶栏。",
+      "cl.v120c1i2": "新增弹出式竖向音量滑块、VIP 金冠徽章与系统托盘实时曲目提示。",
+      "cl.v120c2Title": "网易云「一起听」原生直连",
+      "cl.v120c2i1": "纯 Rust 原生 eapi 建房、邀请链接加入与一键接管手机端房间。",
+      "cl.v120c2i2": "潜行打游戏期间不断线，未进房间 0 后台轮询且绝不读取私信。",
+      "cl.v120c3Title": "队列管理与断点续播",
+      "cl.v120c3i1": "高频进度 IPC 减负，支持下一首播放、加入队尾与本地断点续播（可一键隐私清除）。",
+      "guide.title": "上手与无损升级指南",
+      "guide.subtitle": "覆盖安装保留全部数据，一分钟轻松开听。",
+      "guide.g1Title": "🔄 老版本无损升级",
+      "guide.g1Desc":
+        "先在系统托盘右键退出旧版本，直接运行新版安装包覆盖（macOS 拖入「应用程序」替换）即可。<strong>网易云登录态、歌单缓存、主题壁纸与所有快捷键设置都会完整保留。</strong>",
+      "guide.g2Title": "🪟 Windows 首次安装",
+      "guide.g2Desc":
+        "个人开源项目未购买商业 EV 代码签名，首次双击 <code>.exe</code> 如遇到蓝色 SmartScreen 拦截提示，点击「更多信息 → 仍要运行」即可安心安装（源码与 CI 构建全程公开可查）。",
+      "guide.g3Title": "🍎 macOS 首次打开",
+      "guide.g3Desc":
+        "拖入「应用程序」后若系统提示“无法验证开发者 / 已损坏”，打开终端粘贴运行下方命令移除隔离属性即可正常启动：",
+      "guide.copy": "复制",
+      "guide.copied": "已复制 ✓",
+      "cta.title": "准备好释放你的后台内存了吗？",
+      "cta.subtitle": "完全免费、MIT 开源、无广告无捆绑，几秒钟下载即刻开启极光听歌体验。",
+      "cta.win": "下载 Windows 版 (.exe)",
+      "cta.mac": "下载 macOS 通用版 (.dmg)",
+      "footer.tagline": "Idle Music Box · MIT 开源轻量化桌面音乐盒 · 严格遵循用户自身账号权限，零静默遥测",
+      "footer.releases": "全部版本",
+      "footer.issues": "反馈与建议",
+    },
+    en: {
+      pageTitle: "Idle Music Box — Ultra-Lightweight Aurora Music Player for Gaming",
+      "nav.showcase": "Showcase",
+      "nav.benchmarks": "Stealth",
+      "nav.features": "Features",
+      "nav.changelog": "Changelog",
+      "nav.guide": "Install",
+      "nav.download": "Download",
+      "hero.badge": "Latest Release · {tag} · MIT Open Source",
+      "hero.title": "Zero-Lag Gaming Music.<br />~12 MB in Stealth Mode.",
+      "hero.subtitle":
+        "A pure-Rust desktop player for NetEase Cloud Music. Enjoy volumetric Arctic Aurora visuals and 5 themes when open—or automatically destroy the WebView when gaming to run at <strong>~10–15 MB RAM & 0% GPU</strong> with lossless audio and scrobble sync intact.",
+      "hero.winBtn": "Download for Windows (.exe)",
+      "hero.macBtn": "Download for macOS (.dmg)",
+      "hero.meta":
+        'Edge-accelerated direct downloads · Windows 10/11 & macOS (Apple Silicon / Intel) · <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases" target="_blank" rel="noopener">All Releases</a>',
+      "stats.ram": "Stealth Mode RAM",
+      "stats.gpu": "Background GPU Usage",
+      "stats.audio": "64 KB Streaming Lossless",
+      "stats.rust": "Pure Rust · Zero Telemetry",
+      "stage.tabHome": "Aurora Home",
+      "stage.tabLyrics": "Bilingual Lyrics",
+      "stage.tabWorkshop": "Live 5-Theme Workshop",
+      "themes.aurora": "Arctic Aurora",
+      "themes.obsidian": "Vinyl Obsidian",
+      "themes.glow": "Album Glow",
+      "themes.slate": "Matte Slate",
+      "themes.wallpaper": "Wallpaper DIY",
+      "workshop.artist": "Idle Music Box · Interactive Theme Preview",
+      "workshop.dim": "Scrim Dim (Legibility Guard)",
+      "workshop.blur": "Backdrop Gaussian Blur",
+      "workshop.descDefault": "Switch between all 5 built-in themes above and drag the dim/blur sliders live.",
+      "workshop.privacy": "Pure-Rust ≤1920px resize · Auto EXIF strip",
+      "bench.title": "End the Compromise Between Beauty and FPS",
+      "bench.subtitle": "Toggle between Interactive and Stealth Mode to see WebView destruction reclaim memory instantly.",
+      "bench.btnStealth": "👻 Stealth / Gaming Mode",
+      "bench.btnInteractive": "🖥️ Interactive Window",
+      "bench.legacyLabel": "Official / Electron Music Clients",
+      "bench.idleStealthLabel": "Idle Music Box (Stealth Mode)",
+      "bench.idleInteractiveLabel": "Idle Music Box (Interactive)",
+      "bench.footnote":
+        "* Typical Stealth RSS measured during cached/local playback after destroying the WebView. Reproduce 60s sampling on your own hardware with <code>scripts/bench-stealth.ps1</code> or <code>scripts/bench-stealth.sh</code>.",
+      "bench.telemetryTitle": "Live Process & Engine State",
+      "bench.rowWebview": "WebView Renderer",
+      "bench.valWebviewStealth": "Destroyed (0 processes)",
+      "bench.valWebviewInteractive": "Single window (0fps blur freeze)",
+      "bench.rowAudio": "Rust Dual-Deck Engine",
+      "bench.valAudio": "48kHz Gapless Streaming",
+      "bench.rowSmtc": "SMTC / Now Playing & Hotkeys",
+      "bench.valSmtc": "Active without UI window",
+      "bench.rowSync": "Scrobble & Listen Together",
+      "bench.valSync": "Synced natively in Rust",
+      "bench.rowNode": "Node.js Sidecar Processes",
+      "bench.valNode": "Zero (100% Pure Rust)",
+      "feat.title": "Focused Craft, Zero Bloat",
+      "feat.subtitle": "No ads, no livestreams, no social feeds—just pure, obsessively tuned audio ergonomics.",
+      "feat.c1Title": "Pure-Rust Dual-Deck Audio · Lossless FLAC & Hot-Switch",
+      "feat.c1Desc":
+        "Built on Symphonia + CPAL + lock-free ring buffers with 0ms gapless transitions and equal-power crossfade. 64 KB chunked LRU caching eliminates lossless memory spikes, supports live output device hot-switching with auto-reconnect, and parses local ID3/FLAC/M4A tags & artwork.",
+      "feat.c2Title": "Windows Auto-Stealth Game Guard",
+      "feat.c2Desc":
+        "Detects fullscreen Direct3D games and custom game processes to enter Stealth automatically. Respects manual window wakes for your current session and brings back stealthed windows via single-instance shortcut recall.",
+      "feat.c3Title": "Windows SMTC & macOS Now Playing",
+      "feat.c3Desc":
+        "Integrates seamlessly with the taskbar, lock screen, and Xbox Game Bar with artwork and transport controls. Anchored to a zero-UI message window on Windows so SMTC survives Stealth Mode, with a privacy toggle.",
+      "feat.c4Title": "Native NetEase Ecosystem (Zero Node.js)",
+      "feat.c4Desc":
+        "QR login protected by Windows DPAPI / macOS Keychain. Full support for Daily 30, Personal FM (auto-refill + trash), Listen Together rooms, click-to-seek bilingual lyrics, and Stealth-safe listening-time scrobbling.",
+      "feat.c5Title": "5 Themes & Static Wallpaper DIY",
+      "feat.c5Desc":
+        "Aurora, Vinyl Obsidian, Album Glow, Matte Slate, and local static Wallpaper DIY with pure-Rust ≤1920px resizing, EXIF stripping, and smart contrast-safe accent extraction.",
+      "feat.c6Title": "Custom Hotkeys & Sleep Timer",
+      "feat.c6Desc":
+        "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
+      "feat.c7Title": "Privacy-First & MIT Open Source",
+      "feat.c7Desc":
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, backed by 57 Rust + TypeScript unit tests and dual-OS CI gates.",
+      "cl.title": "Relentless Iteration, Transparent Releases",
+      "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
+      "cl.latest": "Latest",
+      "cl.allReleases": "All Release Notes →",
+      "cl.v131c1Title": "OS Media Controls & Output Hot-Switch",
+      "cl.v131c1i1": "Native Windows SMTC and macOS Now Playing that survive Stealth Mode, with an opt-out privacy toggle.",
+      "cl.v131c1i2": "Hot-switch speakers, Bluetooth headsets, or USB DACs live with automatic disconnect recovery.",
+      "cl.v131c1i3": "Zero-dependency local ID3/Vorbis/MP4 metadata parsing and lazy embedded album art thumbnails.",
+      "cl.v131c2Title": "Custom Shortcuts & Sleep Timer",
+      "cl.v131c2i1": "Interactive global shortcut recorder in Settings with conflict validation and one-click reset.",
+      "cl.v131c2i2": "Stealth-safe sleep timer in PlayerBar & Lyrics Stage (15/30/45/60/custom min or after current track).",
+      "cl.v131c2i3": "Smooth 3-second volume fade-out before pausing and clean restoration of your original volume.",
+      "cl.v131c3Title": "Personal FM & Graceful Shutdown",
+      "cl.v131c3i1": "Automatic background Personal FM queue refill—keeps flowing even in Stealth Mode.",
+      "cl.v131c3i2": "One-click FM Trash button to report dislikes and advance immediately.",
+      "cl.v131c3i3": "Cooperative ShutdownSignal across all background threads plus 57 automated unit tests.",
+      "cl.v130c1Title": "5-Theme Workshop & Wallpaper DIY",
+      "cl.v130c1i1": "Added Aurora, Vinyl Obsidian, Album Glow, Matte Slate, and Local Static Wallpaper DIY.",
+      "cl.v130c1i2": "Pure-Rust ≤1920px image downscaling with automatic EXIF/GPS metadata removal.",
+      "cl.v130c1i3": "64×64 hue-bucket dominant color extraction with contrast-safe HSL clamping and dim/blur controls.",
+      "cl.v130c2Title": "Streaming Cache + Lossless FLAC",
+      "cl.v130c2i1": "64 KB chunked streaming disk writes with quality-keyed LRU caching and zero RAM spikes.",
+      "cl.v130c2i2": "4-tier quality selector (Standard / ExHigh / Lossless FLAC / Hi-Res) with graceful fallback.",
+      "cl.v130c3Title": "What's New Modal & P2 Overhaul",
+      "cl.v130c3i1": "100% local post-update What's New dialog with zero silent network calls.",
+      "cl.v130c3i2": "Removed legacy frontend mock state; introduced typed AppError, modular Rust split, and Listen Together FSM.",
+      "cl.v122c1Title": "0ms Volume & Lyrics Stage Polish",
+      "cl.v122c1i1": "Eliminated Windows volume/crossfade slider lag via direct atomic writes and 0ms optimistic UI.",
+      "cl.v122c1i2": "Full playback controls and draggable top bar in Lyrics Stage; opt-in aurora audio reactivity (off by default).",
+      "cl.v122c2Title": "Single Instance & 3D Coverflow",
+      "cl.v122c2i1": "Single-instance guard recalls stealthed windows when re-launching desktop shortcuts.",
+      "cl.v122c2i2": "Game Guard honors manual wakes; 3D Coverflow auto-syncs track changes and traps wheel scrolling.",
+      "cl.v122c3Title": "P0 Security & CI Gates",
+      "cl.v122c3i1": "MIT License and OS-native session encryption via Windows DPAPI / macOS Keychain.",
+      "cl.v122c3i2": "Strict CSP, true LRU concurrent-safe cache, zero-unsafe AudioEngine, and GitHub Actions CI.",
+      "cl.v120c1Title": "Frameless Unified Chrome",
+      "cl.v120c1i1": "Minimal frameless window controls on Windows and native Overlay titlebar on macOS.",
+      "cl.v120c1i2": "Vertical popover volume slider, VIP badge, and live system tray track tooltip.",
+      "cl.v120c2Title": "Native Listen Together",
+      "cl.v120c2i1": "Pure-Rust eapi room creation, invite-link joining, and mobile session attach.",
+      "cl.v120c2i2": "Stays synced in Stealth Mode with zero idle polling and zero private-message access.",
+      "cl.v120c3Title": "Queue Ergonomics & Breakpoint Resume",
+      "cl.v120c3i1": "Lightweight progress ticks, Play Next / Enqueue actions, and opt-in local resume.",
+      "guide.title": "Install & Seamless Upgrade",
+      "guide.subtitle": "Install over older versions to keep your login, playlists, and settings.",
+      "guide.g1Title": "🔄 Lossless Upgrade",
+      "guide.g1Desc":
+        "Quit the running tray app first, then install the latest build right over it (or replace the app on macOS). <strong>Your login session, cache, wallpaper, and shortcuts are fully preserved.</strong>",
+      "guide.g2Title": "🪟 Windows First Launch",
+      "guide.g2Desc":
+        "Because this open-source build isn't commercially EV-signed, Windows SmartScreen may prompt on first run—click <strong>More info → Run anyway</strong> to install safely.",
+      "guide.g3Title": "🍎 macOS First Launch",
+      "guide.g3Desc":
+        "After dragging to Applications, if macOS reports an unverified developer, run this one-liner in Terminal to clear quarantine:",
+      "guide.copy": "Copy",
+      "guide.copied": "Copied ✓",
+      "cta.title": "Ready to Reclaim Your Background RAM?",
+      "cta.subtitle": "Free, MIT open-source, zero ads, and built for people who care about every megabyte.",
+      "cta.win": "Download for Windows (.exe)",
+      "cta.mac": "Download for macOS (.dmg)",
+      "footer.tagline": "Idle Music Box · MIT Open-Source Lightweight Desktop Player · Zero Telemetry",
+      "footer.releases": "Releases",
+      "footer.issues": "Issues & Feedback",
+    },
+  };
+
+  let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
+  if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
+  let releaseMeta = { tag: "v1.3.1", winSize: null, macSize: null };
+  let benchMode = "stealth";
+
+  const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");
+
+  function t(key) {
+    return I18N[currentLang][key] || I18N.zh[key] || key;
+  }
+
+  function renderReleaseStrings() {
+    const navVer = document.getElementById("nav-version");
+    if (navVer) navVer.textContent = releaseMeta.tag;
+
+    const badgeText = document.getElementById("version-badge-text");
+    if (badgeText) badgeText.textContent = t("hero.badge").replace("{tag}", releaseMeta.tag);
+
+    const winLabel = document.getElementById("btn-win-label");
+    if (winLabel) winLabel.textContent = `${t("hero.winBtn")}${fmtSize(releaseMeta.winSize)}`;
+
+    const macLabel = document.getElementById("btn-mac-label");
+    if (macLabel) macLabel.textContent = `${t("hero.macBtn")}${fmtSize(releaseMeta.macSize)}`;
+  }
+
+  function renderBenchMode() {
+    const nameEl = document.getElementById("bench-idle-name");
+    const metricEl = document.getElementById("bench-idle-metric");
+    const barEl = document.getElementById("bench-idle-bar");
+    const chipEl = document.getElementById("bench-status-chip");
+    const webviewEl = document.getElementById("tel-webview");
+
+    if (benchMode === "stealth") {
+      if (nameEl) nameEl.textContent = t("bench.idleStealthLabel");
+      if (metricEl) metricEl.textContent = "~12 MB RAM · 0% GPU";
+      if (barEl) barEl.style.width = "6%";
+      if (chipEl) chipEl.textContent = "STEALTH ACTIVE";
+      if (webviewEl) webviewEl.textContent = t("bench.valWebviewStealth");
+    } else {
+      if (nameEl) nameEl.textContent = t("bench.idleInteractiveLabel");
+      if (metricEl) metricEl.textContent = "~65 MB RAM · 0fps Blur Freeze";
+      if (barEl) barEl.style.width = "18%";
+      if (chipEl) chipEl.textContent = "INTERACTIVE UI";
+      if (webviewEl) webviewEl.textContent = t("bench.valWebviewInteractive");
+    }
+  }
+
+  function applyLang(lang) {
+    currentLang = lang;
+    localStorage.setItem("imb-lang", lang);
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    document.title = t("pageTitle");
+
+    document.querySelectorAll(".lang-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.lang === lang);
+    });
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+
+    document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+      el.innerHTML = t(el.dataset.i18nHtml);
+    });
+
+    renderReleaseStrings();
+    renderBenchMode();
+  }
+
+  // Language switcher
+  document.querySelectorAll(".lang-btn").forEach((btn) => {
+    btn.addEventListener("click", () => applyLang(btn.dataset.lang));
+  });
+
+  // OS detection: prioritize visitor's OS download CTA
+  if (/Mac|iPhone|iPad/i.test(navigator.userAgent)) {
+    const winBtn = document.getElementById("btn-win");
+    const macBtn = document.getElementById("btn-mac");
+    const box = document.getElementById("download-actions");
+    if (winBtn && macBtn && box) {
+      macBtn.className = "btn btn-primary";
+      winBtn.className = "btn btn-secondary";
+      box.prepend(macBtn);
+    }
+    const ctaWin = document.getElementById("cta-win");
+    const ctaMac = document.getElementById("cta-mac");
+    if (ctaWin && ctaMac && ctaWin.parentElement) {
+      ctaMac.className = "btn btn-primary";
+      ctaWin.className = "btn btn-secondary";
+      ctaWin.parentElement.prepend(ctaMac);
+    }
+  }
+
+  // Hydrate latest release metadata from Cloudflare Worker
+  fetch("/download/latest")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (!data || !data.tag) return;
+      releaseMeta = {
+        tag: data.tag,
+        winSize: data.win ? data.win.size : null,
+        macSize: data.mac ? data.mac.size : null,
+      };
+      renderReleaseStrings();
+    })
+    .catch(() => {});
+
+  // 3-in-1 Showcase Stage tabs
+  document.querySelectorAll("[data-stage]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.stage;
+      document.querySelectorAll("[data-stage]").forEach((b) => {
+        const active = b.dataset.stage === target;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      document.querySelectorAll("[data-stage-panel]").forEach((panel) => {
+        panel.classList.toggle("active", panel.dataset.stagePanel === target);
+      });
+    });
+  });
+
+  // Live 5-Theme Workshop Simulator
+  const THEME_STYLES = {
+    aurora: {
+      bg: "radial-gradient(68% 60% at 18% 20%, rgba(20, 184, 166, 0.52), transparent 68%), radial-gradient(58% 58% at 84% 25%, rgba(56, 189, 248, 0.45), transparent 68%), linear-gradient(155deg, #061325 0%, #0a1f34 50%, #050a18 100%)",
+      accent: "#5eead4",
+    },
+    vinyl_obsidian: {
+      bg: "radial-gradient(circle at 30% 25%, rgba(39, 39, 42, 0.48), #070709 62%, #040406 100%)",
+      accent: "#e4e4e7",
+    },
+    album_glow: {
+      bg: "radial-gradient(55% 60% at 28% 45%, rgba(139, 92, 246, 0.56), transparent 72%), radial-gradient(50% 55% at 76% 30%, rgba(56, 189, 248, 0.42), transparent 70%), linear-gradient(160deg, #120d2a 0%, #0c1328 100%)",
+      accent: "#c084fc",
+    },
+    matte_slate: {
+      bg: "linear-gradient(145deg, #1e293b 0%, #111827 56%, #0b0f17 100%)",
+      accent: "#94a3b8",
+    },
+    custom_wallpaper: {
+      bg: "radial-gradient(60% 70% at 22% 28%, rgba(244, 114, 182, 0.52), transparent 66%), radial-gradient(65% 65% at 80% 72%, rgba(56, 189, 248, 0.52), transparent 68%), linear-gradient(135deg, #171333 0%, #102a43 52%, #0c1424 100%)",
+      accent: "#f472b6",
+    },
+  };
+
+  const simRoot = document.getElementById("workshop-sim");
+  const simBg = document.getElementById("workshop-bg");
+  const simScrim = document.getElementById("workshop-scrim");
+  const simDim = document.getElementById("sim-dim");
+  const simBlur = document.getElementById("sim-blur");
+  const simDimVal = document.getElementById("sim-dim-val");
+  const simBlurVal = document.getElementById("sim-blur-val");
+
+  function setSimTheme(name) {
+    const preset = THEME_STYLES[name] || THEME_STYLES.aurora;
+    if (simBg) simBg.style.background = preset.bg;
+    if (simRoot) simRoot.style.setProperty("--sim-accent", preset.accent);
+    document.querySelectorAll(".theme-chip").forEach((chip) => {
+      chip.classList.toggle("active", chip.dataset.theme === name);
+    });
+  }
+
+  document.querySelectorAll(".theme-chip").forEach((chip) => {
+    chip.addEventListener("click", () => setSimTheme(chip.dataset.theme));
+  });
+
+  if (simDim && simScrim && simDimVal) {
+    simDim.addEventListener("input", () => {
+      simScrim.style.opacity = String(Number(simDim.value) / 100);
+      simDimVal.textContent = `${simDim.value}%`;
+    });
+  }
+
+  if (simBlur && simBg && simBlurVal) {
+    simBlur.addEventListener("input", () => {
+      simBg.style.filter = `blur(${simBlur.value}px)`;
+      simBg.style.transform = Number(simBlur.value) > 0 ? "scale(1.06)" : "scale(1)";
+      simBlurVal.textContent = `${simBlur.value} px`;
+    });
+  }
+
+  setSimTheme("aurora");
+
+  // Stealth vs Interactive Benchmark toggle
+  document.querySelectorAll("[data-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      benchMode = btn.dataset.mode;
+      document.querySelectorAll("[data-mode]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mode === benchMode);
+      });
+      renderBenchMode();
+    });
+  });
+
+  // Release Changelog Version Tabs
+  document.querySelectorAll("[data-ver]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ver = btn.dataset.ver;
+      document.querySelectorAll("[data-ver]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.ver === ver);
+      });
+      document.querySelectorAll("[data-ver-panel]").forEach((panel) => {
+        panel.classList.toggle("active", panel.dataset.verPanel === ver);
+      });
+    });
+  });
+
+  // Copy macOS quarantine command
+  const copyBtn = document.getElementById("copy-mac-cmd");
+  const macCmd = document.getElementById("mac-cmd");
+  if (copyBtn && macCmd) {
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(macCmd.textContent.trim());
+        copyBtn.textContent = t("guide.copied");
+        setTimeout(() => {
+          copyBtn.textContent = t("guide.copy");
+        }, 1600);
+      } catch {
+        // fallback ignored
+      }
+    });
+  }
+
+  // Bento Card cursor spotlight
+  document.querySelectorAll(".bento-card").forEach((card) => {
+    card.addEventListener("pointermove", (e) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+      card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    });
+  });
+
+  // Scroll Reveal Observer
+  const revealEls = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12 },
+    );
+    revealEls.forEach((el) => io.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("visible"));
+  }
+
+  // High-DPI Starfield + Multi-Colored Arctic Meteor Shower (pauses when tab hidden)
+  const canvas = document.getElementById("sky");
+  if (canvas && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const ctx = canvas.getContext("2d");
+    let w = 0;
+    let h = 0;
+    let dpr = 1;
+    let paused = document.hidden;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    resize();
+    window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", () => {
+      paused = document.hidden;
+    });
+
+    const stars = Array.from({ length: 90 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: 0.45 + Math.random() * 1.15,
+      a: 0.18 + Math.random() * 0.55,
+      p: Math.random() * Math.PI * 2,
+      speed: 0.008 + Math.random() * 0.014,
+    }));
+
+    const METEOR_COLORS = [
+      ["#99f6e4", "#2dd4bf"],
+      ["#fde68a", "#f59e0b"],
+      ["#bae6fd", "#38bdf8"],
+      ["#e0e7ff", "#818cf8"],
+    ];
+
+    const meteors = [];
+    let lastSpawn = performance.now();
+
+    function spawnMeteor() {
+      const [head, tail] = METEOR_COLORS[Math.floor(Math.random() * METEOR_COLORS.length)];
+      const angle = (22 + Math.random() * 14) * (Math.PI / 180);
+      const speed = 9 + Math.random() * 6;
+      meteors.push({
+        x: w * (0.25 + Math.random() * 0.8),
+        y: -20 + Math.random() * (h * 0.25),
+        vx: -Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        len: 95 + Math.random() * 85,
+        life: 1,
+        decay: 0.014 + Math.random() * 0.01,
+        head,
+        tail,
+      });
+    }
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (paused) return;
+
+      ctx.clearRect(0, 0, w, h);
+
+      for (const s of stars) {
+        s.p += s.speed;
+        ctx.globalAlpha = s.a * (0.6 + 0.4 * Math.sin(s.p));
+        ctx.fillStyle = "#e0f2fe";
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (now - lastSpawn > 2800 + Math.random() * 2600 && meteors.length < 3) {
+        lastSpawn = now;
+        spawnMeteor();
+      }
+
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        m.x += m.vx;
+        m.y += m.vy;
+        m.life -= m.decay;
+        if (m.life <= 0 || m.x < -200 || m.y > h + 200) {
+          meteors.splice(i, 1);
+          continue;
+        }
+        const mag = Math.hypot(m.vx, m.vy) || 1;
+        const tx = m.x - (m.vx / mag) * m.len;
+        const ty = m.y - (m.vy / mag) * m.len;
+        const grad = ctx.createLinearGradient(m.x, m.y, tx, ty);
+        grad.addColorStop(0, m.head);
+        grad.addColorStop(0.35, m.tail);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, m.life * 1.15);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  applyLang(currentLang);
+})();
