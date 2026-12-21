@@ -1,12 +1,15 @@
 mod audio;
+mod error;
 mod game_guard;
 mod netease;
 mod state;
 mod tray;
 mod updater;
+mod wallpaper;
 
 use std::sync::Arc;
 
+use error::AppError;
 use game_guard::{AppSettings, GameGuard, PlatformInfo};
 use netease::cache::{
     clear_audio_cache as clear_cache_files, get_cache_stats as read_cache_stats, CacheStats,
@@ -201,10 +204,31 @@ fn save_app_settings(
     settings: AppSettings,
     guard: State<'_, Arc<GameGuard>>,
     ctrl: State<'_, Arc<PlayerController>>,
+    ncm: State<'_, Arc<NeteaseClient>>,
 ) -> AppSettings {
+    let prev_quality = ncm.preferred_quality();
+    ncm.set_preferred_quality(&settings.audio_quality);
+    if prev_quality != ncm.preferred_quality() {
+        ctrl.invalidate_netease_queue_paths();
+    }
     ctrl.set_crossfade(settings.default_crossfade_secs);
     ctrl.set_persist_enabled(settings.persist_playback_state);
     guard.update_settings(settings)
+}
+
+#[tauri::command]
+fn import_custom_wallpaper(path: String) -> Result<wallpaper::WallpaperInfo, AppError> {
+    Ok(wallpaper::import_wallpaper(&path)?)
+}
+
+#[tauri::command]
+fn get_custom_wallpaper() -> Result<wallpaper::WallpaperInfo, AppError> {
+    Ok(wallpaper::load_saved_wallpaper()?)
+}
+
+#[tauri::command]
+fn clear_custom_wallpaper() -> Result<(), AppError> {
+    Ok(wallpaper::clear_saved_wallpaper()?)
 }
 
 #[tauri::command]
@@ -225,25 +249,23 @@ fn clear_audio_cache() -> CacheStats {
 // ---------- NetEase Cloud Music Native Commands ----------
 
 #[tauri::command]
-async fn netease_qr_key(ncm: State<'_, Arc<NeteaseClient>>) -> Result<QrKeyInfo, String> {
-    ncm.get_qr_key().await.map_err(|e| e.to_string())
+async fn netease_qr_key(ncm: State<'_, Arc<NeteaseClient>>) -> Result<QrKeyInfo, AppError> {
+    Ok(ncm.get_qr_key().await?)
 }
 
 #[tauri::command]
 async fn netease_qr_check(
     unikey: String,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<QrCheckStatus, String> {
-    ncm.check_qr_status(&unikey)
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<QrCheckStatus, AppError> {
+    Ok(ncm.check_qr_status(&unikey).await?)
 }
 
 #[tauri::command]
 async fn netease_account(
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Option<NeteaseUser>, String> {
-    ncm.get_account().await.map_err(|e| e.to_string())
+) -> Result<Option<NeteaseUser>, AppError> {
+    Ok(ncm.get_account().await?)
 }
 
 #[tauri::command]
@@ -254,25 +276,23 @@ fn netease_logout(ncm: State<'_, Arc<NeteaseClient>>) {
 #[tauri::command]
 async fn netease_daily_tracks(
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<NeteaseTrack>, String> {
-    ncm.get_daily_tracks().await.map_err(|e| e.to_string())
+) -> Result<Vec<NeteaseTrack>, AppError> {
+    Ok(ncm.get_daily_tracks().await?)
 }
 
 #[tauri::command]
 async fn netease_personal_fm(
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<NeteaseTrack>, String> {
-    ncm.get_personal_fm().await.map_err(|e| e.to_string())
+) -> Result<Vec<NeteaseTrack>, AppError> {
+    Ok(ncm.get_personal_fm().await?)
 }
 
 #[tauri::command]
 async fn netease_recommend_playlists(
     limit: Option<i64>,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<NeteasePlaylist>, String> {
-    ncm.get_recommend_playlists(limit.unwrap_or(15))
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<Vec<NeteasePlaylist>, AppError> {
+    Ok(ncm.get_recommend_playlists(limit.unwrap_or(15)).await?)
 }
 
 #[tauri::command]
@@ -280,34 +300,32 @@ async fn netease_top_playlists(
     cat: String,
     limit: Option<i64>,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<NeteasePlaylist>, String> {
-    ncm.get_top_playlists(&cat, limit.unwrap_or(20))
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<Vec<NeteasePlaylist>, AppError> {
+    Ok(ncm.get_top_playlists(&cat, limit.unwrap_or(20)).await?)
 }
 
 #[tauri::command]
 async fn netease_user_playlists(
     uid: i64,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<NeteasePlaylist>, String> {
-    ncm.get_user_playlists(uid).await.map_err(|e| e.to_string())
+) -> Result<Vec<NeteasePlaylist>, AppError> {
+    Ok(ncm.get_user_playlists(uid).await?)
 }
 
 #[tauri::command]
 async fn netease_playlist_detail(
     id: i64,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<NeteasePlaylistDetail, String> {
-    ncm.get_playlist_detail(id).await.map_err(|e| e.to_string())
+) -> Result<NeteasePlaylistDetail, AppError> {
+    Ok(ncm.get_playlist_detail(id).await?)
 }
 
 #[tauri::command]
 async fn netease_liked_ids(
     uid: i64,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<i64>, String> {
-    ncm.get_liked_ids(uid).await.map_err(|e| e.to_string())
+) -> Result<Vec<i64>, AppError> {
+    Ok(ncm.get_liked_ids(uid).await?)
 }
 
 #[tauri::command]
@@ -315,10 +333,8 @@ async fn netease_like_track(
     track_id: i64,
     like: bool,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<bool, String> {
-    ncm.like_track(track_id, like)
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<bool, AppError> {
+    Ok(ncm.like_track(track_id, like).await?)
 }
 
 #[tauri::command]
@@ -326,18 +342,16 @@ async fn netease_playlist_add_track(
     playlist_id: i64,
     track_id: i64,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<bool, String> {
-    ncm.playlist_add_track(playlist_id, track_id)
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<bool, AppError> {
+    Ok(ncm.playlist_add_track(playlist_id, track_id).await?)
 }
 
 #[tauri::command]
 async fn netease_create_playlist(
     name: String,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<NeteasePlaylist, String> {
-    ncm.create_playlist(&name).await.map_err(|e| e.to_string())
+) -> Result<NeteasePlaylist, AppError> {
+    Ok(ncm.create_playlist(&name).await?)
 }
 
 #[tauri::command]
@@ -345,53 +359,47 @@ async fn netease_search_songs(
     keywords: String,
     limit: Option<i64>,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<NeteaseTrack>, String> {
-    ncm.search_songs(&keywords, limit.unwrap_or(30))
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<Vec<NeteaseTrack>, AppError> {
+    Ok(ncm.search_songs(&keywords, limit.unwrap_or(30)).await?)
 }
 
 #[tauri::command]
 async fn netease_search_all(
     keywords: String,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<NeteaseSearchAll, String> {
-    ncm.search_all(&keywords).await.map_err(|e| e.to_string())
+) -> Result<NeteaseSearchAll, AppError> {
+    Ok(ncm.search_all(&keywords).await?)
 }
 
 #[tauri::command]
 async fn netease_subscribed_albums(
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<NeteaseAlbumCard>, String> {
-    ncm.get_subscribed_albums().await.map_err(|e| e.to_string())
+) -> Result<Vec<NeteaseAlbumCard>, AppError> {
+    Ok(ncm.get_subscribed_albums().await?)
 }
 
 #[tauri::command]
 async fn netease_album_detail(
     album_id: i64,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<NeteaseAlbumDetail, String> {
-    ncm.get_album_detail(album_id)
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<NeteaseAlbumDetail, AppError> {
+    Ok(ncm.get_album_detail(album_id).await?)
 }
 
 #[tauri::command]
 async fn netease_artist_detail(
     artist_id: i64,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<NeteaseArtistDetail, String> {
-    ncm.get_artist_detail(artist_id)
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<NeteaseArtistDetail, AppError> {
+    Ok(ncm.get_artist_detail(artist_id).await?)
 }
 
 #[tauri::command]
 async fn netease_lyric(
     track_id: i64,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<LyricLineDto>, String> {
-    ncm.get_lyric(track_id).await.map_err(|e| e.to_string())
+) -> Result<Vec<LyricLineDto>, AppError> {
+    Ok(ncm.get_lyric(track_id).await?)
 }
 
 #[tauri::command]
@@ -399,10 +407,8 @@ async fn netease_user_record(
     uid: i64,
     week_only: bool,
     ncm: State<'_, Arc<NeteaseClient>>,
-) -> Result<Vec<NeteaseTrack>, String> {
-    ncm.get_user_record(uid, week_only)
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<Vec<NeteaseTrack>, AppError> {
+    Ok(ncm.get_user_record(uid, week_only).await?)
 }
 
 #[tauri::command]
@@ -431,11 +437,8 @@ fn listen_together_state(lt: State<'_, Arc<ListenTogetherManager>>) -> ListenTog
 async fn listen_together_create(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
-) -> Result<ListenTogetherState, String> {
-    lt.inner()
-        .create_room(Arc::clone(ctrl.inner()))
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<ListenTogetherState, AppError> {
+    Ok(lt.inner().create_room(Arc::clone(ctrl.inner())).await?)
 }
 
 #[tauri::command]
@@ -443,28 +446,28 @@ async fn listen_together_join(
     invite_input: String,
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
-) -> Result<ListenTogetherState, String> {
-    lt.inner()
+) -> Result<ListenTogetherState, AppError> {
+    Ok(lt
+        .inner()
         .join_room(invite_input, Arc::clone(ctrl.inner()))
-        .await
-        .map_err(|e| e.to_string())
+        .await?)
 }
 
 #[tauri::command]
 async fn listen_together_attach(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
-) -> Result<ListenTogetherState, String> {
-    lt.inner()
+) -> Result<ListenTogetherState, AppError> {
+    Ok(lt
+        .inner()
         .attach_existing_room(Arc::clone(ctrl.inner()))
-        .await
-        .map_err(|e| e.to_string())
+        .await?)
 }
 
 #[tauri::command]
 async fn listen_together_leave(
     lt: State<'_, Arc<ListenTogetherManager>>,
-) -> Result<ListenTogetherState, String> {
+) -> Result<ListenTogetherState, AppError> {
     Ok(lt.inner().leave_room().await)
 }
 
@@ -479,15 +482,13 @@ fn get_app_version() -> String {
 async fn check_for_updates(
     force: bool,
     guard: State<'_, Arc<GameGuard>>,
-) -> Result<Option<updater::UpdateCheckResult>, String> {
-    updater::check_for_updates(force, guard.inner())
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<Option<updater::UpdateCheckResult>, AppError> {
+    Ok(updater::check_for_updates(force, guard.inner()).await?)
 }
 
 #[tauri::command]
-fn open_release_page(url: String) -> Result<(), String> {
-    updater::open_official_release_page(&url).map_err(|e| e.to_string())
+fn open_release_page(url: String) -> Result<(), AppError> {
+    Ok(updater::open_official_release_page(&url)?)
 }
 
 fn register_global_shortcuts(app: &AppHandle) {
@@ -550,6 +551,7 @@ pub fn run() {
                 Arc::new(NeteaseClient::new().map_err(|e| std::io::Error::other(e.to_string()))?);
             let guard = GameGuard::start(app.handle().clone());
             let initial_settings = guard.get_settings();
+            netease.set_preferred_quality(&initial_settings.audio_quality);
             let controller = PlayerController::new(
                 app.handle().clone(),
                 Arc::clone(&netease),
@@ -592,6 +594,9 @@ pub fn run() {
             enter_stealth_mode,
             get_app_settings,
             save_app_settings,
+            import_custom_wallpaper,
+            get_custom_wallpaper,
+            clear_custom_wallpaper,
             get_platform_info,
             get_cache_stats,
             clear_audio_cache,
@@ -642,10 +647,8 @@ pub fn run() {
             tray::enter_stealth_mode(app_handle);
         }
         // Prevent app exit when the last WebView window is intentionally destroyed in stealth mode
-        RunEvent::ExitRequested { api, code, .. } => {
-            if code.is_none() {
-                api.prevent_exit();
-            }
+        RunEvent::ExitRequested { api, code, .. } if code.is_none() => {
+            api.prevent_exit();
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen {

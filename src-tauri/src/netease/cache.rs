@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs;
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -12,11 +12,13 @@ use reqwest::Client;
 use serde::Serialize;
 
 const MAX_CACHE_BYTES: u64 = 500 * 1024 * 1024; // 500 MB true LRU disk cache cap
+const MAX_SINGLE_FILE_BYTES: u64 = 250 * 1024 * 1024; // 250 MB safety cap per Hi-Res track
 const MIN_VALID_AUDIO_BYTES: u64 = 8192;
+const STREAM_WRITER_BUF_BYTES: usize = 64 * 1024;
 
 static PART_SEQ: AtomicU64 = AtomicU64::new(0);
 static PRUNE_LOCK: OnceLock<SyncMutex<()>> = OnceLock::new();
-static TRACK_LOCKS: OnceLock<SyncMutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>> =
+static TRACK_LOCKS: OnceLock<SyncMutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> =
     OnceLock::new();
 
 #[derive(Debug, Clone, Serialize)]
@@ -31,15 +33,14 @@ fn is_part_file(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()) == Some("part")
 }
 
-fn track_download_lock(track_id: i64) -> Arc<tokio::sync::Mutex<()>> {
+fn track_download_lock(cache_key: &str) -> Arc<tokio::sync::Mutex<()>> {
     let map = TRACK_LOCKS.get_or_init(|| SyncMutex::new(HashMap::new()));
     let mut guard = map.lock();
-    // Periodically clear uncontended entries so the lock map stays tiny over long sessions.
     if guard.len() > 256 {
         guard.retain(|_, v| Arc::strong_count(v) > 1);
     }
     guard
-        .entry(track_id)
+        .entry(cache_key.to_string())
         .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
         .clone()
 }
@@ -86,7 +87,9 @@ pub fn clear_audio_cache() -> CacheStats {
         for entry in read.flatten() {
             let p = entry.path();
             if p.is_file() && !is_part_file(&p) {
-                let _ = fs::remove_file(p);
+                if let Err(e) = fs::remove_file(&p) {
+                    log::warn!("Failed to remove cached audio {}: {e}", p.display());
+                }
             }
         }
     }
@@ -96,18 +99,30 @@ pub fn clear_audio_cache() -> CacheStats {
 pub fn cache_dir() -> PathBuf {
     let base = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
     let dir = base.join("idle-music-box").join("audio_cache");
-    let _ = fs::create_dir_all(&dir);
+    if let Err(e) = fs::create_dir_all(&dir) {
+        log::warn!("Failed to create audio cache directory: {e}");
+    }
     dir
 }
 
-/// Download an online audio URL into a local cached file so `symphonia` gets
-/// 100% instant, zero-stall accurate Seek, Gapless, and Crossfade support.
-///
-/// Concurrency-safe:
-/// - Per-`track_id` async lock deduplicates simultaneous downloads of the same track.
-/// - Writes go to a unique `.part` file before atomic rename to `target`.
-/// - Cache hits refresh `mtime` for true LRU eviction order.
-pub async fn ensure_cached_audio(client: &Client, track_id: i64, url: &str) -> Result<String> {
+pub fn sanitize_quality_key(quality: &str) -> &'static str {
+    match quality.trim().to_ascii_lowercase().as_str() {
+        "standard" => "standard",
+        "lossless" => "lossless",
+        "hires" | "hi-res" => "hires",
+        _ => "exhigh",
+    }
+}
+
+/// Stream an online audio URL in fixed 64 KB chunks directly to disk so even 100 MB+
+/// lossless FLAC / Hi-Res tracks never spike RAM while still enabling instant Seek,
+/// Gapless, and Crossfade in `symphonia`.
+pub async fn ensure_cached_audio(
+    client: &Client,
+    track_id: i64,
+    quality_level: &str,
+    url: &str,
+) -> Result<String> {
     let ext = url
         .split('?')
         .next()
@@ -120,25 +135,26 @@ pub async fn ensure_cached_audio(client: &Client, track_id: i64, url: &str) -> R
         })
         .unwrap_or("mp3");
 
+    let q_key = sanitize_quality_key(quality_level);
+    let cache_key = format!("ncm_{track_id}_{q_key}.{ext}");
     let dir = cache_dir();
-    let target = dir.join(format!("ncm_{track_id}.{ext}"));
+    let target = dir.join(&cache_key);
 
     if is_valid_cached_file(&target) {
         touch_mtime(&target);
         return Ok(target.to_string_lossy().to_string());
     }
 
-    // Coalesce concurrent requests for the same track ID
-    let lock = track_download_lock(track_id);
+    // Coalesce concurrent requests for the same track & quality
+    let lock = track_download_lock(&cache_key);
     let _track_guard = lock.lock().await;
 
-    // Re-check after acquiring per-track lock in case a sibling task just finished downloading
     if is_valid_cached_file(&target) {
         touch_mtime(&target);
         return Ok(target.to_string_lossy().to_string());
     }
 
-    let resp = client
+    let mut resp = client
         .get(url)
         .header("Referer", "https://music.163.com/")
         .send()
@@ -149,19 +165,37 @@ pub async fn ensure_cached_audio(client: &Client, track_id: i64, url: &str) -> R
         anyhow::bail!("Audio stream HTTP error: {}", resp.status());
     }
 
-    let bytes = resp.bytes().await?;
     let pid = std::process::id();
     let seq = PART_SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = dir.join(format!("ncm_{track_id}.{ext}.{pid}.{seq}.part"));
+    let tmp = dir.join(format!("ncm_{track_id}_{q_key}.{ext}.{pid}.{seq}.part"));
 
-    let write_res = (|| -> Result<()> {
-        let mut f = fs::File::create(&tmp)?;
-        f.write_all(&bytes)?;
-        f.sync_all()?;
-        Ok(())
-    })();
+    let stream_res = async {
+        let file = fs::File::create(&tmp)?;
+        let mut writer = BufWriter::with_capacity(STREAM_WRITER_BUF_BYTES, file);
+        let mut total_written: u64 = 0;
 
-    if let Err(err) = write_res {
+        while let Some(chunk) = resp.chunk().await? {
+            total_written = total_written.saturating_add(chunk.len() as u64);
+            if total_written > MAX_SINGLE_FILE_BYTES {
+                anyhow::bail!("Audio stream exceeds {MAX_SINGLE_FILE_BYTES} byte safety cap");
+            }
+            writer.write_all(&chunk)?;
+        }
+
+        writer.flush()?;
+        let inner = writer
+            .into_inner()
+            .map_err(|e| anyhow::anyhow!("Failed to flush audio cache buffer: {e}"))?;
+        inner.sync_all()?;
+
+        if total_written <= MIN_VALID_AUDIO_BYTES {
+            anyhow::bail!("Downloaded audio stream too small ({total_written} bytes)");
+        }
+        Ok::<(), anyhow::Error>(())
+    }
+    .await;
+
+    if let Err(err) = stream_res {
         let _ = fs::remove_file(&tmp);
         return Err(err);
     }
@@ -185,9 +219,10 @@ pub async fn ensure_cached_audio(client: &Client, track_id: i64, url: &str) -> R
 
 fn finalize_cache_write(dir: PathBuf, target: PathBuf) -> Result<String> {
     let protected = target.clone();
-    // Prune cache asynchronously if it exceeds 500MB, protecting the newly written track
     tokio::spawn(async move {
-        let _ = prune_lru_cache_in(&dir, MAX_CACHE_BYTES, Some(&protected));
+        if let Err(e) = prune_lru_cache_in(&dir, MAX_CACHE_BYTES, Some(&protected)) {
+            log::warn!("LRU cache pruning error: {e}");
+        }
     });
 
     Ok(target.to_string_lossy().to_string())
@@ -198,6 +233,46 @@ fn is_valid_cached_file(path: &Path) -> bool {
         && fs::metadata(path)
             .map(|m| m.is_file() && m.len() > MIN_VALID_AUDIO_BYTES)
             .unwrap_or(false)
+}
+
+#[cfg(test)]
+pub fn write_chunks_to_cache_file<I, C>(dir: &Path, target_name: &str, chunks: I) -> Result<PathBuf>
+where
+    I: IntoIterator<Item = C>,
+    C: AsRef<[u8]>,
+{
+    fs::create_dir_all(dir)?;
+    let target = dir.join(target_name);
+    let pid = std::process::id();
+    let seq = PART_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = dir.join(format!("{target_name}.{pid}.{seq}.part"));
+
+    let res = (|| -> Result<u64> {
+        let file = fs::File::create(&tmp)?;
+        let mut writer = BufWriter::with_capacity(STREAM_WRITER_BUF_BYTES, file);
+        let mut total = 0u64;
+        for chunk in chunks {
+            let bytes = chunk.as_ref();
+            total = total.saturating_add(bytes.len() as u64);
+            if total > MAX_SINGLE_FILE_BYTES {
+                anyhow::bail!("Chunk stream exceeds safety cap");
+            }
+            writer.write_all(bytes)?;
+        }
+        writer.flush()?;
+        Ok(total)
+    })();
+
+    match res {
+        Ok(_) => {
+            fs::rename(&tmp, &target)?;
+            Ok(target)
+        }
+        Err(e) => {
+            let _ = fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
 }
 
 pub fn prune_lru_cache_in(
@@ -229,7 +304,6 @@ pub fn prune_lru_cache_in(
     }
 
     let target_bytes = (max_bytes * 8) / 10;
-    // Evict least-recently-used (oldest mtime) files first
     entries.sort_by_key(|(_, _, t)| *t);
 
     let mut removed = 0usize;
@@ -258,10 +332,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
 
-        let file_a = dir.join("ncm_1.mp3");
-        let file_b = dir.join("ncm_2.mp3");
-        let file_c = dir.join("ncm_3.mp3");
-        let in_flight = dir.join("ncm_4.mp3.123.0.part");
+        let file_a = dir.join("ncm_1_exhigh.mp3");
+        let file_b = dir.join("ncm_2_lossless.flac");
+        let file_c = dir.join("ncm_3_hires.flac");
+        let in_flight = dir.join("ncm_4_hires.flac.123.0.part");
 
         let payload = vec![7u8; 400];
         fs::write(&file_a, &payload).unwrap();
@@ -269,7 +343,6 @@ mod tests {
         fs::write(&file_c, &payload).unwrap();
         fs::write(&in_flight, &payload).unwrap();
 
-        // Set explicit mtimes: A oldest, B middle, C newest
         let now = SystemTime::now();
         fs::OpenOptions::new()
             .write(true)
@@ -290,15 +363,12 @@ mod tests {
             .set_modified(now - Duration::from_secs(100))
             .unwrap();
 
-        // Simulate cache hit on A: touch_mtime makes A the most recently used!
         touch_mtime(&file_a);
 
-        // Stats ignore in-flight .part files (only A + B + C = 1200 bytes)
         let stats_before = get_cache_stats_in(dir, 1000);
         assert_eq!(stats_before.file_count, 3);
         assert_eq!(stats_before.total_bytes, 1200);
 
-        // Cap at 1000 bytes (target 800 bytes): should evict B (oldest untouched), keeping A, C, and .part
         let removed = prune_lru_cache_in(dir, 1000, Some(&file_c)).unwrap();
         assert_eq!(removed, 1);
         assert!(file_a.exists(), "touched LRU file A must survive");
@@ -311,5 +381,26 @@ mod tests {
             in_flight.exists(),
             "in-flight .part file must never be evicted"
         );
+    }
+
+    #[test]
+    fn chunked_streaming_writer_reassembles_chunks_atomically() {
+        let tmp = tempfile::tempdir().unwrap();
+        let chunks = vec![vec![1u8; 4096], vec![2u8; 4096], vec![3u8; 2048]];
+        let path = write_chunks_to_cache_file(tmp.path(), "ncm_99_lossless.flac", chunks).unwrap();
+        let data = fs::read(&path).unwrap();
+        assert_eq!(data.len(), 10_240);
+        assert_eq!(data[0], 1);
+        assert_eq!(data[4096], 2);
+        assert_eq!(data[8192], 3);
+    }
+
+    #[test]
+    fn sanitize_quality_key_normalizes_levels() {
+        assert_eq!(sanitize_quality_key("standard"), "standard");
+        assert_eq!(sanitize_quality_key("exhigh"), "exhigh");
+        assert_eq!(sanitize_quality_key("lossless"), "lossless");
+        assert_eq!(sanitize_quality_key("Hi-Res"), "hires");
+        assert_eq!(sanitize_quality_key("unknown"), "exhigh");
     }
 }

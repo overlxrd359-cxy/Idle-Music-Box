@@ -1,10 +1,11 @@
+pub mod fsm;
+
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, Result};
 use parking_lot::Mutex;
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::Notify;
@@ -12,50 +13,12 @@ use tokio::sync::Notify;
 use crate::netease::NeteaseClient;
 use crate::state::PlayerController;
 
-const SYNC_INTERVAL_SECS: u64 = 4;
-const MAX_CONSECUTIVE_SYNC_ERRORS: u32 = 3;
-const LOCAL_CMD_GRACE_SECS: f64 = 3.0;
-const SEEK_DRIFT_THRESHOLD_SECS: f64 = 3.5;
-const MAX_SYNC_PLAYLIST_TRACKS: usize = 200;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ListenTogetherMember {
-    pub user_id: i64,
-    pub nickname: String,
-    pub avatar_url: String,
-    pub is_creator: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ListenTogetherState {
-    pub in_room: bool,
-    pub room_id: Option<String>,
-    pub creator_id: Option<i64>,
-    pub inviter_id: Option<i64>,
-    pub status: String,
-    pub share_url: Option<String>,
-    pub members: Vec<ListenTogetherMember>,
-    pub last_sync_at_ms: Option<u64>,
-    pub last_error: Option<String>,
-}
-
-impl Default for ListenTogetherState {
-    fn default() -> Self {
-        Self {
-            in_room: false,
-            room_id: None,
-            creator_id: None,
-            inviter_id: None,
-            status: "IDLE".to_string(),
-            share_url: None,
-            members: Vec::new(),
-            last_sync_at_ms: None,
-            last_error: None,
-        }
-    }
-}
+pub use fsm::ListenTogetherState;
+use fsm::{
+    build_share_url, decide_remote_playback_sync, extract_room_id, parse_members,
+    parse_room_invite, transition_sync, PlaybackSyncInput, RemoteSyncAction, SyncEffect, SyncEvent,
+    SyncFsmState, LOCAL_CMD_GRACE_SECS, MAX_SYNC_PLAYLIST_TRACKS, SYNC_INTERVAL_SECS,
+};
 
 struct RoomRuntime {
     state: ListenTogetherState,
@@ -643,7 +606,10 @@ impl ListenTogetherManager {
 
         let mgr = Arc::clone(self);
         tauri::async_runtime::spawn(async move {
-            let mut consecutive_errors: u32 = 0;
+            let mut fsm_state = SyncFsmState {
+                in_room: true,
+                consecutive_errors: 0,
+            };
 
             loop {
                 tokio::select! {
@@ -654,6 +620,7 @@ impl ListenTogetherManager {
                 }
 
                 if mgr.generation.load(Ordering::Acquire) != my_gen {
+                    let (_, _) = transition_sync(fsm_state, SyncEvent::GenerationExpired);
                     break;
                 }
 
@@ -679,7 +646,7 @@ impl ListenTogetherManager {
                 let local_status = if snap.is_playing { "PLAY" } else { "PAUSE" };
                 let local_progress_ms = (snap.position_secs * 1000.0).round() as i64;
 
-                // 1. Heartbeat keep-alive
+                // 1. Heartbeat keep-alive driven by explicit FSM
                 let hb = mgr
                     .netease
                     .eapi_post(
@@ -693,29 +660,26 @@ impl ListenTogetherManager {
                     )
                     .await;
 
-                match hb {
+                let hb_event = match hb {
                     Ok(val) => {
                         let code = val.get("code").and_then(|v| v.as_i64()).unwrap_or(200);
-                        if code == 488 || code == 404 {
-                            // Room closed by peer -> stop cleanly
-                            mgr.force_disconnect("一起听房间已结束");
-                            break;
-                        }
-                        if code != 200 {
-                            consecutive_errors += 1;
-                        } else {
-                            consecutive_errors = 0;
-                        }
+                        SyncEvent::HeartbeatCode(code)
                     }
                     Err(e) => {
                         log::warn!("ListenTogether heartbeat failed: {e}");
-                        consecutive_errors += 1;
+                        SyncEvent::HeartbeatTransportError
                     }
-                }
+                };
 
-                if consecutive_errors >= MAX_CONSECUTIVE_SYNC_ERRORS {
-                    mgr.force_disconnect("一起听连接连续异常，已自动断开以保护账号安全");
-                    break;
+                let (next_state, hb_effect) = transition_sync(fsm_state, hb_event);
+                fsm_state = next_state;
+                match hb_effect {
+                    SyncEffect::Disconnect(reason) => {
+                        mgr.force_disconnect(reason);
+                        break;
+                    }
+                    SyncEffect::StopSilent => break,
+                    SyncEffect::Continue | SyncEffect::ApplyStatus => {}
                 }
 
                 // 2. Fetch latest room status (members & remote playback snapshot)
@@ -729,13 +693,19 @@ impl ListenTogetherManager {
                         .pointer("/data/inRoom")
                         .and_then(|v| v.as_bool())
                         .unwrap_or(true);
-                    if code == 488 || !in_room {
-                        mgr.force_disconnect("一起听房间已结束");
-                        break;
-                    }
-
-                    if code == 200 {
-                        mgr.apply_status_snapshot(&st_val, &ctrl).await;
+                    let (next_state, st_effect) =
+                        transition_sync(fsm_state, SyncEvent::StatusReply { code, in_room });
+                    fsm_state = next_state;
+                    match st_effect {
+                        SyncEffect::Disconnect(reason) => {
+                            mgr.force_disconnect(reason);
+                            break;
+                        }
+                        SyncEffect::StopSilent => break,
+                        SyncEffect::ApplyStatus => {
+                            mgr.apply_status_snapshot(&st_val, &ctrl).await;
+                        }
+                        SyncEffect::Continue => {}
                     }
                 }
             }
@@ -816,40 +786,65 @@ impl ListenTogetherManager {
             .and_then(|t| t.netease_id)
             .unwrap_or(0);
 
+        let action = decide_remote_playback_sync(PlaybackSyncInput {
+            in_grace_window,
+            local_song_id,
+            local_playing: snap.is_playing,
+            local_pos_secs: snap.position_secs,
+            remote_song_id,
+            remote_playing,
+            remote_pos_secs: remote_progress_secs,
+        });
+
+        if action == RemoteSyncAction::Ignore {
+            return;
+        }
+
         self.applying_remote.store(true, Ordering::Release);
 
-        if remote_song_id != local_song_id {
-            if let Some(idx) = snap
-                .queue
-                .iter()
-                .position(|t| t.netease_id == Some(remote_song_id))
-            {
-                ctrl.play_index_at(idx, true, Some(remote_progress_secs));
-                if !remote_playing {
-                    ctrl.set_paused_explicit(true);
-                }
-            } else if let Ok(mut tracks) = self.netease.get_song_details(&[remote_song_id]).await {
-                if let Some(tr) = tracks.pop() {
-                    ctrl.play_next_netease(tr, None);
-                    let updated = ctrl.snapshot();
-                    if let Some(idx) = updated
-                        .queue
-                        .iter()
-                        .position(|t| t.netease_id == Some(remote_song_id))
-                    {
-                        ctrl.play_index_at(idx, true, Some(remote_progress_secs));
-                        if !remote_playing {
-                            ctrl.set_paused_explicit(true);
+        match action {
+            RemoteSyncAction::Ignore => {}
+            RemoteSyncAction::SwitchTrack {
+                song_id,
+                seek_secs,
+                pause_after,
+            } => {
+                if let Some(idx) = snap
+                    .queue
+                    .iter()
+                    .position(|t| t.netease_id == Some(song_id))
+                {
+                    ctrl.play_index_at(idx, true, Some(seek_secs));
+                    if pause_after {
+                        ctrl.set_paused_explicit(true);
+                    }
+                } else if let Ok(mut tracks) = self.netease.get_song_details(&[song_id]).await {
+                    if let Some(tr) = tracks.pop() {
+                        ctrl.play_next_netease(tr, None);
+                        let updated = ctrl.snapshot();
+                        if let Some(idx) = updated
+                            .queue
+                            .iter()
+                            .position(|t| t.netease_id == Some(song_id))
+                        {
+                            ctrl.play_index_at(idx, true, Some(seek_secs));
+                            if pause_after {
+                                ctrl.set_paused_explicit(true);
+                            }
                         }
                     }
                 }
             }
-        } else {
-            if snap.is_playing != remote_playing {
-                ctrl.set_paused_explicit(!remote_playing);
-            }
-            if (remote_progress_secs - snap.position_secs).abs() > SEEK_DRIFT_THRESHOLD_SECS {
-                ctrl.seek(remote_progress_secs);
+            RemoteSyncAction::AdjustCurrent {
+                set_paused,
+                seek_secs,
+            } => {
+                if let Some(paused) = set_paused {
+                    ctrl.set_paused_explicit(paused);
+                }
+                if let Some(secs) = seek_secs {
+                    ctrl.seek(secs);
+                }
             }
         }
 
@@ -878,156 +873,4 @@ fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
-}
-
-fn extract_room_id(room_info: &Value) -> Option<String> {
-    room_info
-        .get("roomId")
-        .and_then(|v| {
-            v.as_str()
-                .map(|s| s.to_string())
-                .or_else(|| v.as_i64().map(|n| n.to_string()))
-        })
-        .filter(|s| !s.is_empty())
-}
-
-fn build_share_url(room_id: &str, inviter_id: i64, song_id: i64) -> String {
-    if song_id > 0 {
-        format!(
-            "https://st.music.163.com/listen-together/share/?songId={song_id}&roomId={room_id}&inviterId={inviter_id}"
-        )
-    } else {
-        format!(
-            "https://st.music.163.com/listen-together/share/?roomId={room_id}&inviterId={inviter_id}"
-        )
-    }
-}
-
-fn parse_members(
-    room_info: &Value,
-    creator_id: i64,
-    fallback_self: Option<&crate::netease::NeteaseUser>,
-) -> Vec<ListenTogetherMember> {
-    let mut members = Vec::new();
-    if let Some(arr) = room_info.get("roomUsers").and_then(|v| v.as_array()) {
-        for u in arr {
-            let uid = u.get("userId").and_then(|v| v.as_i64()).unwrap_or(0);
-            if uid == 0 {
-                continue;
-            }
-            let nickname = u
-                .get("nickname")
-                .and_then(|v| v.as_str())
-                .unwrap_or("听友")
-                .to_string();
-            let avatar_url = u
-                .get("avatarUrl")
-                .and_then(|v| v.as_str())
-                .map(|s| {
-                    if let Some(rest) = s.strip_prefix("http://") {
-                        format!("https://{rest}")
-                    } else {
-                        s.to_string()
-                    }
-                })
-                .unwrap_or_default();
-            members.push(ListenTogetherMember {
-                user_id: uid,
-                nickname,
-                avatar_url,
-                is_creator: uid == creator_id,
-            });
-        }
-    }
-
-    if members.is_empty() {
-        if let Some(me) = fallback_self {
-            members.push(ListenTogetherMember {
-                user_id: me.user_id,
-                nickname: me.nickname.clone(),
-                avatar_url: me.avatar_url.clone(),
-                is_creator: me.user_id == creator_id,
-            });
-        }
-    }
-
-    members
-}
-
-/// Parse NetEase Listen Together invite URL / share copy / `roomId:inviterId` / raw `roomId`.
-pub fn parse_room_invite(input: &str) -> Option<(String, Option<i64>)> {
-    let trimmed = input.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-
-    // 1. Query-string extraction (handles full URLs and pasted mobile share text containing a URL)
-    let mut room_id: Option<String> = None;
-    let mut inviter_id: Option<i64> = None;
-
-    for token in trimmed.split(|c: char| c.is_whitespace() || c == '?' || c == '&' || c == '#') {
-        if let Some((k, v)) = token.split_once('=') {
-            let key = k.trim();
-            let val = v.trim().trim_end_matches(|c: char| {
-                matches!(c, ')' | ']' | '】' | ',' | '，' | '。' | '"' | '\'')
-            });
-            if key.eq_ignore_ascii_case("roomId") && !val.is_empty() {
-                room_id = Some(val.to_string());
-            } else if key.eq_ignore_ascii_case("inviterId") {
-                if let Ok(n) = val.parse::<i64>() {
-                    inviter_id = Some(n);
-                }
-            }
-        }
-    }
-
-    if let Some(rid) = room_id {
-        return Some((rid, inviter_id));
-    }
-
-    // 2. Fallback: `roomId:inviterId`
-    if let Some((r, inv)) = trimmed.split_once(':') {
-        let r_clean = r.trim();
-        let inv_clean = inv.trim();
-        if !r_clean.is_empty() && !r_clean.contains('/') {
-            return Some((r_clean.to_string(), inv_clean.parse::<i64>().ok()));
-        }
-    }
-
-    // 3. Fallback: single raw roomId token (alphanumeric / hyphen / underscore)
-    if !trimmed.contains(char::is_whitespace)
-        && trimmed
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    {
-        return Some((trimmed.to_string(), None));
-    }
-
-    None
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_netease_share_url_and_copy() {
-        let text = "邀请你一起听歌 https://st.music.163.com/listen-together/share/?songId=186016&roomId=abc_123-xyz&inviterId=987654321 快来加入";
-        let (rid, inv) = parse_room_invite(text).unwrap();
-        assert_eq!(rid, "abc_123-xyz");
-        assert_eq!(inv, Some(987654321));
-    }
-
-    #[test]
-    fn parses_raw_room_id_and_colon_format() {
-        assert_eq!(
-            parse_room_invite("room_9988:12345"),
-            Some(("room_9988".into(), Some(12345)))
-        );
-        assert_eq!(
-            parse_room_invite("room_9988"),
-            Some(("room_9988".into(), None))
-        );
-        assert_eq!(parse_room_invite("   "), None);
-    }
 }

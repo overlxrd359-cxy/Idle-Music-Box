@@ -22,6 +22,22 @@ fn default_visual_mode() -> String {
     "full".to_string()
 }
 
+fn default_audio_quality() -> String {
+    "exhigh".to_string()
+}
+
+fn default_theme_preset() -> String {
+    "aurora".to_string()
+}
+
+fn default_wallpaper_dim() -> f32 {
+    0.52
+}
+
+fn default_wallpaper_blur() -> f32 {
+    8.0
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -36,6 +52,24 @@ pub struct AppSettings {
     /// Opt-in aurora audio reactivity (strictly FALSE by default for calm visuals).
     #[serde(default)]
     pub aurora_audio_reactive: bool,
+    /// Preferred NetEase audio quality (`standard` | `exhigh` | `lossless` | `hires`).
+    #[serde(default = "default_audio_quality")]
+    pub audio_quality: String,
+    /// Visual theme preset (`aurora` | `vinyl_obsidian` | `album_glow` | `matte_slate` | `custom_wallpaper`).
+    #[serde(default = "default_theme_preset")]
+    pub theme_preset: String,
+    /// Custom wallpaper dark scrim opacity (0.15..=0.85).
+    #[serde(default = "default_wallpaper_dim")]
+    pub wallpaper_dim: f32,
+    /// Custom wallpaper Gaussian blur radius in px (0.0..=28.0).
+    #[serde(default = "default_wallpaper_blur")]
+    pub wallpaper_blur: f32,
+    /// Accent color extracted from wallpaper or chosen manually (`#rrggbb`).
+    #[serde(default)]
+    pub wallpaper_accent: Option<String>,
+    /// Last application version acknowledged by the user in the What's New dialog (local only).
+    #[serde(default)]
+    pub last_seen_version: Option<String>,
     /// Opt-in startup update check (strictly FALSE by default: zero silent network requests).
     #[serde(default)]
     pub auto_check_updates: bool,
@@ -65,6 +99,12 @@ impl Default for AppSettings {
             persist_playback_state: true,
             visual_mode: default_visual_mode(),
             aurora_audio_reactive: false,
+            audio_quality: default_audio_quality(),
+            theme_preset: default_theme_preset(),
+            wallpaper_dim: default_wallpaper_dim(),
+            wallpaper_blur: default_wallpaper_blur(),
+            wallpaper_accent: None,
+            last_seen_version: None,
             auto_check_updates: false,
             last_update_check_ms: 0,
         }

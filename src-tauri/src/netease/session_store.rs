@@ -3,18 +3,25 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(any(target_os = "macos", test))]
 use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, BlockEncryptMut, KeyIvInit};
+#[cfg(any(target_os = "macos", test))]
 use aes::Aes256;
 use anyhow::{anyhow, Context, Result};
+#[cfg(any(target_os = "macos", test))]
 use rand::RngCore;
 use serde::{de::DeserializeOwned, Serialize};
+#[cfg(any(target_os = "macos", test))]
 use sha2::{Digest, Sha256};
 
+#[cfg(any(target_os = "macos", test))]
 type Aes256CbcEnc = cbc::Encryptor<Aes256>;
+#[cfg(any(target_os = "macos", test))]
 type Aes256CbcDec = cbc::Decryptor<Aes256>;
 
 const ENCRYPTED_FILENAME: &str = "netease_session.enc";
 const LEGACY_PLAINTEXT_FILENAME: &str = "netease_session.json";
+#[cfg(any(target_os = "macos", test))]
 const MAGIC_KC_V1: &[u8; 9] = b"IMB_KC_V1";
 #[cfg(windows)]
 const MAGIC_DPAPI_V1: &[u8; 12] = b"IMB_DPAPI_V1";
@@ -149,6 +156,7 @@ pub fn write_atomic_private(target: &Path, bytes: &[u8]) -> Result<()> {
 
 // ---------- Encrypt-then-MAC (AES-256-CBC + SHA-256 MAC) ----------
 
+#[cfg(any(target_os = "macos", test))]
 fn derive_subkeys(master_key: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
     let mut enc_hasher = Sha256::new();
     enc_hasher.update(master_key);
@@ -163,6 +171,7 @@ fn derive_subkeys(master_key: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
     (enc_key, mac_key)
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn compute_mac(mac_key: &[u8; 32], iv: &[u8; 16], ciphertext: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(mac_key);
@@ -172,6 +181,7 @@ fn compute_mac(mac_key: &[u8; 32], iv: &[u8; 16], ciphertext: &[u8]) -> [u8; 32]
     hasher.finalize().into()
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
@@ -183,6 +193,7 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
+#[cfg(any(target_os = "macos", test))]
 pub fn encrypt_with_key(plaintext: &[u8], master_key: &[u8; 32]) -> Vec<u8> {
     let (enc_key, mac_key) = derive_subkeys(master_key);
     let mut iv = [0u8; 16];
@@ -200,6 +211,7 @@ pub fn encrypt_with_key(plaintext: &[u8], master_key: &[u8; 32]) -> Vec<u8> {
     out
 }
 
+#[cfg(any(target_os = "macos", test))]
 pub fn decrypt_with_key(blob: &[u8], master_key: &[u8; 32]) -> Result<Vec<u8>> {
     let header_len = MAGIC_KC_V1.len() + 16 + 32;
     if blob.len() < header_len || &blob[..MAGIC_KC_V1.len()] != MAGIC_KC_V1 {

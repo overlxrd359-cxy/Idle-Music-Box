@@ -1,110 +1,32 @@
-use std::fs;
-use std::path::{Path, PathBuf};
+mod persistence;
+mod queue;
+mod scrobble;
+mod types;
+
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
 use crossbeam_channel::unbounded;
 use parking_lot::Mutex;
-use rand::Rng;
-use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::audio::{AudioCommand, AudioDeck, AudioEnergy, AudioEngine, AudioEvent};
-use crate::netease::{NeteaseArtistBrief, NeteaseClient, NeteaseTrack, ScrobbleStatus};
+use crate::netease::{NeteaseClient, NeteaseTrack};
 use crate::tray;
+
+use persistence::{load_persisted_state, remove_persisted_state, save_persisted_state};
+use queue::compute_next_index;
+use types::{
+    local_path_to_track_item, netease_to_track_item, quality_tag_from_level,
+    PersistedPlaybackState, QueueState,
+};
+pub use types::{PlayMode, PlayerProgressTick, PlayerSnapshot, TrackItem};
 
 const MAX_CONSECUTIVE_SKIP_FAILURES: u32 = 3;
 const AUTO_SKIP_COOLDOWN_MS: u64 = 850;
 const MAX_PERSISTED_QUEUE_LEN: usize = 500;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum PlayMode {
-    Sequence,
-    RepeatAll,
-    RepeatOne,
-    Shuffle,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TrackItem {
-    pub id: String,
-    pub title: String,
-    pub artist: String,
-    pub artists: Vec<NeteaseArtistBrief>,
-    pub album: String,
-    pub album_id: i64,
-    pub cover_url: String,
-    pub path: String,
-    pub duration_secs: f64,
-    pub sample_rate: u32,
-    pub quality_tag: String,
-    pub liked: bool,
-    pub netease_id: Option<i64>,
-    pub source_id: Option<i64>,
-    pub is_trial: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlayerSnapshot {
-    pub queue: Vec<TrackItem>,
-    pub current_index: Option<usize>,
-    pub current_track: Option<TrackItem>,
-    pub is_playing: bool,
-    pub position_secs: f64,
-    pub duration_secs: f64,
-    pub volume: f32,
-    pub crossfade_secs: f32,
-    pub play_mode: PlayMode,
-    pub stealth_count: u32,
-    pub scrobble_status: ScrobbleStatus,
-}
-
-/// Ultra-lightweight periodic progress event (avoids cloning/serializing full queue every 200ms).
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlayerProgressTick {
-    pub is_playing: bool,
-    pub position_secs: f64,
-    pub duration_secs: f64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PersistedPlaybackState {
-    queue: Vec<TrackItem>,
-    current_index: Option<usize>,
-    position_secs: f64,
-    volume: f32,
-    play_mode: PlayMode,
-}
-
-struct ActiveListenSession {
-    netease_id: i64,
-    source_id: i64,
-    title: String,
-    duration_secs: f64,
-    accumulated_secs: f64,
-    last_tick: Option<Instant>,
-    scrobbled: bool,
-}
-
-struct QueueState {
-    queue: Vec<TrackItem>,
-    current_index: Option<usize>,
-    play_mode: PlayMode,
-    stealth_count: u32,
-    listen_session: Option<ActiveListenSession>,
-    /// False after cold-start restoration until the audio engine actually loads a deck.
-    engine_loaded: bool,
-    /// Saved position restored from disk; applied once when user resumes playback.
-    resume_position_secs: Option<f64>,
-    /// Anti-abuse guard for automatic gray-track skipping.
-    consecutive_resolve_failures: u32,
-}
 
 pub struct PlayerController {
     engine: AudioEngine,
@@ -340,12 +262,19 @@ impl PlayerController {
         }
     }
 
+    pub fn invalidate_netease_queue_paths(&self) {
+        let mut st = self.state.lock();
+        for item in &mut st.queue {
+            if item.netease_id.is_some() {
+                item.path.clear();
+            }
+        }
+        self.engine.send(AudioCommand::PreloadNext { path: None });
+    }
+
     pub fn clear_persisted_state(&self) {
         self.persist_dirty.store(false, Ordering::Release);
-        let path = playback_state_path();
-        if path.exists() {
-            let _ = fs::remove_file(path);
-        }
+        remove_persisted_state();
     }
 
     fn mark_dirty(&self) {
@@ -386,22 +315,13 @@ impl PlayerController {
         };
         drop(st);
 
-        if let Ok(text) = serde_json::to_string(&payload) {
-            let _ = fs::write(playback_state_path(), text);
-        }
+        save_persisted_state(&payload);
     }
 
     /// Add local audio files into the playback queue and start playing if idle.
     pub fn add_local_files(self: &Arc<Self>, paths: Vec<String>) -> PlayerSnapshot {
         let mut new_items = Vec::new();
         for (idx, path) in paths.into_iter().enumerate() {
-            let p = Path::new(&path);
-            let title = p
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("Unknown Track")
-                .to_string();
-
             let (duration_secs, sample_rate) = match AudioDeck::probe(&path) {
                 Ok(info) => (info.duration_secs, info.sample_rate),
                 Err(e) => {
@@ -409,30 +329,12 @@ impl PlayerController {
                     continue;
                 }
             };
-
-            new_items.push(TrackItem {
-                id: format!(
-                    "local-{}-{idx}",
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map(|d| d.as_millis())
-                        .unwrap_or(0)
-                ),
-                title,
-                artist: "Local Audio".to_string(),
-                artists: Vec::new(),
-                album: "本地音频".to_string(),
-                album_id: 0,
-                cover_url: String::new(),
+            new_items.push(local_path_to_track_item(
                 path,
+                idx,
                 duration_secs,
                 sample_rate,
-                quality_tag: "LOCAL".to_string(),
-                liked: false,
-                netease_id: None,
-                source_id: None,
-                is_trial: false,
-            });
+            ));
         }
 
         if new_items.is_empty() {
@@ -722,6 +624,7 @@ impl PlayerController {
                                     if slot.netease_id == Some(ncm_id) {
                                         slot.path = cached_path.clone();
                                         slot.is_trial = info.is_trial;
+                                        slot.quality_tag = quality_tag_from_level(&info.level);
                                         updated_item = slot.clone();
                                     }
                                 }
@@ -1033,6 +936,7 @@ impl PlayerController {
                             if slot.netease_id == Some(ncm_id) {
                                 slot.path = cached_path.clone();
                                 slot.is_trial = info.is_trial;
+                                slot.quality_tag = quality_tag_from_level(&info.level);
                                 true
                             } else {
                                 false
@@ -1055,223 +959,29 @@ impl PlayerController {
 
     fn start_listen_session(&self, item: &TrackItem) {
         let mut st = self.state.lock();
-        if let Some(ncm_id) = item.netease_id {
-            st.listen_session = Some(ActiveListenSession {
-                netease_id: ncm_id,
-                source_id: item.source_id.unwrap_or(0),
-                title: item.title.clone(),
-                duration_secs: item.duration_secs.max(30.0),
-                accumulated_secs: 0.0,
-                last_tick: Some(Instant::now()),
-                scrobbled: false,
-            });
-        } else {
-            st.listen_session = None;
-        }
+        scrobble::start_session(&mut st, item);
     }
 
     fn tick_listen_session(&self) {
         let playing = self.engine.is_playing();
-        let now = Instant::now();
         let mut st = self.state.lock();
-        if let Some(sess) = st.listen_session.as_mut() {
-            if playing {
-                if let Some(prev) = sess.last_tick {
-                    let dt = now.duration_since(prev).as_secs_f64();
-                    if dt > 0.0 && dt < 2.0 {
-                        sess.accumulated_secs += dt;
-                    }
-                }
-                sess.last_tick = Some(now);
-            } else {
-                sess.last_tick = None;
-            }
-        }
+        scrobble::tick_session(&mut st, playing);
     }
 
     fn flush_listen_session(&self) {
-        let to_scrobble = {
+        let pending = {
             let mut st = self.state.lock();
-            if let Some(sess) = st.listen_session.as_mut() {
-                // Only report genuine listening: >= 60s OR >= 2/3 of track duration (and >= 25s)
-                let threshold = (sess.duration_secs * 0.66).clamp(25.0, 60.0);
-                if !sess.scrobbled && sess.accumulated_secs >= threshold {
-                    sess.scrobbled = true;
-                    Some((
-                        sess.netease_id,
-                        sess.source_id,
-                        sess.accumulated_secs.round() as u64,
-                        sess.title.clone(),
-                    ))
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
+            scrobble::take_pending_scrobble(&mut st)
         };
-
-        if let Some((track_id, source_id, played_secs, title)) = to_scrobble {
-            let netease = Arc::clone(&self.netease);
-            let app = self.app.clone();
-            tauri::async_runtime::spawn(async move {
-                match netease
-                    .scrobble(track_id, source_id, played_secs, &title)
-                    .await
-                {
-                    Ok(true) => {
-                        log::info!("Scrobbled '{title}' ({played_secs}s) to NetEase Cloud Music");
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.emit("player://scrobble", netease.scrobble_status());
-                        }
-                    }
-                    Ok(false) => log::warn!("NetEase scrobble returned non-200 for {track_id}"),
-                    Err(e) => log::warn!("NetEase scrobble failed for {track_id}: {e}"),
-                }
-            });
-        }
-    }
-}
-
-fn netease_to_track_item(t: NeteaseTrack, source_id: Option<i64>) -> TrackItem {
-    TrackItem {
-        id: format!("ncm-{}", t.id),
-        title: t.title,
-        artist: t.artist,
-        artists: t.artists,
-        album: t.album,
-        album_id: t.album_id,
-        cover_url: t.cover_url,
-        path: String::new(),
-        duration_secs: t.duration_secs,
-        sample_rate: 44100,
-        quality_tag: t.quality_tag,
-        liked: false,
-        netease_id: Some(t.id),
-        source_id,
-        is_trial: false,
-    }
-}
-
-fn playback_state_path() -> PathBuf {
-    let base = dirs::data_local_dir().unwrap_or_else(std::env::temp_dir);
-    let dir = base.join("idle-music-box");
-    let _ = fs::create_dir_all(&dir);
-    dir.join("playback_state.json")
-}
-
-fn load_persisted_state() -> anyhow::Result<PersistedPlaybackState> {
-    let text = fs::read_to_string(playback_state_path())?;
-    Ok(serde_json::from_str(&text)?)
-}
-
-fn compute_next_index(st: &QueueState, is_manual: bool) -> Option<usize> {
-    if st.queue.is_empty() {
-        return None;
-    }
-    let len = st.queue.len();
-    let cur = st.current_index.unwrap_or(0);
-
-    match st.play_mode {
-        PlayMode::RepeatOne if !is_manual => Some(cur),
-        PlayMode::RepeatOne | PlayMode::RepeatAll => Some((cur + 1) % len),
-        PlayMode::Sequence => {
-            if cur + 1 < len {
-                Some(cur + 1)
-            } else if is_manual {
-                Some(0)
-            } else {
-                None
-            }
-        }
-        PlayMode::Shuffle => {
-            if len == 1 {
-                Some(0)
-            } else {
-                let mut rng = rand::thread_rng();
-                let mut next = rng.gen_range(0..len);
-                if next == cur {
-                    next = (cur + 1) % len;
-                }
-                Some(next)
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn make_track(id: &str) -> TrackItem {
-        TrackItem {
-            id: id.into(),
-            title: id.into(),
-            artist: "Artist".into(),
-            artists: vec![],
-            album: "Album".into(),
-            album_id: 0,
-            cover_url: String::new(),
-            path: String::new(),
-            duration_secs: 180.0,
-            sample_rate: 44100,
-            quality_tag: "HQ".into(),
-            liked: false,
-            netease_id: None,
-            source_id: None,
-            is_trial: false,
-        }
-    }
-
-    fn make_queue_state(
-        count: usize,
-        current_index: Option<usize>,
-        play_mode: PlayMode,
-    ) -> QueueState {
-        let queue = (0..count).map(|i| make_track(&format!("t-{i}"))).collect();
-        QueueState {
-            queue,
-            current_index,
-            play_mode,
-            stealth_count: 0,
-            listen_session: None,
-            engine_loaded: false,
-            resume_position_secs: None,
-            consecutive_resolve_failures: 0,
-        }
-    }
-
-    #[test]
-    fn compute_next_index_handles_all_play_modes_and_boundaries() {
-        // Empty queue always returns None
-        let empty = make_queue_state(0, None, PlayMode::RepeatAll);
-        assert_eq!(compute_next_index(&empty, false), None);
-        assert_eq!(compute_next_index(&empty, true), None);
-
-        // Sequence: stops at end on auto-advance, wraps on manual next
-        let seq_mid = make_queue_state(3, Some(1), PlayMode::Sequence);
-        assert_eq!(compute_next_index(&seq_mid, false), Some(2));
-        let seq_end = make_queue_state(3, Some(2), PlayMode::Sequence);
-        assert_eq!(compute_next_index(&seq_end, false), None);
-        assert_eq!(compute_next_index(&seq_end, true), Some(0));
-
-        // RepeatAll: wraps around on both auto and manual
-        let rep_all = make_queue_state(3, Some(2), PlayMode::RepeatAll);
-        assert_eq!(compute_next_index(&rep_all, false), Some(0));
-        assert_eq!(compute_next_index(&rep_all, true), Some(0));
-
-        // RepeatOne: repeats current on auto, advances on manual skip
-        let rep_one = make_queue_state(3, Some(1), PlayMode::RepeatOne);
-        assert_eq!(compute_next_index(&rep_one, false), Some(1));
-        assert_eq!(compute_next_index(&rep_one, true), Some(2));
-
-        // Shuffle: single track stays 0; multi-track never picks current index
-        let shuf_one = make_queue_state(1, Some(0), PlayMode::Shuffle);
-        assert_eq!(compute_next_index(&shuf_one, false), Some(0));
-        let shuf_many = make_queue_state(5, Some(2), PlayMode::Shuffle);
-        for _ in 0..30 {
-            let next = compute_next_index(&shuf_many, false).expect("non-empty");
-            assert!(next < 5 && next != 2);
+        if let Some((track_id, source_id, played_secs, title)) = pending {
+            scrobble::spawn_scrobble_report(
+                self.app.clone(),
+                Arc::clone(&self.netease),
+                track_id,
+                source_id,
+                played_secs,
+                title,
+            );
         }
     }
 }
