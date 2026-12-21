@@ -34,7 +34,7 @@
           <a class="brand" href="#top">
             <img src="./assets/icon.png" alt="Idle Music Box Logo" />
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.3.1</span>
+            <span class="brand-version" id="nav-version">v1.3.2</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -72,7 +72,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.3.1 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.3.2 · MIT 开源免费</span>
             </a>
 
             <h1 data-i18n-html="hero.title">
@@ -484,9 +484,10 @@
             <div class="changelog-shell reveal">
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.3.1">
-                    v1.3.1 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.3.2">
+                    v1.3.2 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.3.1">v1.3.1</button>
                   <button type="button" class="ver-btn" data-ver="1.3.0">v1.3.0</button>
                   <button type="button" class="ver-btn" data-ver="1.2.2">v1.2.2</button>
                   <button type="button" class="ver-btn" data-ver="1.2.0">v1.2.0</button>
@@ -502,8 +503,38 @@
                 </a>
               </div>
 
+              <!-- v1.3.2 -->
+              <div class="changelog-panel active" data-ver-panel="1.3.2">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v132c1Title">日志可观测与降级透明</h4>
+                    <ul>
+                      <li data-i18n="cl.v132c1i1">接入 tauri-plugin-log 本地滚动日志（2 MB 轮转），让全部后台告警真正可见可排查。</li>
+                      <li data-i18n="cl.v132c1i2">区分“无会话”与“凭证损坏/钥匙串拒访”，启动异常与非原生密钥库降级均给出明确提示。</li>
+                      <li data-i18n="cl.v132c1i3">settings.json 升级为原子私有写盘并记录写盘失败日志，消除静默丢配置隐患。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v132c2Title">源头强类型错误与业务码校验</h4>
+                    <ul>
+                      <li data-i18n="cl.v132c2i1">移除 AppError 按消息子串猜测分类的逻辑，全部错误在诞生处直接构造精确枚举变体。</li>
+                      <li data-i18n="cl.v132c2i2">音频核心新增零内部依赖 AudioError，保持 audio/ 分层纯净的同时打通错误链还原。</li>
+                      <li data-i18n="cl.v132c2i3">weapi_post 补齐 HTTP 状态与业务码校验（301 映射登录过期、-460/-462 映射风控）。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v132c3Title">扫码登录错误展示修复</h4>
+                    <ul>
+                      <li data-i18n="cl.v132c3i1">修复扫码登录弹窗在网络异常时展示 [object Object] 的问题，统一接入 parseAppError。</li>
+                      <li data-i18n="cl.v132c3i2">parseAppError 补齐 detail 缺失或非字符串时的默认中文兜底文案与单测覆盖。</li>
+                      <li data-i18n="cl.v132c3i3">全仓自动化单测增至 61 项（42 Rust + 19 Vitest），Biome / Clippy / Release 门禁全绿。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.3.1 -->
-              <div class="changelog-panel active" data-ver-panel="1.3.1">
+              <div class="changelog-panel" data-ver-panel="1.3.1">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v131c1Title">系统媒体控制 & 输出热切</h4>

@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.3.2": {
+    version: "1.3.2",
+    headline: "日志可观测性、强类型错误链路与登录体验修复",
+    subtitle:
+      "一次专注工程健壮性的维护更新：打通本地滚动日志、消除字符串猜测分类，并修复扫码登录错误展示。",
+    items: [
+      {
+        tag: "可观测性",
+        title: "接入本地滚动日志与启动降级提醒",
+        description:
+          "集成 tauri-plugin-log（stderr + 2 MB 单文件轮转），让所有后台警告真正可见；会话解密失败、非原生密钥库回退与配置写盘失败均记录日志并原子落盘。",
+      },
+      {
+        tag: "错误架构",
+        title: "强类型 AppError 源头构造 & 业务码校验",
+        description:
+          "移除按中文子串猜测错误类型的逻辑，改为在错误产生处直接构造强类型变体（含独立 AudioError）；weapi_post 新增 301 登录过期与风控状态码识别。",
+      },
+      {
+        tag: "登录体验",
+        title: "修复扫码登录错误显示 [object Object]",
+        description:
+          "扫码弹窗接入统一 parseAppError 解析，并补齐 detail 缺失或非字符串时的分类默认中文兜底文案与单元测试。",
+      },
+    ],
+  },
   "1.3.1": {
     version: "1.3.1",
     headline: "系统媒体控制、输出设备热切与日常听歌进阶",
@@ -80,10 +106,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.3.1",
-      headline: `已更新至 v${clean || "1.3.1"}`,
+      version: clean || "1.3.2",
+      headline: `已更新至 v${clean || "1.3.2"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.3.1"].items,
+      items: RELEASE_HIGHLIGHTS["1.3.2"].items,
     }
   );
 }

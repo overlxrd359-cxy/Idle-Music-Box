@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.3.1-10B981?style=flat-square" alt="Release v1.3.1" />
+    <img src="https://img.shields.io/badge/Release-v1.3.2-10B981?style=flat-square" alt="Release v1.3.2" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -257,6 +257,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 Recent Release Highlights</strong></summary>
 
+- [**v1.3.2**](./docs/release-notes-v1.3.2.md) — `tauri-plugin-log` rotating logs & startup degradation alerts, typed `AppError` source construction + `weapi` business-code checks, and QR login `[object Object]` error rendering fix.
 - [**v1.3.1**](./docs/release-notes-v1.3.1.md) — Windows SMTC / macOS Now Playing, audio output device hot-switch & auto-reconnect, local ID3/FLAC/M4A metadata & lazy cover art, customizable global shortcuts, Stealth-safe sleep timer, Personal FM auto-refill & trash.
 - [**v1.3.0**](./docs/release-notes-v1.3.0.md) — 5-Theme & Local Static Wallpaper DIY Workshop, 64 KB chunked streaming cache + Lossless FLAC / Hi-Res toggle, offline What's New dialog, P2 architecture overhaul (typed `AppError`, modular Rust split, Listen Together FSM).
 - [**v1.2.2**](./docs/release-notes-v1.2.2.md) — MIT License, DPAPI / Keychain session encryption, true LRU concurrent-safe cache, zero-`unsafe` audio engine, 0ms volume/crossfade controls, and 8 core UX fixes.

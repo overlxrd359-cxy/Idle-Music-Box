@@ -81,6 +81,18 @@
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v132c1Title": "日志可观测与降级透明",
+      "cl.v132c1i1": "接入 tauri-plugin-log 本地滚动日志（2 MB 轮转），让全部后台告警真正可见可排查。",
+      "cl.v132c1i2": "区分“无会话”与“凭证损坏/钥匙串拒访”，启动异常与非原生密钥库降级均给出明确提示。",
+      "cl.v132c1i3": "settings.json 升级为原子私有写盘并记录写盘失败日志，消除静默丢配置隐患。",
+      "cl.v132c2Title": "源头强类型错误与业务码校验",
+      "cl.v132c2i1": "移除 AppError 按消息子串猜测分类的逻辑，全部错误在诞生处直接构造精确枚举变体。",
+      "cl.v132c2i2": "音频核心新增零内部依赖 AudioError，保持 audio/ 分层纯净的同时打通错误链还原。",
+      "cl.v132c2i3": "weapi_post 补齐 HTTP 状态与业务码校验（301 映射登录过期、-460/-462 映射风控）。",
+      "cl.v132c3Title": "扫码登录错误展示修复",
+      "cl.v132c3i1": "修复扫码登录弹窗在网络异常时展示 [object Object] 的问题，统一接入 parseAppError。",
+      "cl.v132c3i2": "parseAppError 补齐 detail 缺失或非字符串时的默认中文兜底文案与单测覆盖。",
+      "cl.v132c3i3": "全仓自动化单测增至 61 项（42 Rust + 19 Vitest），Biome / Clippy / Release 门禁全绿。",
       "cl.v131c1Title": "系统媒体控制 & 输出热切",
       "cl.v131c1i1": "原生接入 Windows SMTC 与 macOS 正在播放，潜行销毁窗口后任务栏/锁屏/Game Bar 依然可用，带独立隐私开关。",
       "cl.v131c1i2": "支持自由切换扬声器、蓝牙耳机与外置声卡；拔插设备断连自动平滑重连不中断播放。",
@@ -222,6 +234,18 @@
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v132c1Title": "Observable Logging & Degradations",
+      "cl.v132c1i1": "Wired tauri-plugin-log with stderr and 2 MB rotating log files so background warnings are actually observable.",
+      "cl.v132c1i2": "Distinguished missing sessions from corrupt/denied credential loads with one-shot startup warnings.",
+      "cl.v132c1i3": "Upgraded settings.json writes to atomic private files with explicit error logging.",
+      "cl.v132c2Title": "Typed AppError & API Code Checks",
+      "cl.v132c2i1": "Removed substring heuristics from AppError; domain errors are now constructed with exact types at the source.",
+      "cl.v132c2i2": "Added self-contained AudioError to keep audio/ dependency-free while preserving typed error-chain downcasting.",
+      "cl.v132c2i3": "Added HTTP status and weapi business-code checks (301 -> AuthExpired, -460/-462 -> Network).",
+      "cl.v132c3Title": "QR Login Error Rendering Fix",
+      "cl.v132c3i1": "Fixed [object Object] error rendering in QR Login by routing catches through parseAppError.",
+      "cl.v132c3i2": "Added default fallback messages and tests when structured AppError detail is missing or non-string.",
+      "cl.v132c3i3": "Expanded automated test coverage to 61 tests (42 Rust + 19 Vitest) with full CI/Release gates.",
       "cl.v131c1Title": "OS Media Controls & Output Hot-Switch",
       "cl.v131c1i1": "Native Windows SMTC and macOS Now Playing that survive Stealth Mode, with an opt-out privacy toggle.",
       "cl.v131c1i2": "Hot-switch speakers, Bluetooth headsets, or USB DACs live with automatic disconnect recovery.",
@@ -286,7 +310,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.3.1", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.3.2", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

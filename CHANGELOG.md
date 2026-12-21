@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.3.2] - 2026-12-21
+
+- 完整说明：[`docs/release-notes-v1.3.2.md`](docs/release-notes-v1.3.2.md)
+- 核心变化：接入 `tauri-plugin-log` 滚动日志后端与启动降级提醒（区分无会话与损坏会话、原子写 `settings.json`）、移除 `AppError` 子串分类改由源头构造强类型错误并补齐 `weapi` `code: 301`/风控校验、修复扫码登录 `[object Object]` 渲染并补强 `parseAppError` 缺 `detail` 兜底。
+
 ## [v1.3.1] - 2026-12-21
 
 - 完整说明：[`docs/release-notes-v1.3.1.md`](docs/release-notes-v1.3.1.md)
