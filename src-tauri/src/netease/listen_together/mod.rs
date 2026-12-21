@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::Notify;
 
+use crate::error::AppError;
 use crate::netease::NeteaseClient;
 use crate::state::PlayerController;
 
@@ -89,14 +90,14 @@ impl ListenTogetherManager {
         ctrl: Arc<PlayerController>,
     ) -> Result<ListenTogetherState> {
         if !self.netease.has_login_cookie() {
-            return Err(anyhow!("请先扫码登录网易云音乐账号"));
+            return Err(AppError::AuthExpired("请先扫码登录网易云音乐账号".into()).into());
         }
 
         let account = self
             .netease
             .get_account()
             .await?
-            .ok_or_else(|| anyhow!("登录状态已失效，请重新扫码登录"))?;
+            .ok_or_else(|| AppError::AuthExpired("登录状态已失效，请重新扫码登录".into()))?;
 
         let res = self
             .netease
@@ -191,18 +192,20 @@ impl ListenTogetherManager {
         ctrl: Arc<PlayerController>,
     ) -> Result<ListenTogetherState> {
         if !self.netease.has_login_cookie() {
-            return Err(anyhow!("请先扫码登录网易云音乐账号"));
+            return Err(AppError::AuthExpired("请先扫码登录网易云音乐账号".into()).into());
         }
 
         let (room_id, inviter_id) = parse_room_invite(&invite_input).ok_or_else(|| {
-            anyhow!("无法识别邀请链接或房间号，请粘贴完整的网易云一起听链接或房间 ID")
+            AppError::InvalidInput(
+                "无法识别邀请链接或房间号，请粘贴完整的网易云一起听链接或房间 ID".into(),
+            )
         })?;
 
         let account = self
             .netease
             .get_account()
             .await?
-            .ok_or_else(|| anyhow!("登录状态已失效，请重新扫码登录"))?;
+            .ok_or_else(|| AppError::AuthExpired("登录状态已失效，请重新扫码登录".into()))?;
 
         // 1. Validate room availability
         let check_res = self
@@ -310,14 +313,14 @@ impl ListenTogetherManager {
         ctrl: Arc<PlayerController>,
     ) -> Result<ListenTogetherState> {
         if !self.netease.has_login_cookie() {
-            return Err(anyhow!("请先扫码登录网易云音乐账号"));
+            return Err(AppError::AuthExpired("请先扫码登录网易云音乐账号".into()).into());
         }
 
         let account = self
             .netease
             .get_account()
             .await?
-            .ok_or_else(|| anyhow!("登录状态已失效，请重新扫码登录"))?;
+            .ok_or_else(|| AppError::AuthExpired("登录状态已失效，请重新扫码登录".into()))?;
 
         let res = self
             .netease

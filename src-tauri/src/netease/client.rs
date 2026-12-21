@@ -12,10 +12,11 @@ use super::cache::{ensure_cached_audio, sanitize_quality_key};
 use super::crypto::{eapi_decrypt, eapi_encrypt, weapi_encrypt};
 use super::models::*;
 use super::parser::{
-    ensure_https, parse_album_card, parse_artist_card, parse_bilingual_lrc, parse_playlist,
-    parse_track,
+    check_weapi_business_code, ensure_https, parse_album_card, parse_artist_card,
+    parse_bilingual_lrc, parse_playlist, parse_track,
 };
 use super::session_store;
+use crate::error::AppError;
 
 const NCM_BASE: &str = "https://music.163.com";
 const NCM_EAPI_BASE: &str = "https://interface.music.163.com";
@@ -35,6 +36,7 @@ pub struct NeteaseClient {
     session: Mutex<PersistedSession>,
     scrobble_status: Mutex<ScrobbleStatus>,
     preferred_quality: Mutex<String>,
+    startup_warnings: Mutex<Vec<String>>,
 }
 
 impl NeteaseClient {
@@ -43,7 +45,30 @@ impl NeteaseClient {
             .timeout(std::time::Duration::from_secs(15))
             .build()?;
 
-        let mut persisted = session_store::load_session::<PersistedSession>().unwrap_or_default();
+        let mut startup_warnings = Vec::new();
+        let mut persisted = match session_store::load_session::<PersistedSession>() {
+            Ok(Some(loaded)) => loaded,
+            Ok(None) => PersistedSession::default(),
+            Err(e) => {
+                log::warn!("Failed to load persisted NetEase session: {e}");
+                startup_warnings.push(
+                    "本地网易云登录态读取失败（凭证可能已损坏或系统钥匙串拒绝访问），请重新扫码登录"
+                        .to_string(),
+                );
+                PersistedSession::default()
+            }
+        };
+
+        if !session_store::has_native_credential_store() {
+            log::warn!(
+                "Native OS credential store is not configured on this platform; local NetEase sessions fall back to a 0600 private file"
+            );
+            startup_warnings.push(
+                "当前平台未配置系统原生凭证加密库，网易云登录态将降级为 0600 本机文件存储"
+                    .to_string(),
+            );
+        }
+
         // Ensure standard PC/web baseline cookies exist
         persisted
             .cookies
@@ -64,7 +89,12 @@ impl NeteaseClient {
                 last_synced_at_ms: None,
             }),
             preferred_quality: Mutex::new("exhigh".to_string()),
+            startup_warnings: Mutex::new(startup_warnings),
         })
+    }
+
+    pub fn take_startup_warnings(&self) -> Vec<String> {
+        std::mem::take(&mut *self.startup_warnings.lock())
     }
 
     pub fn set_preferred_quality(&self, level: &str) {
@@ -86,7 +116,9 @@ impl NeteaseClient {
             .filter(|s| !s.is_empty());
         let mut s = self.session.lock();
         s.custom_api_base = cleaned;
-        let _ = save_session(&s);
+        if let Err(e) = save_session(&s) {
+            log::warn!("Failed to persist NetEase session after custom API update: {e}");
+        }
     }
 
     pub fn get_custom_api_base(&self) -> Option<String> {
@@ -98,7 +130,9 @@ impl NeteaseClient {
         s.cookies.clear();
         s.cookies.insert("os".into(), "pc".into());
         s.cookies.insert("appver".into(), "3.1.3.203419".into());
-        let _ = save_session(&s);
+        if let Err(e) = save_session(&s) {
+            log::warn!("Failed to persist NetEase session on logout: {e}");
+        }
     }
 
     pub fn has_login_cookie(&self) -> bool {
@@ -140,12 +174,14 @@ impl NeteaseClient {
             }
         }
         if changed {
-            let _ = save_session(&s);
+            if let Err(e) = save_session(&s) {
+                log::warn!("Failed to persist updated NetEase session cookies: {e}");
+            }
         }
     }
 
-    /// Perform an encrypted `weapi` POST directly to music.163.com (zero Node.js process).
-    async fn weapi_post(&self, path: &str, mut payload: Value) -> Result<Value> {
+    /// Perform an encrypted `weapi` POST without business-code rejection (used by QR polling 800-803).
+    async fn weapi_post_raw(&self, path: &str, mut payload: Value) -> Result<Value> {
         let (cookie_str, csrf) = self.cookie_header();
         if let Some(obj) = payload.as_object_mut() {
             obj.insert("csrf_token".into(), Value::String(csrf.clone()));
@@ -163,12 +199,32 @@ impl NeteaseClient {
             .header(COOKIE, cookie_str)
             .form(&[("params", params), ("encSecKey", enc_sec_key)])
             .send()
-            .await?;
+            .await
+            .map_err(|e| AppError::Network(format!("网易云网络请求失败（{path}）：{e}")))?;
 
         self.absorb_set_cookies(resp.headers());
-        let text = resp.text().await?;
+        if !resp.status().is_success() {
+            return Err(AppError::Network(format!(
+                "网易云接口返回 HTTP {}（{path}）",
+                resp.status().as_u16()
+            ))
+            .into());
+        }
+
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| AppError::Network(format!("读取网易云响应失败（{path}）：{e}")))?;
         let val: Value = serde_json::from_str(&text)
-            .map_err(|e| anyhow!("Invalid NetEase JSON from {path}: {e}"))?;
+            .map_err(|e| AppError::Network(format!("解析网易云响应失败（{path}）：{e}")))?;
+        Ok(val)
+    }
+
+    /// Perform an encrypted `weapi` POST directly to music.163.com (zero Node.js process)
+    /// and enforce NetEase business error semantics (such as `code: 301` -> `AuthExpired`).
+    async fn weapi_post(&self, path: &str, payload: Value) -> Result<Value> {
+        let val = self.weapi_post_raw(path, payload).await?;
+        check_weapi_business_code(path, &val)?;
         Ok(val)
     }
 
@@ -227,10 +283,21 @@ impl NeteaseClient {
             .header(COOKIE, cookie_str)
             .form(&[("params", params)])
             .send()
-            .await?;
+            .await
+            .map_err(|e| AppError::Network(format!("网易云 EAPI 请求失败（{api_path}）：{e}")))?;
 
         self.absorb_set_cookies(resp.headers());
-        let raw_bytes = resp.bytes().await?;
+        if !resp.status().is_success() {
+            return Err(AppError::Network(format!(
+                "网易云 EAPI 返回 HTTP {}（{api_path}）",
+                resp.status().as_u16()
+            ))
+            .into());
+        }
+        let raw_bytes = resp
+            .bytes()
+            .await
+            .map_err(|e| AppError::Network(format!("读取 EAPI 响应失败（{api_path}）：{e}")))?;
 
         if let Ok(val) = serde_json::from_slice::<Value>(&raw_bytes) {
             return Ok(val);
@@ -238,15 +305,15 @@ impl NeteaseClient {
 
         if let Some(decrypted) = eapi_decrypt(&raw_bytes) {
             let val: Value = serde_json::from_slice(&decrypted)
-                .map_err(|e| anyhow!("Invalid decrypted EAPI JSON from {api_path}: {e}"))?;
+                .map_err(|e| AppError::Network(format!("解析 EAPI 响应失败（{api_path}）：{e}")))?;
             return Ok(val);
         }
 
-        let preview = String::from_utf8_lossy(&raw_bytes);
-        Err(anyhow!(
-            "Unexpected EAPI response from {api_path}: {}",
-            &preview[..preview.len().min(180)]
-        ))
+        log::warn!(
+            "Unexpected non-JSON EAPI response from {api_path} ({} bytes)",
+            raw_bytes.len()
+        );
+        Err(AppError::Network(format!("网易云接口返回了无法解析的响应（{api_path}）")).into())
     }
 
     // ---------- Auth & QR Login ----------
@@ -266,7 +333,7 @@ impl NeteaseClient {
 
     pub async fn check_qr_status(&self, unikey: &str) -> Result<QrCheckStatus> {
         let res = self
-            .weapi_post(
+            .weapi_post_raw(
                 "/weapi/login/qrcode/client/login",
                 json!({ "key": unikey, "type": 1 }),
             )
@@ -294,6 +361,9 @@ impl NeteaseClient {
     }
 
     pub async fn get_account(&self) -> Result<Option<NeteaseUser>> {
+        if !self.has_login_cookie() {
+            return Ok(None);
+        }
         let res = self
             .weapi_post("/weapi/w/nuser/account/get", json!({}))
             .await?;
@@ -816,15 +886,19 @@ impl NeteaseClient {
             )
             .await?;
 
-        let item = res
-            .pointer("/data/0")
-            .ok_or_else(|| anyhow!("No audio URL returned for track {track_id}"))?;
+        let item = res.pointer("/data/0").ok_or_else(|| {
+            AppError::TrackUnavailable("该歌曲暂无可用版权音源（可能需要黑胶 VIP 或已下架）".into())
+        })?;
         let url = item
             .get("url")
             .and_then(|v| v.as_str())
             .filter(|s| !s.is_empty())
             .map(ensure_https)
-            .ok_or_else(|| anyhow!("该歌曲暂无可用版权音源（可能需要黑胶 VIP 或已下架）"))?;
+            .ok_or_else(|| {
+                AppError::TrackUnavailable(
+                    "该歌曲暂无可用版权音源（可能需要黑胶 VIP 或已下架）".into(),
+                )
+            })?;
 
         let br = item.get("br").and_then(|v| v.as_i64()).unwrap_or(128000);
         let level = item
@@ -900,6 +974,6 @@ impl NeteaseClient {
 
 // ---------- Helpers & Parsers ----------
 
-fn save_session(session: &PersistedSession) -> Result<()> {
+fn save_session(session: &PersistedSession) -> Result<session_store::SessionStorageMode> {
     session_store::save_session(session)
 }

@@ -27,6 +27,7 @@ use netease::{
 use shutdown::ShutdownSignal;
 use state::{PlayMode, PlayerController, PlayerSnapshot, SleepTimerMode};
 use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
+use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 // ---------- Core Player Commands ----------
 
@@ -296,6 +297,11 @@ fn get_platform_info(guard: State<'_, Arc<GameGuard>>) -> PlatformInfo {
 }
 
 #[tauri::command]
+fn take_startup_warnings(ncm: State<'_, Arc<NeteaseClient>>) -> Vec<String> {
+    ncm.take_startup_warnings()
+}
+
+#[tauri::command]
 fn get_cache_stats() -> CacheStats {
     read_cache_stats()
 }
@@ -558,7 +564,26 @@ pub fn run() {
         tray::show_or_recreate_main_window(app);
     }));
 
+    let log_plugin = tauri_plugin_log::Builder::new()
+        .targets([
+            Target::new(TargetKind::Stderr),
+            Target::new(TargetKind::LogDir {
+                file_name: Some("idle-music-box".into()),
+            }),
+        ])
+        .max_file_size(2 * 1024 * 1024)
+        .rotation_strategy(RotationStrategy::KeepOne)
+        .level(log::LevelFilter::Info)
+        .level_for("reqwest", log::LevelFilter::Warn)
+        .level_for("hyper", log::LevelFilter::Warn)
+        .level_for("hyper_util", log::LevelFilter::Warn)
+        .level_for("rustls", log::LevelFilter::Warn)
+        .level_for("tao", log::LevelFilter::Warn)
+        .level_for("wry", log::LevelFilter::Warn)
+        .build();
+
     let app = builder
+        .plugin(log_plugin)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
@@ -635,6 +660,7 @@ pub fn run() {
             get_custom_wallpaper,
             clear_custom_wallpaper,
             get_platform_info,
+            take_startup_warnings,
             get_cache_stats,
             clear_audio_cache,
             netease_qr_key,

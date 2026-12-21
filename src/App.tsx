@@ -20,6 +20,7 @@ import { useAppStore } from "@/stores/useAppStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
+import { useToastStore } from "@/stores/useToastStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 import type { AudioQualityLevel, ThemePreset, VisualMode } from "@/types/music";
 import { AlbumDetailView } from "@/views/AlbumDetailView";
@@ -106,6 +107,16 @@ export function App() {
     void initNetease();
     if (isTauriEnv()) {
       void checkUpdates(false);
+      void settingsApi
+        .takeStartupWarnings()
+        .then((warnings) => {
+          for (const msg of warnings) {
+            useToastStore.getState().showToast(msg, "error", 5500);
+          }
+        })
+        .catch((err) => {
+          console.warn("Failed to read startup warnings:", err);
+        });
       void Promise.all([loadAppVersion(), settingsApi.getSettings()])
         .then(([, cfg]) => {
           if (

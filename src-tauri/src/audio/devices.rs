@@ -1,6 +1,8 @@
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use cpal::traits::{DeviceTrait, HostTrait};
 use serde::Serialize;
+
+use super::AudioError;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,7 +60,7 @@ pub fn resolve_output_device(preferred_name: Option<&str>) -> Result<(cpal::Devi
 
     let default_dev = host
         .default_output_device()
-        .ok_or_else(|| anyhow!("未找到可用的音频输出设备"))?;
+        .ok_or_else(|| AudioError("未找到可用的音频输出设备".into()))?;
     let resolved_name = default_dev
         .name()
         .unwrap_or_else(|_| "系统默认设备".to_string())

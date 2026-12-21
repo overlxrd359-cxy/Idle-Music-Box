@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{SampleFormat, StreamConfig};
 use crossbeam_channel::{bounded, Receiver, RecvTimeoutError, Sender};
@@ -13,6 +13,7 @@ use ringbuf::HeapRb;
 
 use super::decoder::AudioDeck;
 use super::devices::resolve_output_device;
+use super::AudioError;
 
 const MIX_CHUNK_FRAMES: usize = 512;
 /// ~170ms ring buffer at 48kHz stereo: low latency for seek/pause, immune to gaming CPU spikes
@@ -134,7 +135,7 @@ impl AudioEngine {
 
         ready_rx
             .recv()
-            .map_err(|_| anyhow!("Audio mixer thread exited during initialization"))??;
+            .map_err(|_| AudioError("Audio mixer thread exited during initialization".into()))??;
 
         Ok(Self { cmd_tx, atomics })
     }
@@ -507,7 +508,9 @@ fn open_output_stream(
             err_fn,
             None,
         )?,
-        other => return Err(anyhow!("Unsupported CPAL sample format: {other:?}")),
+        other => {
+            return Err(AudioError(format!("Unsupported CPAL sample format: {other:?}")).into())
+        }
     };
 
     stream.play()?;

@@ -288,6 +288,7 @@ export const settingsApi = {
   saveSettings: (settings: AppSettingsDto) =>
     invoke<AppSettingsDto>("save_app_settings", { settings }),
   getPlatformInfo: () => invoke<PlatformInfoDto>("get_platform_info"),
+  takeStartupWarnings: () => invoke<string[]>("take_startup_warnings"),
   getCacheStats: () => invoke<CacheStatsDto>("get_cache_stats"),
   clearAudioCache: () => invoke<CacheStatsDto>("clear_audio_cache"),
 };

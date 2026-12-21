@@ -78,7 +78,7 @@
 - [ ] [`src-tauri/Cargo.toml`](../../src-tauri/Cargo.toml)（及同步更新 `src-tauri/Cargo.lock`）— `version = "X.Y.Z"`
 - [ ] [`src-tauri/tauri.conf.json`](../../src-tauri/tauri.conf.json) — `"version": "X.Y.Z"`
 - [ ] [`src/data/releaseHighlights.ts`](../../src/data/releaseHighlights.ts) — 新增 `"X.Y.Z"` 弹窗亮点并更新兜底默认版本
-- [ ] `docs/release-notes-vX.Y.Z.md` — 撰写中英双语更新说明（GitHub Actions `release.yml` 会自动读取该文件作为 Release 正文）
+- [ ] `docs/release-notes-vX.Y.Z.md` — 撰写中英双语更新说明（GitHub Actions `release.yml` 会自动读取该文件作为 Release 正文；**每条声明须核对对应代码文件或测试名，禁止无证据夸大**）
 - [ ] [`CHANGELOG.md`](../../CHANGELOG.md)、[`README.md`](../../README.md)、[`README_zh.md`](../../README_zh.md) — 更新版本徽章与历史索引
 - [ ] [`website/public/index.html`](../../website/public/index.html) — 更新顶部版本号、Badge 文案与更新日志 Tab
 

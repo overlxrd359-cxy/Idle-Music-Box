@@ -6,6 +6,7 @@ use super::models::{
     LyricLineDto, NeteaseAlbumCard, NeteaseArtistBrief, NeteaseArtistCard, NeteasePlaylist,
     NeteaseTrack,
 };
+use crate::error::AppError;
 
 pub fn ensure_https(url: &str) -> String {
     if let Some(rest) = url.strip_prefix("http://") {
@@ -247,6 +248,20 @@ pub fn parse_lrc_timestamp(tag: &str) -> Option<f64> {
     Some(mins * 60.0 + secs)
 }
 
+/// Enforce NetEase `weapi` business-level error semantics (e.g. `code: 301` expired session,
+/// `-460`/`-462` risk-control throttling) instead of silently collapsing failures into empty lists.
+pub(crate) fn check_weapi_business_code(path: &str, val: &Value) -> Result<(), AppError> {
+    match val.get("code").and_then(|v| v.as_i64()) {
+        Some(301) => Err(AppError::AuthExpired(
+            "登录状态已失效，请重新扫码登录".into(),
+        )),
+        Some(-460) | Some(-462) => Err(AppError::Network(format!(
+            "网易云接口触发临时风控限制（{path}），请稍后重试"
+        ))),
+        _ => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -311,5 +326,38 @@ mod tests {
         assert_eq!(lines[1].sub_text.as_deref(), Some("副歌翻译"));
         assert!((lines[2].time - 62.0).abs() < 1e-6);
         assert!(lines[2].sub_text.is_none());
+    }
+
+    #[test]
+    fn check_weapi_business_code_maps_auth_expired_and_rate_limit_explicitly() {
+        assert_eq!(
+            check_weapi_business_code(
+                "/weapi/v3/discovery/recommend/songs",
+                &json!({ "code": 200 })
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            check_weapi_business_code(
+                "/weapi/v3/discovery/recommend/songs",
+                &json!({ "data": [] })
+            ),
+            Ok(())
+        );
+        assert!(matches!(
+            check_weapi_business_code(
+                "/weapi/v3/discovery/recommend/songs",
+                &json!({ "code": 301 })
+            ),
+            Err(AppError::AuthExpired(_))
+        ));
+        assert!(matches!(
+            check_weapi_business_code("/weapi/cloudsearch/get/web", &json!({ "code": -460 })),
+            Err(AppError::Network(_))
+        ));
+        assert!(matches!(
+            check_weapi_business_code("/weapi/cloudsearch/get/web", &json!({ "code": -462 })),
+            Err(AppError::Network(_))
+        ));
     }
 }

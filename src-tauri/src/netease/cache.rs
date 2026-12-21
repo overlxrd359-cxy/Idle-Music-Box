@@ -11,6 +11,8 @@ use parking_lot::Mutex as SyncMutex;
 use reqwest::Client;
 use serde::Serialize;
 
+use crate::error::AppError;
+
 const MAX_CACHE_BYTES: u64 = 500 * 1024 * 1024; // 500 MB true LRU disk cache cap
 const MAX_SINGLE_FILE_BYTES: u64 = 250 * 1024 * 1024; // 250 MB safety cap per Hi-Res track
 const MIN_VALID_AUDIO_BYTES: u64 = 8192;
@@ -162,7 +164,11 @@ pub async fn ensure_cached_audio(
         .with_context(|| format!("Failed to fetch audio stream for track {track_id}"))?;
 
     if !resp.status().is_success() {
-        anyhow::bail!("Audio stream HTTP error: {}", resp.status());
+        return Err(AppError::Network(format!(
+            "音频流下载失败（HTTP {}）",
+            resp.status().as_u16()
+        ))
+        .into());
     }
 
     let pid = std::process::id();

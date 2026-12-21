@@ -1,11 +1,12 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
+use crate::error::AppError;
 use crate::state::PlayerController;
 use crate::tray;
 
@@ -53,7 +54,7 @@ impl Default for GlobalShortcutsConfig {
 pub fn parse_shortcut_str(raw: &str) -> Result<Shortcut> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err(anyhow!("快捷键不能为空"));
+        return Err(AppError::InvalidInput("快捷键不能为空".into()).into());
     }
 
     let mut mods = Modifiers::empty();
@@ -67,16 +68,18 @@ pub fn parse_shortcut_str(raw: &str) -> Result<Shortcut> {
             "meta" | "super" | "cmd" | "command" | "win" => mods |= Modifiers::SUPER,
             other => {
                 if key_code.is_some() {
-                    return Err(anyhow!("快捷键包含多个主键：{raw}"));
+                    return Err(AppError::InvalidInput(format!("快捷键包含多个主键：{raw}")).into());
                 }
                 key_code = Some(parse_key_code(other).ok_or_else(|| {
-                    anyhow!("不支持的按键：{token}（请使用字母、数字、方向键或功能键）")
+                    AppError::InvalidInput(format!(
+                        "不支持的按键：{token}（请使用字母、数字、方向键或功能键）"
+                    ))
                 })?);
             }
         }
     }
 
-    let code = key_code.ok_or_else(|| anyhow!("快捷键缺少主键：{raw}"))?;
+    let code = key_code.ok_or_else(|| AppError::InvalidInput(format!("快捷键缺少主键：{raw}")))?;
     let is_fn_key = matches!(
         code,
         Code::F1
@@ -93,9 +96,10 @@ pub fn parse_shortcut_str(raw: &str) -> Result<Shortcut> {
             | Code::F12
     );
     if mods.is_empty() && !is_fn_key {
-        return Err(anyhow!(
+        return Err(AppError::InvalidInput(format!(
             "全局快捷键「{raw}」至少需要搭配一个修饰键（Alt / Ctrl / Shift / Super）或使用 F1–F12"
-        ));
+        ))
+        .into());
     }
 
     let opt_mods = if mods.is_empty() { None } else { Some(mods) };
@@ -190,7 +194,10 @@ pub fn validate_shortcuts_config(cfg: &GlobalShortcutsConfig) -> Result<ParsedSh
         ("潜行/唤出窗口", toggle_stealth),
     ] {
         if !seen.insert(sc) {
-            return Err(anyhow!("快捷键冲突：「{label}」与其他全局快捷键重复"));
+            return Err(AppError::InvalidInput(format!(
+                "快捷键冲突：「{label}」与其他全局快捷键重复"
+            ))
+            .into());
         }
     }
 

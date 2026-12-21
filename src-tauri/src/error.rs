@@ -1,10 +1,12 @@
 use serde::Serialize;
 
+use crate::audio::AudioError;
+
 /// Unified, strongly-typed application error returned by Tauri IPC commands.
 /// Serializes as `{ "kind": "<camelCase>", "detail": "..." }` so the frontend
 /// can branch cleanly on error category (auth expired, VIP/copyright, network, etc.)
 /// instead of parsing arbitrary error strings.
-#[derive(Debug, thiserror::Error, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, thiserror::Error, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", content = "detail", rename_all = "camelCase")]
 pub enum AppError {
     #[error("网络请求失败：{0}")]
@@ -23,51 +25,46 @@ pub enum AppError {
     Internal(String),
 }
 
+/// Convert an `anyhow::Error` into `AppError` purely via typed error chain inspection.
+/// Domain modules construct the exact `AppError` variant at the error birthplace (or let
+/// concrete `reqwest::Error` / `std::io::Error` propagate); no message-substring heuristics.
 impl From<anyhow::Error> for AppError {
     fn from(err: anyhow::Error) -> Self {
-        let msg = err.to_string();
-        let lower = msg.to_lowercase();
+        for cause in err.chain() {
+            if let Some(app_err) = cause.downcast_ref::<AppError>() {
+                return app_err.clone();
+            }
+        }
+        for cause in err.chain() {
+            if cause.is::<AudioError>() {
+                return Self::Audio(err.to_string());
+            }
+            if cause.is::<reqwest::Error>() {
+                return Self::Network(err.to_string());
+            }
+            if cause.is::<std::io::Error>() {
+                return Self::Io(err.to_string());
+            }
+        }
+        Self::Internal(err.to_string())
+    }
+}
 
-        if msg.contains("登录")
-            && (msg.contains("失效") || msg.contains("扫码") || msg.contains("未登录"))
-        {
-            return Self::AuthExpired(msg);
-        }
-        if msg.contains("版权") || msg.contains("黑胶") || msg.contains("下架") {
-            return Self::TrackUnavailable(msg);
-        }
-        if lower.contains("timeout")
-            || lower.contains("dns")
-            || lower.contains("connect")
-            || lower.contains("http")
-            || msg.contains("网络")
-        {
-            return Self::Network(msg);
-        }
-        if msg.contains("仅允许")
-            || msg.contains("无效")
-            || msg.contains("格式")
-            || msg.contains("不能为空")
-        {
-            return Self::InvalidInput(msg);
-        }
-        if lower.contains("audio")
-            || lower.contains("decode")
-            || msg.contains("解码")
-            || msg.contains("音频")
-        {
-            return Self::Audio(msg);
-        }
-        if err.downcast_ref::<std::io::Error>().is_some() {
-            return Self::Io(msg);
-        }
-        Self::Internal(msg)
+impl From<AudioError> for AppError {
+    fn from(err: AudioError) -> Self {
+        Self::Audio(err.0)
     }
 }
 
 impl From<std::io::Error> for AppError {
     fn from(err: std::io::Error) -> Self {
         Self::Io(err.to_string())
+    }
+}
+
+impl From<reqwest::Error> for AppError {
+    fn from(err: reqwest::Error) -> Self {
+        Self::Network(err.to_string())
     }
 }
 
@@ -84,18 +81,45 @@ mod tests {
     }
 
     #[test]
-    fn classifies_anyhow_errors_into_domain_variants() {
-        let auth: AppError = anyhow::anyhow!("登录状态已失效，请重新扫码登录").into();
-        assert!(matches!(auth, AppError::AuthExpired(_)));
+    fn preserves_typed_app_error_across_anyhow_and_context_layers() {
+        let auth_any: anyhow::Error =
+            AppError::AuthExpired("登录状态已失效，请重新扫码登录".into()).into();
+        let wrapped = auth_any.context("failed while creating listen together room");
+        assert_eq!(
+            AppError::from(wrapped),
+            AppError::AuthExpired("登录状态已失效，请重新扫码登录".into())
+        );
 
-        let unavail: AppError =
-            anyhow::anyhow!("该歌曲暂无可用版权音源（可能需要黑胶 VIP）").into();
-        assert!(matches!(unavail, AppError::TrackUnavailable(_)));
+        let unavail_any: anyhow::Error =
+            AppError::TrackUnavailable("该歌曲暂无可用版权音源".into()).into();
+        assert_eq!(
+            AppError::from(unavail_any),
+            AppError::TrackUnavailable("该歌曲暂无可用版权音源".into())
+        );
 
-        let net: AppError = anyhow::anyhow!("NetEase HTTP error: 502").into();
-        assert!(matches!(net, AppError::Network(_)));
+        let io_any: anyhow::Error =
+            std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied").into();
+        assert!(matches!(AppError::from(io_any), AppError::Io(_)));
 
-        let bad: AppError = anyhow::anyhow!("仅允许打开官方 GitHub Release 页面").into();
-        assert!(matches!(bad, AppError::InvalidInput(_)));
+        let audio_any: anyhow::Error = AudioError("未找到可用的音频输出设备".into()).into();
+        assert_eq!(
+            AppError::from(audio_any),
+            AppError::Audio("未找到可用的音频输出设备".into())
+        );
+    }
+
+    #[test]
+    fn never_misclassifies_untyped_prose_by_substring() {
+        // Untyped errors containing keywords like "http" or "登录" must stay Internal,
+        // proving classification happens at construction sites rather than by text parsing.
+        let prose_http: AppError =
+            anyhow::anyhow!("unexpected config field http_proxy in local template").into();
+        assert!(matches!(prose_http, AppError::Internal(_)));
+
+        let prose_auth: AppError = anyhow::anyhow!("登录日志格式异常").into();
+        assert!(matches!(prose_auth, AppError::Internal(_)));
+
+        let prose_audio: AppError = anyhow::anyhow!("audio label formatting bug").into();
+        assert!(matches!(prose_audio, AppError::Internal(_)));
     }
 }

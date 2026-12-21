@@ -1,6 +1,7 @@
 import { CheckCircle2, LogOut, RefreshCw, Smartphone, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
+import { parseAppError } from "@/lib/errors";
 import { isTauriEnv, neteaseApi } from "@/lib/tauri";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 
@@ -66,11 +67,11 @@ export function QrLoginModal() {
             setTimeout(() => setOpen(false), 700);
           }
         } catch (err) {
-          setErrorMsg(String(err));
+          setErrorMsg(parseAppError(err).message);
         }
       }, 2000);
     } catch (err) {
-      setErrorMsg(`获取二维码失败：${String(err)}`);
+      setErrorMsg(`获取二维码失败：${parseAppError(err).message}`);
     }
   };
 

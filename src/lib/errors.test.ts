@@ -14,6 +14,25 @@ describe("parseAppError", () => {
     });
   });
 
+  it("falls back to kind default copy when detail is missing, empty, or non-string", () => {
+    expect(parseAppError({ kind: "network" })).toEqual({
+      kind: "network",
+      message: "网络请求失败，请检查网络连接后重试",
+    });
+    expect(parseAppError({ kind: "authExpired", detail: null })).toEqual({
+      kind: "authExpired",
+      message: "登录态已失效，请重新扫码登录",
+    });
+    expect(parseAppError({ kind: "audio", detail: "   " })).toEqual({
+      kind: "audio",
+      message: "音频解码或播放失败",
+    });
+    expect(parseAppError({ kind: "io", detail: 404 })).toEqual({
+      kind: "io",
+      message: "本地文件读写失败",
+    });
+  });
+
   it("parses stringified JSON AppError forwarded through a string boundary", () => {
     const raw = JSON.stringify({ kind: "network", detail: "网络请求超时" });
     expect(parseAppError(raw)).toEqual({

@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::path::Path;
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result};
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{Decoder, DecoderOptions, CODEC_TYPE_NULL};
 use symphonia::core::errors::Error as SymphoniaError;
@@ -12,6 +12,7 @@ use symphonia::core::probe::Hint;
 use symphonia::core::units::Time;
 
 use super::resampler::StereoResampler;
+use super::AudioError;
 
 /// Decodes a single audio source into resampled interleaved stereo `f32` frames.
 pub struct AudioDeck {
@@ -57,7 +58,7 @@ impl AudioDeck {
             .tracks()
             .iter()
             .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-            .ok_or_else(|| anyhow!("No decodable audio track found in {path}"))?;
+            .ok_or_else(|| AudioError(format!("No decodable audio track found in {path}")))?;
 
         let track_id = track.id;
         let codec_params = track.codec_params.clone();

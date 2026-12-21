@@ -1,13 +1,14 @@
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use reqwest::header::{ACCEPT, USER_AGENT};
 use reqwest::Client;
 use serde::Serialize;
 use serde_json::Value;
 use url::Url;
 
+use crate::error::AppError;
 use crate::game_guard::GameGuard;
 
 const REPO_API_LATEST: &str =
@@ -43,17 +44,18 @@ pub fn validate_official_release_url(raw: &str) -> Result<String> {
         || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
         || trimmed.contains('\\')
     {
-        return Err(anyhow!("仅允许打开官方 GitHub Release 页面"));
+        return Err(AppError::InvalidInput("仅允许打开官方 GitHub Release 页面".into()).into());
     }
 
-    let parsed = Url::parse(trimmed).map_err(|_| anyhow!("仅允许打开官方 GitHub Release 页面"))?;
+    let parsed = Url::parse(trimmed)
+        .map_err(|_| AppError::InvalidInput("仅允许打开官方 GitHub Release 页面".into()))?;
     if parsed.scheme() != "https"
         || parsed.host_str() != Some(ALLOWED_HOST)
         || parsed.port().is_some()
         || !parsed.username().is_empty()
         || parsed.password().is_some()
     {
-        return Err(anyhow!("仅允许打开官方 GitHub Release 页面"));
+        return Err(AppError::InvalidInput("仅允许打开官方 GitHub Release 页面".into()).into());
     }
 
     // Reject raw dot-segment traversal before relying on canonical path
@@ -62,7 +64,7 @@ pub fn validate_official_release_url(raw: &str) -> Result<String> {
         || trimmed.contains("%2e")
         || trimmed.contains("%2E")
     {
-        return Err(anyhow!("仅允许打开官方 GitHub Release 页面"));
+        return Err(AppError::InvalidInput("仅允许打开官方 GitHub Release 页面".into()).into());
     }
 
     let segments: Vec<&str> = parsed
@@ -73,7 +75,7 @@ pub fn validate_official_release_url(raw: &str) -> Result<String> {
     if segments.len() < ALLOWED_PATH_PREFIX.len()
         || segments[..ALLOWED_PATH_PREFIX.len()] != ALLOWED_PATH_PREFIX
     {
-        return Err(anyhow!("仅允许打开官方 GitHub Release 页面"));
+        return Err(AppError::InvalidInput("仅允许打开官方 GitHub Release 页面".into()).into());
     }
 
     Ok(parsed.as_str().to_string())
@@ -114,24 +116,25 @@ pub async fn check_for_updates(
         .header(ACCEPT, "application/vnd.github+json")
         .send()
         .await
-        .map_err(|e| anyhow!("无法连接更新服务器，请检查网络连接（{e}）"))?;
+        .map_err(|e| AppError::Network(format!("无法连接更新服务器，请检查网络连接（{e}）")))?;
 
     if !resp.status().is_success() {
-        return Err(anyhow!(
+        return Err(AppError::Network(format!(
             "检查更新失败（HTTP {}），请稍后重试",
             resp.status().as_u16()
-        ));
+        ))
+        .into());
     }
 
     let val: Value = resp
         .json()
         .await
-        .map_err(|e| anyhow!("解析更新信息失败：{e}"))?;
+        .map_err(|e| AppError::Network(format!("解析更新信息失败：{e}")))?;
 
     let raw_tag = val
         .get("tag_name")
         .and_then(|v| v.as_str())
-        .ok_or_else(|| anyhow!("更新响应缺少版本号"))?;
+        .ok_or_else(|| AppError::Network("更新响应缺少版本号".into()))?;
     let latest_version = raw_tag.trim().trim_start_matches(['v', 'V']).to_string();
     let current_version = current_app_version();
     let has_update = is_newer_version(&current_version, &latest_version);

@@ -2,13 +2,14 @@ use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
 use image::{DynamicImage, GenericImageView};
 use serde::Serialize;
 
+use crate::error::AppError;
 use crate::netease::session_store::{app_data_dir, write_atomic_private};
 
 const WALLPAPER_FILENAME: &str = "custom_wallpaper.jpg";
@@ -51,13 +52,17 @@ pub fn import_wallpaper_to(source: &Path, dest: &Path) -> Result<WallpaperInfo> 
     let meta = fs::metadata(source)
         .with_context(|| format!("无法读取所选图片文件：{}", source.display()))?;
     if !meta.is_file() {
-        return Err(anyhow!("所选路径不是有效图片文件"));
+        return Err(AppError::InvalidInput("所选路径不是有效图片文件".into()).into());
     }
     if meta.len() > MAX_INPUT_BYTES {
-        return Err(anyhow!("图片体积超过 25 MB 限制，请选择更轻量的静态壁纸"));
+        return Err(AppError::InvalidInput(
+            "图片体积超过 25 MB 限制，请选择更轻量的静态壁纸".into(),
+        )
+        .into());
     }
 
-    let img = image::open(source).context("不支持的图片格式（支持 JPG / PNG / WebP）")?;
+    let img = image::open(source)
+        .map_err(|_| AppError::InvalidInput("不支持的图片格式（支持 JPG / PNG / WebP）".into()))?;
     let processed = resize_if_needed(img, MAX_DIMENSION);
     let (width, height) = processed.dimensions();
     let palette = extract_contrast_safe_palette(&processed);

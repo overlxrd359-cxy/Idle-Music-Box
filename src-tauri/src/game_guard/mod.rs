@@ -304,7 +304,9 @@ impl GameGuard {
     pub fn update_settings(&self, next: AppSettings) -> AppSettings {
         let mut s = self.settings.lock();
         *s = next.clone();
-        let _ = save_settings(&s);
+        if let Err(e) = save_settings(&s) {
+            log::warn!("Failed to persist app settings: {e}");
+        }
         self.settings_cvar.notify_one();
         next
     }
@@ -326,7 +328,9 @@ impl GameGuard {
 fn settings_path() -> PathBuf {
     let base = dirs::data_local_dir().unwrap_or_else(std::env::temp_dir);
     let dir = base.join("idle-music-box");
-    let _ = fs::create_dir_all(&dir);
+    if let Err(e) = fs::create_dir_all(&dir) {
+        log::warn!("Failed to create settings dir {}: {e}", dir.display());
+    }
     dir.join("settings.json")
 }
 
@@ -337,7 +341,7 @@ fn load_settings() -> anyhow::Result<AppSettings> {
 
 fn save_settings(settings: &AppSettings) -> anyhow::Result<()> {
     let text = serde_json::to_string_pretty(settings)?;
-    fs::write(settings_path(), text)?;
+    crate::netease::session_store::write_atomic_private(&settings_path(), text.as_bytes())?;
     Ok(())
 }
 

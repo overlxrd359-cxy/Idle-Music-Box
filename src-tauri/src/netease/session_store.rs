@@ -33,31 +33,46 @@ const KEYCHAIN_ACCOUNT: &str = "netease-session-master-key";
 
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionStorageMode {
+    OsProtected,
+    PrivatePlaintextFallback,
+}
+
+/// Whether this OS target uses a native encrypted credential store (Windows DPAPI or macOS Keychain).
+pub const fn has_native_credential_store() -> bool {
+    cfg!(any(windows, target_os = "macos"))
+}
+
 pub fn app_data_dir() -> PathBuf {
     let base = dirs::data_local_dir().unwrap_or_else(std::env::temp_dir);
     let dir = base.join("idle-music-box");
-    let _ = fs::create_dir_all(&dir);
+    if let Err(e) = fs::create_dir_all(&dir) {
+        log::warn!("Failed to create app data dir {}: {e}", dir.display());
+    }
     dir
 }
 
 /// Load a persisted session from the default app data directory.
-/// Automatically migrates legacy plaintext `netease_session.json` into encrypted storage.
-pub fn load_session<T: DeserializeOwned + Serialize>() -> Result<T> {
+/// - Returns `Ok(None)` when no session file exists yet (clean first launch).
+/// - Returns `Err(...)` when an existing session file cannot be read, decrypted, or parsed.
+/// - Automatically migrates legacy plaintext `netease_session.json` into encrypted storage.
+pub fn load_session<T: DeserializeOwned + Serialize>() -> Result<Option<T>> {
     load_session_from_dir(&app_data_dir())
 }
 
 /// Save a session into OS-protected encrypted storage (Windows DPAPI / macOS Keychain + AES-256-CBC-EtM),
 /// falling back gracefully to `0o600` atomic storage if Keychain is unavailable.
-pub fn save_session<T: Serialize>(session: &T) -> Result<()> {
+pub fn save_session<T: Serialize>(session: &T) -> Result<SessionStorageMode> {
     save_session_to_dir(&app_data_dir(), session)
 }
 
-fn load_session_from_dir<T: DeserializeOwned + Serialize>(dir: &Path) -> Result<T> {
+fn load_session_from_dir<T: DeserializeOwned + Serialize>(dir: &Path) -> Result<Option<T>> {
     let enc_path = dir.join(ENCRYPTED_FILENAME);
     if enc_path.exists() {
         let raw = fs::read(&enc_path)?;
         let plaintext = unprotect_bytes(&raw)?;
-        return Ok(serde_json::from_slice(&plaintext)?);
+        return Ok(Some(serde_json::from_slice(&plaintext)?));
     }
 
     // Seamless one-time migration from v1.2.1 legacy plaintext JSON
@@ -65,19 +80,31 @@ fn load_session_from_dir<T: DeserializeOwned + Serialize>(dir: &Path) -> Result<
     if legacy_path.exists() {
         let content = fs::read_to_string(&legacy_path)?;
         let session: T = serde_json::from_str(&content)?;
-        if save_session_to_dir(dir, &session).is_ok() {
-            // Only remove legacy plaintext after encrypted copy is safely written
-            if enc_path.exists() {
-                let _ = fs::remove_file(&legacy_path);
+        match save_session_to_dir(dir, &session) {
+            Ok(SessionStorageMode::OsProtected) => {
+                // Only remove legacy plaintext after encrypted copy is safely written
+                if enc_path.exists() {
+                    if let Err(e) = fs::remove_file(&legacy_path) {
+                        log::warn!("Failed to remove migrated legacy session file: {e}");
+                    }
+                }
+            }
+            Ok(SessionStorageMode::PrivatePlaintextFallback) => {
+                log::warn!(
+                    "Loaded legacy plaintext session without OS credential protection; keeping 0600 fallback file"
+                );
+            }
+            Err(e) => {
+                log::warn!("Failed to migrate legacy plaintext session: {e}");
             }
         }
-        return Ok(session);
+        return Ok(Some(session));
     }
 
-    Err(anyhow!("No persisted session found"))
+    Ok(None)
 }
 
-fn save_session_to_dir<T: Serialize>(dir: &Path, session: &T) -> Result<()> {
+fn save_session_to_dir<T: Serialize>(dir: &Path, session: &T) -> Result<SessionStorageMode> {
     fs::create_dir_all(dir)?;
     let plaintext = serde_json::to_vec_pretty(session)?;
     let enc_path = dir.join(ENCRYPTED_FILENAME);
@@ -87,16 +114,18 @@ fn save_session_to_dir<T: Serialize>(dir: &Path, session: &T) -> Result<()> {
         Ok(protected) => {
             write_atomic_private(&enc_path, &protected)?;
             if legacy_path.exists() {
-                let _ = fs::remove_file(&legacy_path);
+                if let Err(e) = fs::remove_file(&legacy_path) {
+                    log::warn!("Failed to remove superseded legacy session file: {e}");
+                }
             }
-            Ok(())
+            Ok(SessionStorageMode::OsProtected)
         }
         Err(err) => {
             log::warn!(
                 "OS credential store unavailable ({err}); falling back to private 0600 session file"
             );
             write_atomic_private(&legacy_path, &plaintext)?;
-            Ok(())
+            Ok(SessionStorageMode::PrivatePlaintextFallback)
         }
     }
 }
@@ -433,5 +462,29 @@ mod tests {
             let mode = fs::metadata(&target).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o600);
         }
+    }
+
+    #[test]
+    fn load_session_distinguishes_empty_dir_from_corrupt_file() {
+        #[derive(Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+        struct DummySession {
+            token: String,
+        }
+
+        let tmp = tempfile::tempdir().unwrap();
+        // Clean first launch: no session file -> Ok(None)
+        let missing = load_session_from_dir::<DummySession>(tmp.path()).unwrap();
+        assert_eq!(missing, None);
+
+        // Corrupt encrypted session -> Err (must not silently collapse into None)
+        fs::write(tmp.path().join(ENCRYPTED_FILENAME), b"corrupt-bytes").unwrap();
+        let corrupt = load_session_from_dir::<DummySession>(tmp.path());
+        assert!(corrupt.is_err());
+
+        // Corrupt legacy JSON -> Err
+        fs::remove_file(tmp.path().join(ENCRYPTED_FILENAME)).unwrap();
+        fs::write(tmp.path().join(LEGACY_PLAINTEXT_FILENAME), b"{not-json").unwrap();
+        let bad_json = load_session_from_dir::<DummySession>(tmp.path());
+        assert!(bad_json.is_err());
     }
 }
