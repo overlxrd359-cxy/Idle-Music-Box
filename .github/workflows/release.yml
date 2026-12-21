@@ -39,10 +39,20 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Frontend typecheck & unit tests
+      - name: Frontend lint, typecheck & unit tests
         run: |
-          pnpm exec tsc --noEmit
+          pnpm lint
+          pnpm typecheck
           pnpm test
+
+      - name: Release metadata & tag consistency check
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            node scripts/check-release.mjs --tag "${GITHUB_REF_NAME}"
+          else
+            pnpm check:release
+          fi
 
       - name: Rust fmt, clippy & unit tests
         run: |

@@ -1,0 +1,32 @@
+# Changelog
+
+Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
+
+## [v1.3.1] - 2026-12-21
+
+- 完整说明：[`docs/release-notes-v1.3.1.md`](docs/release-notes-v1.3.1.md)
+- 核心变化：Windows SMTC / macOS 正在播放系统媒体集成、音频输出设备热切换与断连自动重连、本地音乐 ID3/Vorbis/MP4 标签与懒加载封面解析、自定义全局快捷键录制、潜行级睡眠定时器、私人 FM 自动续杯与垃圾桶反馈、协作式优雅退出 `ShutdownSignal`。
+
+## [v1.3.0] - 2026-12-21
+
+- 完整说明：[`docs/release-notes-v1.3.0.md`](docs/release-notes-v1.3.0.md)
+- 核心变化：5 套内置视觉主题 + 本地静态壁纸 DIY 工坊（自动缩放并清除 EXIF）、64 KB 流式分块缓存 + 无损 FLAC / Hi-Res 音质切换、升级后首次启动「更新亮点弹窗」（`WhatsNewModal`）、P2 工程架构重构（移除前端假状态、引入强类型 `AppError`、拆分超大 Rust 模块、一起听显式状态机与单测）。
+
+## [v1.2.2] - 2026-12-20
+
+- 完整说明：[`docs/release-notes-v1.2.2.md`](docs/release-notes-v1.2.2.md)
+- 核心变化：8 项一线播控与潜行体验精修（0ms 音量/Crossfade 调节、单实例唤回潜行窗口、本局游戏主动唤醒豁免、沉浸歌词页完整控件、3D Coverflow 同步与滚轮隔离、极光律动可选开关）；工程安全基建加固（MIT 协议、Windows DPAPI / macOS Keychain 会话加密、真 LRU 并发安全缓存、严格 CSP、零 `unsafe` 音频引擎、CI/Release 门禁与 Stealth 基准采样脚本）。
+
+## [v1.2.1] - 2026-12-16
+
+- 完整说明：[`docs/release-notes-v1.2.1.md`](docs/release-notes-v1.2.1.md)
+- 核心变化：隐私优先的应用内版本更新检查器（可选启动检查，默认零静默外联）与官网无损覆盖升级指引。
+
+## [v1.2.0] - 2026-12-16
+
+- 完整说明：[`docs/release-notes-v1.2.0.md`](docs/release-notes-v1.2.0.md)
+- 核心变化：无边框一体化顶栏（Windows 自绘极简三键 / macOS 原生 Overlay）、网易云「一起听」（纯 Rust `eapi`、潜行不断线）、播放队列与 IPC 轻量化拆分、断点续播持久化、全局 Toast 与无版权灰歌防风控熔断、歌单内筛选与歌词舞台打磨。
+
+## [v1.0.0] - 2026-12-15
+
+- 首个正式版本：纯 Rust 解码/双轨预加载/Crossfade 音频引擎、WebGL2 北极极光与 3D Coverflow、一键潜行与游戏守护模式、纯 Rust 网易云二维码登录与直连播控。

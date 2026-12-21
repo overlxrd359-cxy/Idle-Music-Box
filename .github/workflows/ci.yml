@@ -29,14 +29,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Biome lint & format check
+        run: pnpm lint
+
       - name: TypeScript typecheck
-        run: pnpm exec tsc --noEmit
+        run: pnpm typecheck
 
       - name: Frontend unit tests
         run: pnpm test
 
       - name: Production bundle build
         run: pnpm build
+
+      - name: Release metadata consistency check
+        run: pnpm check:release
 
   rust:
     name: Rust (${{ matrix.os }})
