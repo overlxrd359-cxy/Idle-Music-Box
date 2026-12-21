@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.3.4": {
+    version: "1.3.4",
+    headline: "根治 macOS 钥匙串弹窗、音频容错升级与设置中心解耦",
+    subtitle:
+      "彻底告别 macOS 钥匙串密码弹窗，补齐音频解码与缓存错误边界，并将设置中心重构为更清晰的模块化结构。",
+    items: [
+      {
+        tag: "体验根治",
+        title: "彻底消除 macOS 钥匙串反复弹窗",
+        description:
+          "Windows 保持原生静默 DPAPI；macOS 停用系统 Login Keychain，改为 0600 仅当前用户可读的 OsRng 随机主密钥 + AES-256-CBC Encrypt-then-MAC 加密落盘并进程内缓存，0 弹窗运行。",
+      },
+      {
+        tag: "音频与缓存",
+        title: "修复解码伪切歌、设备假播放、Crossfade 串音与 .part 残留",
+        description:
+          "非 EOF 解码异常与设备重连失败显式上报并复位播放态；Crossfade 提前 EOF 晋升自动清理旧轨防串音；启动与清空缓存自动回收崩溃残留 .part 文件。",
+      },
+      {
+        tag: "代码整洁",
+        title: "拆分超千行 SettingsModal & 统一设置水合",
+        description:
+          "将主题壁纸、游戏守护、快捷键与更新中心拆为独立子组件，主文件由 1060 行压降至 552 行；App 与设置弹窗共用 settingsHydration 白名单校验并移除重复工具函数。",
+      },
+    ],
+  },
   "1.3.3": {
     version: "1.3.3",
     headline: "错误链路全面收敛、防白屏恢复与双平台发布门禁",
@@ -132,10 +158,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.3.3",
-      headline: `已更新至 v${clean || "1.3.3"}`,
+      version: clean || "1.3.4",
+      headline: `已更新至 v${clean || "1.3.4"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.3.3"].items,
+      items: RELEASE_HIGHLIGHTS["1.3.4"].items,
     }
   );
 }

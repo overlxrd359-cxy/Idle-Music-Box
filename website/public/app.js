@@ -67,7 +67,7 @@
         "原生融合系统任务栏、锁屏与 Xbox Game Bar 媒体卡片，展示高清封面并响应系统切歌与拖拽进度。Windows 采用零 UI 常驻消息窗口，潜行期间依然有效，且提供独立隐私开关。",
       "feat.c4Title": "纯 Rust 原生网易云生态（零 Node.js）",
       "feat.c4Desc":
-        "扫码登录凭证经由 Windows DPAPI / macOS Keychain 加密存储。完整支持每日推荐 30 首、私人 FM（自动续杯 + 垃圾桶反馈）、网易云「一起听」房间同步、双语点词跳转歌词，以及潜行期间持续精准上报的防风控听歌时长同步。",
+        "扫码登录凭证在 Windows 经由静默 DPAPI 加密，在 macOS 经由 0600 独立主密钥 + AES-256-CBC-EtM 加密存储（零钥匙串弹窗）。完整支持每日推荐 30 首、私人 FM（自动续杯 + 垃圾桶反馈）、网易云「一起听」房间同步、双语点词跳转歌词，以及潜行期间持续精准上报的防风控听歌时长同步。",
       "feat.c5Title": "5 套主题与静态壁纸 DIY",
       "feat.c5Desc":
         "极光夜空、黑胶黑曜、专辑漫反射、磨砂雾灰与本地静态壁纸 DIY。自动缩放 ≤1920px、清除 EXIF 隐私并智能提取高可读主色。",
@@ -81,6 +81,18 @@
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v134c1Title": "彻底消除 macOS 钥匙串弹窗",
+      "cl.v134c1i1": "macOS / Unix 停用系统 Login Keychain，改为 0600 独立 OsRng 主密钥 + AES-256-CBC-EtM 加密落盘并内存缓存，实现零密码弹窗。",
+      "cl.v134c1i2": "Windows 继续使用原生静默 DPAPI 加密，无感无缝兼容。",
+      "cl.v134c1i3": "升级遇到旧版 Keychain 密文时无弹窗自动清理，并给出一次性友好重新扫码提示。",
+      "cl.v134c2Title": "音频与缓存错误边界加固",
+      "cl.v134c2i1": "音频解码器区分真正 EOF 与读取/解码异常，不再将错误伪装为自然切歌。",
+      "cl.v134c2i2": "输出设备重连失败同步复位播放态防假播放；Crossfade 提前 EOF 自动清旧轨防串音。",
+      "cl.v134c2i3": "启动自动清扫崩溃残留 .part 临时文件，清空缓存一并彻底回收磁盘空间。",
+      "cl.v134c3Title": "设置中心拆分 & 统一水合",
+      "cl.v134c3i1": "将超千行 SettingsModal 拆分为主题壁纸、游戏守护、快捷键与更新中心 4 个子组件。",
+      "cl.v134c3i2": "抽离共享 settingsHydration 白名单校验模块，App 与设置页共用一套逻辑不漂移。",
+      "cl.v134c3i3": "移除重复 formatBytes 工具函数；全仓自动化单测增至 69 项（45 Rust + 24 Vitest）。",
       "cl.v133c1Title": "Store 错误收敛 & 防白屏",
       "cl.v133c1i1": "收敛 useNeteaseStore 9 处静默吞错，登录过期弹出明确提示，局部失败保留已加载区块。",
       "cl.v133c1i2": "歌词拉取失败不再固化为负缓存，网络恢复后重新打开即可正常拉取。",
@@ -232,7 +244,7 @@
         "Integrates seamlessly with the taskbar, lock screen, and Xbox Game Bar with artwork and transport controls. Anchored to a zero-UI message window on Windows so SMTC survives Stealth Mode, with a privacy toggle.",
       "feat.c4Title": "Native NetEase Ecosystem (Zero Node.js)",
       "feat.c4Desc":
-        "QR login protected by Windows DPAPI / macOS Keychain. Full support for Daily 30, Personal FM (auto-refill + trash), Listen Together rooms, click-to-seek bilingual lyrics, and Stealth-safe listening-time scrobbling.",
+        "QR login protected by silent Windows DPAPI or a per-user 0600 OsRng key + AES-256-CBC-EtM on macOS/Unix (zero Keychain prompts). Full support for Daily 30, Personal FM (auto-refill + trash), Listen Together rooms, click-to-seek bilingual lyrics, and Stealth-safe listening-time scrobbling.",
       "feat.c5Title": "5 Themes & Static Wallpaper DIY",
       "feat.c5Desc":
         "Aurora, Vinyl Obsidian, Album Glow, Matte Slate, and local static Wallpaper DIY with pure-Rust ≤1920px resizing, EXIF stripping, and smart contrast-safe accent extraction.",
@@ -246,6 +258,18 @@
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v134c1Title": "Zero-Popup macOS Session Encryption",
+      "cl.v134c1i1": "Replaced macOS Login Keychain with a per-user 0600 OsRng master key + AES-256-CBC-EtM cached in memory for zero password popups.",
+      "cl.v134c1i2": "Windows continues using silent native DPAPI encryption with zero breaking changes.",
+      "cl.v134c1i3": "Legacy Keychain blobs are cleared silently on upgrade with a clear one-shot re-login prompt.",
+      "cl.v134c2Title": "Audio & Cache Error Hardening",
+      "cl.v134c2i1": "Separated genuine EOF from fatal decode/packet errors so failures surface explicitly instead of disguised auto-skip.",
+      "cl.v134c2i2": "Reset playing state when device recovery fails and clear active_fade on early-EOF promotion to prevent audio bleed.",
+      "cl.v134c2i3": "Added startup sweep for crashed .part cache files and included .part cleanup in Clear Cache.",
+      "cl.v134c3Title": "SettingsModal Split & Unified Hydration",
+      "cl.v134c3i1": "Split the 1060-line SettingsModal into 4 modular sections, shrinking the host file to 552 lines.",
+      "cl.v134c3i2": "Unified allowlist validation and numeric clamping in settingsHydration.ts shared by App and SettingsModal.",
+      "cl.v134c3i3": "Removed duplicate formatBytes and expanded automated coverage to 69 tests (45 Rust + 24 Vitest).",
       "cl.v133c1Title": "Store Error Convergence & Recovery",
       "cl.v133c1i1": "Replaced 9 silent catches in useNeteaseStore with Promise.allSettled and explicit authExpired alerts.",
       "cl.v133c1i2": "Stopped negative-caching failed lyric fetches so retries succeed cleanly after transient blips.",
@@ -334,7 +358,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.3.3", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.3.4", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

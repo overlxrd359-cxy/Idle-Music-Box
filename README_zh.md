@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.3.3-10B981?style=flat-square" alt="Release v1.3.3" />
+    <img src="https://img.shields.io/badge/Release-v1.3.4-10B981?style=flat-square" alt="Release v1.3.4" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -152,7 +152,7 @@
     <td width="50%" valign="top">
       <h3>☁️ 原生网易云生态（零 Node.js）</h3>
       <ul>
-        <li><strong>系统级加密登录</strong>：纯 Rust 扫码登录，凭证经由 <strong>Windows DPAPI / macOS Keychain</strong> 加密落盘，自动静默续登。</li>
+        <li><strong>免弹窗本地加密登录</strong>：纯 Rust 扫码登录，Windows 使用原生静默 <strong>DPAPI</strong>，macOS / Unix 使用 <code>0o600</code> 仅当前用户可读主密钥 + <strong>AES-256-CBC-EtM</strong> 加密落盘，告别钥匙串反复弹窗。</li>
         <li><strong>完整曲库与电台</strong>：每日推荐 30 首、私人 FM（<strong>自动续杯 + 垃圾桶反馈</strong>）、精选歌单、专辑页、全站艺人主页与四维综合搜索。</li>
         <li><strong>一起听 & 潜行听歌同步</strong>：纯 Rust <code>eapi</code> 建房/链接加入/接管手机端（显式状态机驱动，未进房 0 轮询不读私信）；防风控 Scrobble 在潜行打游戏期间照常同步。</li>
       </ul>
@@ -187,7 +187,7 @@ flowchart TB
     subgraph Core["常驻纯 Rust 核心层 · 典型 ~10–15 MB 内存* · CPU < 1%*"]
         direction TB
         Audio["双轨音频引擎 (symphonia + cpal + ringbuf + 输出设备热切/重连)"]
-        NCM["原生网易云客户端 (weapi/eapi + 64 KB 流式 LRU 缓存 + DPAPI/Keychain)"]
+        NCM["原生网易云客户端 (weapi/eapi + 64 KB 流式 LRU 缓存 + DPAPI / AES-EtM)"]
         SMTC["系统媒体控制桥接 (Windows SMTC HWND_MESSAGE / macOS Now Playing)"]
         Guard["Windows 游戏守护 + 单实例唤回 + 协作式优雅退出"]
         Sync["一起听显式状态机 (FSM) + 潜行 Scrobble 听歌时长同步"]
@@ -204,7 +204,7 @@ flowchart TB
 > [!IMPORTANT]
 > **Idle Music Box** 坚持「极致轻量、隐私透明、工程可验证」三条不可突破的红线：
 > - **零静默外联与零遥测**：不收集任何使用数据、不扫描本地游戏/壁纸目录；更新检查默认关闭（仅在用户手动点击或主动开启后每 24h 最多查询一次公开版本号），升级弹窗 100% 本地比对。
-> - **系统级安全防护**：登录态经由 Windows DPAPI / macOS Keychain + AES-256-CBC-EtM 加密；收紧严格 CSP；自定义壁纸自动剥离 EXIF / GPS 元数据；`AudioEngine` 零 `unsafe impl`。
+> - **本机安全防护**：登录态在 Windows 经由静默 DPAPI 加密，在 macOS / Unix 经由 `0o600` `OsRng` 独立主密钥 + AES-256-CBC-EtM 加密（零钥匙串弹窗）；收紧严格 CSP；自定义壁纸自动剥离 EXIF / GPS 元数据；`AudioEngine` 零 `unsafe impl`。
 > - **双平台 CI 自动化门禁**：每次提交均强制通过 Windows + macOS `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked`（39 项 Rust 单测）以及前端 `tsc` + Vitest（18 项单测）+ 生产构建。
 
 ---
@@ -259,6 +259,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 近期版本发布记录</strong></summary>
 
+- [**v1.3.4**](./docs/release-notes-v1.3.4.md) — 根治 macOS 钥匙串反复弹窗（`0o600` 随机主密钥 + AES-256-CBC-EtM，Windows 保持静默 DPAPI）、音频/缓存错误边界修复与 `.part` 自动清扫、拆分超千行 `SettingsModal` 并统一设置水合。
 - [**v1.3.3**](./docs/release-notes-v1.3.3.md) — 收敛前端 Store 静默吞错与歌词负缓存、新增顶层 `ErrorBoundary`、移除无效备用地址死设置、重写 15 组真表驱动 FSM 单测并补齐双平台 Tag 发布门禁。
 - [**v1.3.2**](./docs/release-notes-v1.3.2.md) — 接入 `tauri-plugin-log` 滚动日志与启动降级提醒、源头强类型 `AppError` 与 `weapi` 业务码校验、修复扫码登录 `[object Object]` 错误渲染。
 - [**v1.3.1**](./docs/release-notes-v1.3.1.md) — Windows SMTC / macOS 正在播放、音频输出热切换与断连自动重连、本地音乐标签/封面解析、自定义全局快捷键、潜行级睡眠定时器、私人 FM 自动续杯与垃圾桶反馈。

@@ -34,7 +34,7 @@
           <a class="brand" href="#top">
             <img src="./assets/icon.png" alt="Idle Music Box Logo" />
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.3.3</span>
+            <span class="brand-version" id="nav-version">v1.3.4</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -72,7 +72,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.3.3 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.3.4 · MIT 开源免费</span>
             </a>
 
             <h1 data-i18n-html="hero.title">
@@ -413,10 +413,10 @@
                 </div>
                 <h3 data-i18n="feat.c4Title">纯 Rust 原生网易云生态（零 Node.js）</h3>
                 <p data-i18n="feat.c4Desc">
-                  扫码登录凭证经由 Windows DPAPI / macOS Keychain 加密存储。完整支持每日推荐 30 首、私人 FM（自动续杯 + 垃圾桶反馈）、网易云「一起听」房间同步、双语点词跳转歌词，以及潜行期间持续精准上报的防风控听歌时长同步。
+                  扫码登录凭证在 Windows 经由静默 DPAPI 加密，在 macOS 经由 0600 独立主密钥 + AES-256-CBC-EtM 加密存储（零钥匙串弹窗）。完整支持每日推荐 30 首、私人 FM（自动续杯 + 垃圾桶反馈）、网易云「一起听」房间同步、双语点词跳转歌词，以及潜行期间持续精准上报的防风控听歌时长同步。
                 </p>
                 <div class="chip-row">
-                  <span class="mini-chip">DPAPI / Keychain</span>
+                  <span class="mini-chip">DPAPI / AES-EtM</span>
                   <span class="mini-chip">Listen Together</span>
                   <span class="mini-chip">Personal FM Refill</span>
                   <span class="mini-chip">Stealth Scrobble</span>
@@ -484,13 +484,13 @@
             <div class="changelog-shell reveal">
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.3.3">
-                    v1.3.3 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.3.4">
+                    v1.3.4 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.3.3">v1.3.3</button>
                   <button type="button" class="ver-btn" data-ver="1.3.2">v1.3.2</button>
                   <button type="button" class="ver-btn" data-ver="1.3.1">v1.3.1</button>
                   <button type="button" class="ver-btn" data-ver="1.3.0">v1.3.0</button>
-                  <button type="button" class="ver-btn" data-ver="1.2.2">v1.2.2</button>
                 </div>
                 <a
                   class="nav-github"
@@ -503,8 +503,38 @@
                 </a>
               </div>
 
+              <!-- v1.3.4 -->
+              <div class="changelog-panel active" data-ver-panel="1.3.4">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v134c1Title">彻底消除 macOS 钥匙串弹窗</h4>
+                    <ul>
+                      <li data-i18n="cl.v134c1i1">macOS / Unix 停用系统 Login Keychain，改为 0600 独立 OsRng 主密钥 + AES-256-CBC-EtM 加密落盘并内存缓存，实现零密码弹窗。</li>
+                      <li data-i18n="cl.v134c1i2">Windows 继续使用原生静默 DPAPI 加密，无感无缝兼容。</li>
+                      <li data-i18n="cl.v134c1i3">升级遇到旧版 Keychain 密文时无弹窗自动清理，并给出一次性友好重新扫码提示。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v134c2Title">音频与缓存错误边界加固</h4>
+                    <ul>
+                      <li data-i18n="cl.v134c2i1">音频解码器区分真正 EOF 与读取/解码异常，不再将错误伪装为自然切歌。</li>
+                      <li data-i18n="cl.v134c2i2">输出设备重连失败同步复位播放态防假播放；Crossfade 提前 EOF 自动清旧轨防串音。</li>
+                      <li data-i18n="cl.v134c2i3">启动自动清扫崩溃残留 .part 临时文件，清空缓存一并彻底回收磁盘空间。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v134c3Title">设置中心拆分 & 统一水合</h4>
+                    <ul>
+                      <li data-i18n="cl.v134c3i1">将超千行 SettingsModal 拆分为主题壁纸、游戏守护、快捷键与更新中心 4 个子组件。</li>
+                      <li data-i18n="cl.v134c3i2">抽离共享 settingsHydration 白名单校验模块，App 与设置页共用一套逻辑不漂移。</li>
+                      <li data-i18n="cl.v134c3i3">移除重复 formatBytes 工具函数；全仓自动化单测增至 69 项（45 Rust + 24 Vitest）。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.3.3 -->
-              <div class="changelog-panel active" data-ver-panel="1.3.3">
+              <div class="changelog-panel" data-ver-panel="1.3.3">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v133c1Title">Store 错误收敛 & 防白屏</h4>

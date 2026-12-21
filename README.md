@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.3.3-10B981?style=flat-square" alt="Release v1.3.3" />
+    <img src="https://img.shields.io/badge/Release-v1.3.4-10B981?style=flat-square" alt="Release v1.3.4" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -152,7 +152,7 @@ Mainstream music clients and Electron wrappers keep an entire Chromium browser a
     <td width="50%" valign="top">
       <h3>☁️ Native NetEase Cloud Music (Zero Node.js)</h3>
       <ul>
-        <li><strong>OS-Encrypted Sessions</strong>: Pure-Rust QR login encrypted via <strong>Windows DPAPI / macOS Keychain</strong> with automatic silent sign-in.</li>
+        <li><strong>Encrypted Local Sessions</strong>: Pure-Rust QR login encrypted via <strong>Windows DPAPI</strong> or a per-user <code>0o600</code> <strong>AES-256-CBC-EtM</strong> local key on macOS/Unix—silent sign-in with zero macOS Keychain password prompts.</li>
         <li><strong>Complete Ecosystem</strong>: Daily 30, Personal FM (<strong>auto-refill + FM trash feedback</strong>), curated playlists, albums, clickable artist profiles, and multi-dimension search.</li>
         <li><strong>Listen Together & Stealth Scrobble</strong>: Pure-Rust <code>eapi</code> rooms driven by an explicit FSM (zero idle polling, zero private-message access); anti-abuse listening-time scrobbling keeps syncing while gaming.</li>
       </ul>
@@ -187,7 +187,7 @@ flowchart TB
     subgraph Core["Always-On Pure-Rust Core · Typical ~10–15 MB RAM* · < 1% CPU*"]
         direction TB
         Audio["Dual-Deck Audio Engine (symphonia + cpal + ringbuf + Output Hot-Switch/Reconnect)"]
-        NCM["Native NetEase Client (weapi/eapi + 64 KB Streaming LRU Cache + DPAPI/Keychain)"]
+        NCM["Native NetEase Client (weapi/eapi + 64 KB Streaming LRU Cache + DPAPI / AES-EtM)"]
         SMTC["OS Media Controls Bridge (Windows SMTC HWND_MESSAGE / macOS Now Playing)"]
         Guard["Windows Game Guard + Single Instance Recall + Cooperative Shutdown"]
         Sync["Listen Together Explicit FSM + Stealth Scrobble Time Tracker"]
@@ -204,7 +204,7 @@ flowchart TB
 > [!IMPORTANT]
 > **Idle Music Box** enforces three non-negotiable engineering redlines:
 > - **Zero Silent Telemetry & Zero Scanning**: Never collects analytics or scans Steam/Wallpaper Engine folders. Startup update checks are strictly opt-in (off by default); the post-update What's New dialog runs 100% offline.
-> - **OS-Grade Security Boundaries**: Credentials are protected by Windows DPAPI / macOS Keychain + AES-256-CBC-EtM; strict CSP in `tauri.conf.json`; imported wallpapers automatically strip EXIF/GPS metadata; zero `unsafe impl` in `AudioEngine`.
+> - **OS-Grade Security Boundaries**: Credentials are encrypted via Windows DPAPI or a per-user `0o600` `OsRng` key + AES-256-CBC-EtM on macOS/Unix (zero Keychain popups); strict CSP in `tauri.conf.json`; imported wallpapers automatically strip EXIF/GPS metadata; zero `unsafe impl` in `AudioEngine`.
 > - **Dual-Platform CI Gates**: Every commit passes Windows & macOS `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` (39 Rust unit tests), plus TypeScript `tsc`, Vitest (18 frontend unit tests), and production builds.
 
 ---
@@ -259,6 +259,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 Recent Release Highlights</strong></summary>
 
+- [**v1.3.4**](./docs/release-notes-v1.3.4.md) — Zero-popup macOS local session encryption (`0o600` `OsRng` key + AES-256-CBC-EtM, Windows DPAPI unchanged), audio decode/stream/crossfade & `.part` cache hardening, and `SettingsModal` modular split + unified settings hydration.
 - [**v1.3.3**](./docs/release-notes-v1.3.3.md) — Frontend Store error convergence & lyric retry, top-level `ErrorBoundary`, dead custom API removal, 15-case table-driven Listen Together FSM tests, and dual-OS release verify gate.
 - [**v1.3.2**](./docs/release-notes-v1.3.2.md) — `tauri-plugin-log` rotating logs & startup degradation alerts, typed `AppError` source construction + `weapi` business-code checks, and QR login `[object Object]` error rendering fix.
 - [**v1.3.1**](./docs/release-notes-v1.3.1.md) — Windows SMTC / macOS Now Playing, audio output device hot-switch & auto-reconnect, local ID3/FLAC/M4A metadata & lazy cover art, customizable global shortcuts, Stealth-safe sleep timer, Personal FM auto-refill & trash.

@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.3.4] - 2026-12-21
+
+- 完整说明：[`docs/release-notes-v1.3.4.md`](docs/release-notes-v1.3.4.md)
+- 核心变化：根治 macOS 钥匙串反复弹窗（移除 `keyring`，改为 `0o600` 仅当前用户可读 `OsRng` 随机主密钥 + AES-256-CBC-EtM 与内存缓存，Windows 保持静默 DPAPI）、修复音频非 EOF 解码异常/设备重连失败假播放/Crossfade 提前 EOF 串音及启动清扫残留 `.part` 文件、将超千行 `SettingsModal.tsx` 拆为 4 个子组件并抽离统一 `settingsHydration.ts`。
+
 ## [v1.3.3] - 2026-12-21
 
 - 完整说明：[`docs/release-notes-v1.3.3.md`](docs/release-notes-v1.3.3.md)
