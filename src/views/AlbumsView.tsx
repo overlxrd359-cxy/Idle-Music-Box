@@ -4,8 +4,10 @@ import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useToastStore } from "@/stores/useToastStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { neteaseApi } from "@/lib/tauri";
+import { parseAppError } from "@/lib/errors";
 
 const FALLBACK_GRAD =
   "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
@@ -20,6 +22,7 @@ export function AlbumsView() {
   const user = useNeteaseStore((s) => s.user);
   const subscribedAlbums = useNeteaseStore((s) => s.subscribedAlbums);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
+  const showToast = useToastStore((s) => s.showToast);
   const { playNeteaseTracks } = useUnifiedPlayback();
 
   const [useCoverflow, setUseCoverflow] = useState(false);
@@ -30,8 +33,8 @@ export function AlbumsView() {
       if (detail.tracks.length > 0) {
         playNeteaseTracks(detail.tracks, 0, albumId);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      showToast(parseAppError(err).message, "error", 3600);
     }
   };
 

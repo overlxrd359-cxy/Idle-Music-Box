@@ -5,6 +5,7 @@ import {
   type UpdateCheckResultDto,
 } from "@/lib/tauri";
 import { useToastStore } from "@/stores/useToastStore";
+import { parseAppError } from "@/lib/errors";
 
 interface UpdateStore {
   appVersion: string;
@@ -18,7 +19,7 @@ interface UpdateStore {
 }
 
 export const useUpdateStore = create<UpdateStore>((set, get) => ({
-  appVersion: "1.2.2",
+  appVersion: "1.3.0",
   result: null,
   checking: false,
   isModalOpen: false,
@@ -57,7 +58,9 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
       }
     } catch (err) {
       if (force) {
-        useToastStore.getState().showToast(String(err), "error", 4000);
+        useToastStore
+          .getState()
+          .showToast(parseAppError(err).message, "error", 4000);
       }
     } finally {
       set({ checking: false });
@@ -75,7 +78,7 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
     try {
       await updaterApi.openReleasePage(url);
     } catch (err) {
-      useToastStore.getState().showToast(String(err), "error");
+      useToastStore.getState().showToast(parseAppError(err).message, "error");
     }
   },
 }));

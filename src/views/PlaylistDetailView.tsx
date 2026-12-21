@@ -4,12 +4,14 @@ import { CoverArt } from "@/components/CoverArt";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useToastStore } from "@/stores/useToastStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import {
   isTauriEnv,
   neteaseApi,
   type NeteasePlaylistDetailDto,
 } from "@/lib/tauri";
+import { parseAppError } from "@/lib/errors";
 
 const FALLBACK_GRAD =
   "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
@@ -21,27 +23,20 @@ function formatDuration(secs: number): string {
 }
 
 export function PlaylistDetailView({
-  playlistId,
   neteaseId,
 }: {
-  playlistId: string;
+  playlistId?: string;
   neteaseId?: number;
 }) {
-  const mockPlaylist = useAppStore((s) =>
-    s.playlists.find((p) => p.id === playlistId),
-  );
-  const mockTracks = useAppStore((s) => s.tracks);
-  const mockLikedIds = useAppStore((s) => s.likedIds);
-  const toggleMockLike = useAppStore((s) => s.toggleLikeTrack);
   const navigate = useAppStore((s) => s.navigate);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
-  const setActiveAurora = useAppStore((s) => s.setActiveAurora);
+  const showToast = useToastStore((s) => s.showToast);
 
   const ncmLikedIds = useNeteaseStore((s) => s.likedTrackIds);
   const ncmToggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
 
-  const { currentTrack, playTrack, playNeteaseTracks } = useUnifiedPlayback();
+  const { currentTrack, playNeteaseTracks } = useUnifiedPlayback();
 
   const [filter, setFilter] = useState("");
   const [ncmDetail, setNcmDetail] = useState<NeteasePlaylistDetailDto | null>(
@@ -50,25 +45,26 @@ export function PlaylistDetailView({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (neteaseId && isTauriEnv()) {
-      let cancelled = false;
-      setLoading(true);
-      neteaseApi
-        .getPlaylistDetail(neteaseId)
-        .then((res) => {
-          if (!cancelled) setNcmDetail(res);
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-      return () => {
-        cancelled = true;
-      };
-    } else if (mockPlaylist) {
-      setActiveAurora(mockPlaylist.palette);
-    }
-  }, [neteaseId, mockPlaylist, setActiveAurora]);
+    if (!neteaseId || !isTauriEnv()) return;
+    let cancelled = false;
+    setLoading(true);
+    neteaseApi
+      .getPlaylistDetail(neteaseId)
+      .then((res) => {
+        if (!cancelled) setNcmDetail(res);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          showToast(parseAppError(err).message, "error", 3600);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [neteaseId, showToast]);
 
   if (neteaseId) {
     if (loading && !ncmDetail) {
@@ -304,117 +300,15 @@ export function PlaylistDetailView({
     );
   }
 
-  // Fallback for offline showcase playlists
-  if (!mockPlaylist) {
-    return (
-      <div className="py-20 text-center text-sm text-white/50">未找到该歌单</div>
-    );
-  }
-
-  const listTracks = mockPlaylist.trackIds
-    .map((id) => mockTracks.find((t) => t.id === id))
-    .filter((t): t is NonNullable<typeof t> => Boolean(t))
-    .filter((t) => {
-      if (!filter.trim()) return true;
-      const q = filter.toLowerCase();
-      return (
-        t.title.toLowerCase().includes(q) ||
-        t.artist.toLowerCase().includes(q) ||
-        t.album.toLowerCase().includes(q)
-      );
-    });
-
   return (
-    <div className="mx-auto max-w-[1200px] space-y-10 pb-14">
-      <div className="flex flex-col gap-8 sm:flex-row sm:items-end">
-        <div className="h-56 w-56 shrink-0">
-          <CoverArt
-            gradient={mockPlaylist.coverGradient}
-            title={mockPlaylist.title}
-            size="lg"
-            rounded="rounded-2xl"
-            ambientShadow
-            className="h-full w-full"
-          />
-        </div>
-        <div className="flex flex-1 flex-col justify-between">
-          <div>
-            <p className="text-xs font-semibold tracking-widest text-teal-300/90 uppercase">
-              {mockPlaylist.category}
-            </p>
-            <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white">
-              {mockPlaylist.title}
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm text-white/65">
-              {mockPlaylist.subtitle}
-            </p>
-          </div>
-          <div className="mt-6 flex items-center gap-3">
-            <button
-              onClick={() => {
-                if (listTracks[0]) playTrack(listTracks[0], mockPlaylist.trackIds);
-              }}
-              className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-slate-950"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              播放
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <ul className="space-y-1">
-        {listTracks.map((tr, idx) => {
-          const active = currentTrack?.id === tr.id;
-          const liked = mockLikedIds.includes(tr.id);
-          return (
-            <li
-              key={tr.id}
-              onClick={() => playTrack(tr, mockPlaylist.trackIds)}
-              className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
-                active ? "bg-white/14" : "hover:bg-white/8"
-              }`}
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                <span className="w-6 text-right font-mono text-xs text-white/35">
-                  {idx + 1}
-                </span>
-                <CoverArt
-                  gradient={tr.coverGradient}
-                  title={tr.title}
-                  size="xs"
-                  rounded="rounded-lg"
-                  className="h-11 w-11 shrink-0"
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-[15px] font-semibold text-white">
-                    {tr.title}
-                  </p>
-                  <p className="truncate text-xs text-white/50">{tr.artist}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleMockLike(tr.id);
-                  }}
-                  className="cursor-pointer rounded-lg p-1.5 text-white/45 hover:text-rose-400"
-                >
-                  <Heart
-                    className={`h-4 w-4 ${
-                      liked ? "fill-rose-500 text-rose-500" : ""
-                    }`}
-                  />
-                </button>
-                <span className="w-11 text-right font-mono text-xs text-white/45">
-                  {formatDuration(tr.durationSecs)}
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+    <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
+      <p className="text-sm text-white/55">未找到该歌单</p>
+      <button
+        onClick={() => navigate({ name: "home" })}
+        className="cursor-pointer rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white/85 transition hover:bg-white/18"
+      >
+        返回首页
+      </button>
     </div>
   );
 }

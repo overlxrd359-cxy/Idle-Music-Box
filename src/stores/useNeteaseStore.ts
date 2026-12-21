@@ -8,6 +8,8 @@ import {
   type NeteaseTrackDto,
   type NeteaseUser,
 } from "@/lib/tauri";
+import { parseAppError } from "@/lib/errors";
+import { useToastStore } from "@/stores/useToastStore";
 
 interface NeteaseStore {
   user: NeteaseUser | null;
@@ -102,9 +104,13 @@ export const useNeteaseStore = create<NeteaseStore>((set, get) => ({
         ? s.likedTrackIds.filter((id) => id !== trackId)
         : [trackId, ...s.likedTrackIds],
     }));
-    const ok = await neteaseApi.likeTrack(trackId, !isLiked).catch(() => false);
-    if (!ok) {
-      // Rollback on failure
+    try {
+      const ok = await neteaseApi.likeTrack(trackId, !isLiked);
+      if (!ok) throw new Error("收藏操作未生效");
+    } catch (err) {
+      // Rollback on failure and notify user
+      const parsed = parseAppError(err);
+      useToastStore.getState().showToast(parsed.message, "error", 3200);
       set((s) => ({
         likedTrackIds: isLiked
           ? [trackId, ...s.likedTrackIds]

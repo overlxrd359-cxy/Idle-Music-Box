@@ -1,5 +1,14 @@
 export type VisualMode = "full" | "balanced" | "lite";
 
+export type ThemePreset =
+  | "aurora"
+  | "vinyl_obsidian"
+  | "album_glow"
+  | "matte_slate"
+  | "custom_wallpaper";
+
+export type AudioQualityLevel = "standard" | "exhigh" | "lossless" | "hires";
+
 export type AppRoute =
   | { name: "home" }
   | { name: "explore"; category?: string }
@@ -42,7 +51,7 @@ export interface MusicTrack {
   coverGradient: string;
   coverAccent: string;
   palette: AuroraPalette;
-  qualityTag: "Hi-Res" | "SQ" | "HQ" | "LOCAL";
+  qualityTag: "Hi-Res" | "FLAC" | "SQ" | "HQ" | "STD" | "LOCAL";
   sampleRate?: number;
   localPath?: string;
   neteaseId?: number;

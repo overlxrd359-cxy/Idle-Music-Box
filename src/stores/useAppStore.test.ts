@@ -9,8 +9,16 @@ describe("useAppStore", () => {
       historyIndex: 0,
       visualMode: "full",
       auroraAudioReactive: false,
+      themePreset: "aurora",
+      audioQuality: "exhigh",
+      wallpaperDataUrl: null,
+      wallpaperDim: 0.52,
+      wallpaperBlur: 8.0,
+      wallpaperAccent: null,
       isLyricsOpen: false,
       isQueueOpen: false,
+      isWhatsNewOpen: false,
+      whatsNewIsUpgrade: false,
     });
   });
 
@@ -18,6 +26,31 @@ describe("useAppStore", () => {
     expect(useAppStore.getState().auroraAudioReactive).toBe(false);
     useAppStore.getState().setAuroraAudioReactive(true);
     expect(useAppStore.getState().auroraAudioReactive).toBe(true);
+  });
+
+  it("switches theme presets and clamps wallpaper dim & blur", () => {
+    const store = useAppStore.getState();
+    store.setThemePreset("custom_wallpaper");
+    expect(useAppStore.getState().themePreset).toBe("custom_wallpaper");
+
+    store.setWallpaperDim(0.01);
+    expect(useAppStore.getState().wallpaperDim).toBeCloseTo(0.15);
+    store.setWallpaperDim(1.5);
+    expect(useAppStore.getState().wallpaperDim).toBeCloseTo(0.85);
+
+    store.setWallpaperBlur(-5);
+    expect(useAppStore.getState().wallpaperBlur).toBe(0);
+    store.setWallpaperBlur(100);
+    expect(useAppStore.getState().wallpaperBlur).toBe(28);
+  });
+
+  it("opens and closes What's New modal with upgrade flag", () => {
+    useAppStore.getState().openWhatsNew(true);
+    expect(useAppStore.getState().isWhatsNewOpen).toBe(true);
+    expect(useAppStore.getState().whatsNewIsUpgrade).toBe(true);
+
+    useAppStore.getState().closeWhatsNew();
+    expect(useAppStore.getState().isWhatsNewOpen).toBe(false);
   });
 
   it("navigates forward and backward across history stack", () => {

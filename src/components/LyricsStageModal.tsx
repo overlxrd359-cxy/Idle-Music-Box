@@ -42,7 +42,6 @@ export function LyricsStageModal() {
   const isQueueOpen = useAppStore((s) => s.isQueueOpen);
   const setQueueOpen = useAppStore((s) => s.setQueueOpen);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
-  const tracks = useAppStore((s) => s.tracks);
 
   const {
     currentTrack,
@@ -53,7 +52,6 @@ export function LyricsStageModal() {
     volume,
     crossfadeSecs,
     playMode,
-    usingRust,
     rustQueue,
     togglePlay,
     next,
@@ -62,7 +60,7 @@ export function LyricsStageModal() {
     setVolume,
     setCrossfade,
     cyclePlayMode,
-    playTrack,
+    playRustIndex,
     toggleCurrentLike,
     enterStealthMode,
   } = useUnifiedPlayback();
@@ -283,55 +281,23 @@ export function LyricsStageModal() {
               <Coverflow3D
                 compact
                 activeItemId={currentTrack.id}
-                items={
-                  usingRust && rustQueue.length > 0
-                    ? rustQueue.map((q) => ({
-                        id: q.id,
-                        title: q.title,
-                        subtitle: q.artist,
-                        coverUrl: q.coverUrl || undefined,
-                        coverGradient:
-                          "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)",
-                        palette: {
-                          primary: "#2dd4bf",
-                          secondary: "#38bdf8",
-                          accent: "#818cf8",
-                        },
-                        meta: q.album,
-                      }))
-                    : tracks.map((tr) => ({
-                        id: tr.id,
-                        title: tr.title,
-                        subtitle: tr.artist,
-                        coverUrl: tr.coverUrl,
-                        coverGradient: tr.coverGradient,
-                        palette: tr.palette,
-                        meta: tr.album,
-                      }))
-                }
+                items={rustQueue.map((q) => ({
+                  id: q.id,
+                  title: q.title,
+                  subtitle: q.artist,
+                  coverUrl: q.coverUrl || undefined,
+                  coverGradient:
+                    "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)",
+                  palette: {
+                    primary: "#2dd4bf",
+                    secondary: "#38bdf8",
+                    accent: "#818cf8",
+                  },
+                  meta: q.album,
+                }))}
                 onPlayItem={(item) => {
-                  if (usingRust) {
-                    const q = rustQueue.find((x) => x.id === item.id);
-                    if (q) {
-                      playTrack({
-                        id: q.id,
-                        title: q.title,
-                        artist: q.artist,
-                        album: q.album,
-                        coverUrl: q.coverUrl || undefined,
-                        durationSecs: q.durationSecs,
-                        coverGradient: item.coverGradient,
-                        coverAccent: "#5eead4",
-                        palette: item.palette,
-                        qualityTag: "HQ",
-                        localPath: q.path || undefined,
-                        neteaseId: q.neteaseId ?? undefined,
-                      });
-                    }
-                  } else {
-                    const tr = tracks.find((t) => t.id === item.id);
-                    if (tr) playTrack(tr);
-                  }
+                  const idx = rustQueue.findIndex((x) => x.id === item.id);
+                  if (idx >= 0) void playRustIndex(idx);
                 }}
               />
             </div>

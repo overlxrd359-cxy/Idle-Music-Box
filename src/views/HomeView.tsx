@@ -1,12 +1,22 @@
 import { useState } from "react";
-import { Heart, Play, Radio, SkipForward, Sparkles } from "lucide-react";
+import {
+  FolderPlus,
+  Heart,
+  LogIn,
+  Play,
+  Radio,
+  SkipForward,
+  Sparkles,
+} from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useToastStore } from "@/stores/useToastStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { neteaseApi } from "@/lib/tauri";
+import { parseAppError } from "@/lib/errors";
 
 const FALLBACK_GRAD =
   "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
@@ -23,12 +33,9 @@ function formatPlayCount(n: number): string {
 }
 
 export function HomeView() {
-  const mockPlaylists = useAppStore((s) => s.playlists);
-  const mockTracks = useAppStore((s) => s.tracks);
-  const mockLikedIds = useAppStore((s) => s.likedIds);
-  const toggleMockLike = useAppStore((s) => s.toggleLikeTrack);
   const navigate = useAppStore((s) => s.navigate);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
+  const showToast = useToastStore((s) => s.showToast);
 
   const ncmUser = useNeteaseStore((s) => s.user);
   const ncmDaily = useNeteaseStore((s) => s.dailyTracks);
@@ -39,15 +46,13 @@ export function HomeView() {
   const refreshFm = useNeteaseStore((s) => s.refreshPersonalFm);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
 
-  const { playTrack, playNeteaseTracks } = useUnifiedPlayback();
+  const { playNeteaseTracks, pickLocalFiles } = useUnifiedPlayback();
 
   const [fmIndex, setFmIndex] = useState(0);
   const [showCoverflow, setShowCoverflow] = useState(false);
 
   const hasNcmFm = ncmFm.length > 0;
   const activeFmNcm = hasNcmFm ? ncmFm[fmIndex % ncmFm.length] : null;
-  const activeFmMock = mockTracks[(fmIndex + 1) % mockTracks.length];
-
   const hasNcmRec = ncmRec.length > 0;
 
   const playRealPlaylist = async (id: number) => {
@@ -56,16 +61,9 @@ export function HomeView() {
       if (detail.tracks.length > 0) {
         playNeteaseTracks(detail.tracks, 0, id);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      showToast(parseAppError(err).message, "error", 3600);
     }
-  };
-
-  const playMockPlaylist = (plId: string) => {
-    const pl = mockPlaylists.find((p) => p.id === plId);
-    if (!pl || pl.trackIds.length === 0) return;
-    const first = mockTracks.find((t) => t.id === pl.trackIds[0]);
-    if (first) playTrack(first, pl.trackIds);
   };
 
   return (
@@ -77,12 +75,22 @@ export function HomeView() {
             {ncmUser ? `Welcome, ${ncmUser.nickname}` : "Welcome"}
           </h2>
           {!ncmUser && (
-            <button
-              onClick={() => setLoginModalOpen(true)}
-              className="cursor-pointer rounded-lg bg-white/10 px-3 py-1 text-xs font-semibold text-teal-300 transition hover:bg-white/18"
-            >
-              登录网易云音乐
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => void pickLocalFiles()}
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/14 hover:text-white"
+              >
+                <FolderPlus className="h-3.5 w-3.5" />
+                导入本地音频
+              </button>
+              <button
+                onClick={() => setLoginModalOpen(true)}
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/12 px-3 py-1.5 text-xs font-semibold text-teal-300 transition hover:bg-white/18"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                登录网易云音乐
+              </button>
+            </div>
           )}
         </div>
 
@@ -92,10 +100,8 @@ export function HomeView() {
             onClick={() => {
               if (ncmDaily.length > 0) {
                 navigate({ name: "daily" });
-              } else if (!ncmUser) {
-                setLoginModalOpen(true);
               } else {
-                navigate({ name: "playlist", id: mockPlaylists[0].id });
+                setLoginModalOpen(true);
               }
             }}
             className="glass-hero group relative flex h-48 cursor-pointer items-end justify-between overflow-hidden rounded-2xl p-7 transition duration-300 hover:brightness-110"
@@ -121,7 +127,7 @@ export function HomeView() {
               <p className="mt-2 text-xs font-medium text-white/65">
                 {ncmDaily.length > 0
                   ? `为你精选 ${ncmDaily.length} 首歌曲 · 每日更新`
-                  : "登录后查看你的每日专属推荐"}
+                  : "扫码登录网易云，解锁你的每日专属推荐"}
               </p>
             </div>
 
@@ -129,10 +135,10 @@ export function HomeView() {
               onClick={(e) => {
                 e.stopPropagation();
                 if (ncmDaily.length > 0) playNeteaseTracks(ncmDaily, 0, null);
-                else playMockPlaylist(mockPlaylists[0].id);
+                else setLoginModalOpen(true);
               }}
               className="z-10 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white/18 text-white backdrop-blur-md transition duration-200 group-hover:scale-105 group-hover:bg-white group-hover:text-slate-950"
-              title="播放每日推荐"
+              title={ncmDaily.length > 0 ? "播放每日推荐" : "登录解锁每日推荐"}
             >
               <Play className="ml-0.5 h-5 w-5 fill-current" />
             </button>
@@ -140,89 +146,102 @@ export function HomeView() {
 
           {/* Right Hero: Personal FM */}
           <div className="glass-hero relative flex h-48 items-center gap-6 overflow-hidden rounded-2xl p-5">
-            <div className="h-36 w-36 shrink-0">
-              <CoverArt
-                gradient={activeFmMock.coverGradient}
-                coverUrl={activeFmNcm?.coverUrl}
-                title={activeFmNcm?.title ?? activeFmMock.title}
-                size="md"
-                rounded="rounded-xl"
-                ambientShadow
-                className="h-full w-full"
-              />
-            </div>
-
-            <div className="flex h-full min-w-0 flex-1 flex-col justify-between py-1">
-              <div className="min-w-0">
-                <h3 className="truncate text-2xl font-bold tracking-tight text-white">
-                  {activeFmNcm?.title ?? activeFmMock.title}
-                </h3>
-                <div className="mt-1 flex">
-                  <ArtistLinks
-                    artistText={activeFmNcm?.artist ?? activeFmMock.artist}
-                    artists={activeFmNcm?.artists}
-                    className="text-sm font-medium text-white/55"
+            {activeFmNcm ? (
+              <>
+                <div className="h-36 w-36 shrink-0">
+                  <CoverArt
+                    gradient={FALLBACK_GRAD}
+                    coverUrl={activeFmNcm.coverUrl}
+                    title={activeFmNcm.title}
+                    size="md"
+                    rounded="rounded-xl"
+                    ambientShadow
+                    className="h-full w-full"
                   />
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      if (activeFmNcm) {
-                        playNeteaseTracks(ncmFm, fmIndex % ncmFm.length, null);
-                      } else {
-                        playTrack(activeFmMock);
-                      }
-                    }}
-                    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 transition hover:scale-105"
-                    title="播放私人 FM"
-                  >
-                    <Play className="ml-0.5 h-4 w-4 fill-current" />
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (hasNcmFm && fmIndex + 1 >= ncmFm.length) {
-                        void refreshFm();
-                        setFmIndex(0);
-                      } else {
-                        setFmIndex((i) => i + 1);
-                      }
-                    }}
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition hover:bg-white/12 hover:text-white"
-                    title="换一首"
-                  >
-                    <SkipForward className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (activeFmNcm) void ncmToggleLike(activeFmNcm.id);
-                      else toggleMockLike(activeFmMock.id);
-                    }}
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition hover:bg-white/12 hover:text-rose-400"
-                    title="喜欢"
-                  >
-                    <Heart
-                      className={`h-4 w-4 ${
-                        (
-                          activeFmNcm
-                            ? ncmLiked.includes(activeFmNcm.id)
-                            : mockLikedIds.includes(activeFmMock.id)
-                        )
-                          ? "fill-rose-500 text-rose-500"
-                          : ""
-                      }`}
-                    />
-                  </button>
+                <div className="flex h-full min-w-0 flex-1 flex-col justify-between py-1">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-2xl font-bold tracking-tight text-white">
+                      {activeFmNcm.title}
+                    </h3>
+                    <div className="mt-1 flex">
+                      <ArtistLinks
+                        artistText={activeFmNcm.artist}
+                        artists={activeFmNcm.artists}
+                        className="text-sm font-medium text-white/55"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() =>
+                          playNeteaseTracks(ncmFm, fmIndex % ncmFm.length, null)
+                        }
+                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 transition hover:scale-105"
+                        title="播放私人 FM"
+                      >
+                        <Play className="ml-0.5 h-4 w-4 fill-current" />
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (fmIndex + 1 >= ncmFm.length) {
+                            void refreshFm();
+                            setFmIndex(0);
+                          } else {
+                            setFmIndex((i) => i + 1);
+                          }
+                        }}
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition hover:bg-white/12 hover:text-white"
+                        title="换一首"
+                      >
+                        <SkipForward className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => void ncmToggleLike(activeFmNcm.id)}
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition hover:bg-white/12 hover:text-rose-400"
+                        title="喜欢"
+                      >
+                        <Heart
+                          className={`h-4 w-4 ${
+                            ncmLiked.includes(activeFmNcm.id)
+                              ? "fill-rose-500 text-rose-500"
+                              : ""
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-white/40">
+                      <Radio className="h-3.5 w-3.5" />
+                      私人 FM
+                    </span>
+                  </div>
                 </div>
-
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-white/40">
-                  <Radio className="h-3.5 w-3.5" />
-                  私人 FM
-                </span>
+              </>
+            ) : (
+              <div className="flex w-full items-center justify-between gap-4 px-2">
+                <div>
+                  <p className="text-[11px] font-semibold tracking-[0.22em] text-sky-300/85 uppercase">
+                    PERSONAL FM
+                  </p>
+                  <h3 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
+                    私人漫游电台
+                  </h3>
+                  <p className="mt-2 text-xs text-white/55">
+                    登录后为你持续推荐契合口味的精选曲目
+                  </p>
+                </div>
+                <button
+                  onClick={() => setLoginModalOpen(true)}
+                  className="shrink-0 cursor-pointer rounded-xl bg-white/14 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/22"
+                >
+                  扫码开启
+                </button>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>
@@ -234,17 +253,19 @@ export function HomeView() {
             推荐歌单
           </h2>
           <div className="flex items-center gap-4">
-            <button
-              onClick={() => setShowCoverflow((v) => !v)}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                showCoverflow
-                  ? "bg-white/15 text-white"
-                  : "text-white/55 hover:bg-white/8 hover:text-white"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-teal-300" />
-              {showCoverflow ? "切换网格" : "3D Coverflow"}
-            </button>
+            {hasNcmRec && (
+              <button
+                onClick={() => setShowCoverflow((v) => !v)}
+                className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  showCoverflow
+                    ? "bg-white/15 text-white"
+                    : "text-white/55 hover:bg-white/8 hover:text-white"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-teal-300" />
+                {showCoverflow ? "切换网格" : "3D Coverflow"}
+              </button>
+            )}
             <button
               onClick={() => navigate({ name: "explore" })}
               className="cursor-pointer text-xs font-semibold text-white/50 transition hover:text-white"
@@ -321,52 +342,31 @@ export function HomeView() {
               ))}
             </div>
           )
-        ) : showCoverflow ? (
-          <div className="py-2">
-            <Coverflow3D
-              items={mockPlaylists.map((pl) => ({
-                id: pl.id,
-                title: pl.title,
-                subtitle: pl.creator,
-                coverGradient: pl.coverGradient,
-                palette: pl.palette,
-                meta: pl.playCount,
-              }))}
-              onPlayItem={(item) => playMockPlaylist(item.id)}
-              onOpenItem={(item) => navigate({ name: "playlist", id: item.id })}
-            />
-          </div>
         ) : (
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
-            {mockPlaylists.slice(1, 6).map((pl) => (
-              <div
-                key={pl.id}
-                onClick={() => navigate({ name: "playlist", id: pl.id })}
-                className="group cursor-pointer"
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-14 text-center">
+            <p className="text-sm font-medium text-white/70">
+              正在连接网易云推荐歌单，或你可以先导入本地音乐直接畅听
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => void pickLocalFiles()}
+                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/12 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
               >
-                <div className="relative aspect-square transition duration-300 group-hover:-translate-y-1">
-                  <CoverArt
-                    gradient={pl.coverGradient}
-                    title={pl.title}
-                    size="md"
-                    rounded="rounded-xl"
-                    ambientShadow
-                    className="h-full w-full"
-                  />
-                </div>
-                <p className="mt-3 line-clamp-2 text-[14px] font-semibold leading-snug text-white/90">
-                  {pl.title}
-                </p>
-                <p className="mt-1 text-xs font-medium text-white/45">
-                  {pl.playCount}
-                </p>
-              </div>
-            ))}
+                <FolderPlus className="h-3.5 w-3.5" />
+                导入本地音频
+              </button>
+              <button
+                onClick={() => navigate({ name: "explore" })}
+                className="cursor-pointer rounded-xl bg-white/8 px-4 py-2 text-xs font-semibold text-white/75 transition hover:bg-white/14 hover:text-white"
+              >
+                前往发现页
+              </button>
+            </div>
           </div>
         )}
       </section>
 
-      {/* Section 3: Daily Tracks Preview (clean "查看全部" link, zero dev jargon!) */}
+      {/* Section 3: Daily Tracks Preview */}
       {ncmDaily.length > 0 && (
         <section>
           <div className="mb-5 flex items-baseline justify-between">
@@ -419,7 +419,7 @@ export function HomeView() {
                     <ArtistLinks
                       artistText={tr.artist}
                       artists={tr.artists}
-                      className="text-xs text-white/50"
+                      className="text-xs text-white/45"
                     />
                   </div>
                 </div>

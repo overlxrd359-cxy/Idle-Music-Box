@@ -4,12 +4,14 @@ import { CoverArt } from "@/components/CoverArt";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useToastStore } from "@/stores/useToastStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import {
   isTauriEnv,
   neteaseApi,
   type NeteaseSearchAllDto,
 } from "@/lib/tauri";
+import { parseAppError } from "@/lib/errors";
 
 const FALLBACK_GRAD =
   "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
@@ -20,6 +22,7 @@ export function SearchView({ query }: { query: string }) {
   const navigate = useAppStore((s) => s.navigate);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
+  const showToast = useToastStore((s) => s.showToast);
   const ncmLikedIds = useNeteaseStore((s) => s.likedTrackIds);
   const ncmToggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
 
@@ -38,14 +41,18 @@ export function SearchView({ query }: { query: string }) {
       .then((res) => {
         if (!cancelled) setData(res);
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (!cancelled) {
+          showToast(parseAppError(err).message, "error", 3600);
+        }
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [query]);
+  }, [query, showToast]);
 
   const tabs: { key: SearchTab; label: string }[] = [
     { key: "all", label: "综合" },

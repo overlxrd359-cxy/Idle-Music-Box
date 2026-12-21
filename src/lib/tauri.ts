@@ -112,8 +112,23 @@ export interface AppSettingsDto {
   persistPlaybackState: boolean;
   visualMode: string;
   auroraAudioReactive: boolean;
+  audioQuality: string;
+  themePreset: string;
+  wallpaperDim: number;
+  wallpaperBlur: number;
+  wallpaperAccent: string | null;
+  lastSeenVersion: string | null;
   autoCheckUpdates: boolean;
   lastUpdateCheckMs: number;
+}
+
+export interface WallpaperInfoDto {
+  exists: boolean;
+  dataUrl: string | null;
+  accentHex: string;
+  secondaryHex: string;
+  width: number;
+  height: number;
 }
 
 export interface UpdateCheckResultDto {
@@ -288,4 +303,24 @@ export const updaterApi = {
     invoke<UpdateCheckResultDto | null>("check_for_updates", { force }),
   openReleasePage: (url: string) =>
     invoke<void>("open_release_page", { url }),
+};
+
+export const wallpaperApi = {
+  pickImageFile: async (): Promise<string | null> => {
+    const selected = await open({
+      multiple: false,
+      filters: [
+        {
+          name: "Static Wallpaper Images",
+          extensions: ["jpg", "jpeg", "png", "webp"],
+        },
+      ],
+    });
+    if (!selected) return null;
+    return Array.isArray(selected) ? (selected[0] ?? null) : selected;
+  },
+  importWallpaper: (path: string) =>
+    invoke<WallpaperInfoDto>("import_custom_wallpaper", { path }),
+  getWallpaper: () => invoke<WallpaperInfoDto>("get_custom_wallpaper"),
+  clearWallpaper: () => invoke<void>("clear_custom_wallpaper"),
 };

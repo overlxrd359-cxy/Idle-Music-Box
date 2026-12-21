@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { ArcticAuroraSky } from "@/components/visuals/ArcticAuroraSky";
+import { ThemeBackdrop } from "@/components/visuals/ThemeBackdrop";
 import { Navbar } from "@/components/Navbar";
 import { PlayerBar } from "@/components/PlayerBar";
 import { QueueDrawer } from "@/components/QueueDrawer";
@@ -11,6 +11,7 @@ import { SettingsModal } from "@/components/SettingsModal";
 import { TrackContextMenu } from "@/components/TrackContextMenu";
 import { ListenTogetherModal } from "@/components/ListenTogetherModal";
 import { UpdateModal } from "@/components/UpdateModal";
+import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { ToastHost } from "@/components/ToastHost";
 import { HomeView } from "@/views/HomeView";
 import { ExploreView } from "@/views/ExploreView";
@@ -21,20 +22,41 @@ import { DailyTracksView } from "@/views/DailyTracksView";
 import { LibraryView } from "@/views/LibraryView";
 import { PlaylistDetailView } from "@/views/PlaylistDetailView";
 import { SearchView } from "@/views/SearchView";
-import { isTauriEnv, settingsApi } from "@/lib/tauri";
+import { isTauriEnv, settingsApi, wallpaperApi } from "@/lib/tauri";
+import { shouldShowWhatsNew } from "@/data/releaseHighlights";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import type { VisualMode } from "@/types/music";
+import type {
+  AudioQualityLevel,
+  ThemePreset,
+  VisualMode,
+} from "@/types/music";
+
+const VALID_THEMES: ThemePreset[] = [
+  "aurora",
+  "vinyl_obsidian",
+  "album_glow",
+  "matte_slate",
+  "custom_wallpaper",
+];
+
+const VALID_QUALITIES: AudioQualityLevel[] = [
+  "standard",
+  "exhigh",
+  "lossless",
+  "hires",
+];
 
 export function App() {
   const initRustPlayer = usePlayerStore((s) => s.init);
   const initNetease = useNeteaseStore((s) => s.initNetease);
   const initListenTogether = useListenTogetherStore((s) => s.init);
   const setLtModalOpen = useListenTogetherStore((s) => s.setModalOpen);
+  const appVersion = useUpdateStore((s) => s.appVersion);
   const loadAppVersion = useUpdateStore((s) => s.loadVersion);
   const checkUpdates = useUpdateStore((s) => s.checkUpdates);
   const setUpdateModalOpen = useUpdateStore((s) => s.setModalOpen);
@@ -46,15 +68,40 @@ export function App() {
   const visualMode = useAppStore((s) => s.visualMode);
   const setVisualMode = useAppStore((s) => s.setVisualMode);
   const setAuroraAudioReactive = useAppStore((s) => s.setAuroraAudioReactive);
+  const setThemePreset = useAppStore((s) => s.setThemePreset);
+  const setAudioQuality = useAppStore((s) => s.setAudioQuality);
+  const setWallpaperDataUrl = useAppStore((s) => s.setWallpaperDataUrl);
+  const setWallpaperDim = useAppStore((s) => s.setWallpaperDim);
+  const setWallpaperBlur = useAppStore((s) => s.setWallpaperBlur);
+  const setWallpaperAccent = useAppStore((s) => s.setWallpaperAccent);
   const setWindowFocused = useAppStore((s) => s.setWindowFocused);
   const setLyricsOpen = useAppStore((s) => s.setLyricsOpen);
   const setQueueOpen = useAppStore((s) => s.setQueueOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
+  const isWhatsNewOpen = useAppStore((s) => s.isWhatsNewOpen);
+  const whatsNewIsUpgrade = useAppStore((s) => s.whatsNewIsUpgrade);
+  const openWhatsNew = useAppStore((s) => s.openWhatsNew);
+  const closeWhatsNew = useAppStore((s) => s.closeWhatsNew);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
-  const tickDemo = useAppStore((s) => s.tickDemo);
 
   const { togglePlay, seek, positionSecs, durationSecs } = useUnifiedPlayback();
+
+  const handleDismissWhatsNew = useCallback(() => {
+    closeWhatsNew();
+    if (!isTauriEnv()) return;
+    const currentVer = useUpdateStore.getState().appVersion;
+    void settingsApi
+      .getSettings()
+      .then((cfg) => {
+        if (cfg.lastSeenVersion === currentVer) return;
+        return settingsApi.saveSettings({
+          ...cfg,
+          lastSeenVersion: currentVer,
+        });
+      })
+      .catch(() => {});
+  }, [closeWhatsNew]);
 
   useEffect(() => {
     let cleanupPlayer: (() => void) | undefined;
@@ -67,11 +114,9 @@ export function App() {
     });
     void initNetease();
     if (isTauriEnv()) {
-      void loadAppVersion();
       void checkUpdates(false);
-      void settingsApi
-        .getSettings()
-        .then((cfg) => {
+      void Promise.all([loadAppVersion(), settingsApi.getSettings()])
+        .then(([, cfg]) => {
           if (
             cfg.visualMode === "full" ||
             cfg.visualMode === "balanced" ||
@@ -80,6 +125,45 @@ export function App() {
             setVisualMode(cfg.visualMode as VisualMode);
           }
           setAuroraAudioReactive(Boolean(cfg.auroraAudioReactive));
+
+          const preset = VALID_THEMES.includes(cfg.themePreset as ThemePreset)
+            ? (cfg.themePreset as ThemePreset)
+            : "aurora";
+          setThemePreset(preset);
+
+          const quality = VALID_QUALITIES.includes(
+            cfg.audioQuality as AudioQualityLevel,
+          )
+            ? (cfg.audioQuality as AudioQualityLevel)
+            : "exhigh";
+          setAudioQuality(quality);
+
+          if (typeof cfg.wallpaperDim === "number") {
+            setWallpaperDim(cfg.wallpaperDim);
+          }
+          if (typeof cfg.wallpaperBlur === "number") {
+            setWallpaperBlur(cfg.wallpaperBlur);
+          }
+          setWallpaperAccent(cfg.wallpaperAccent ?? null);
+
+          if (preset === "custom_wallpaper") {
+            void wallpaperApi
+              .getWallpaper()
+              .then((wp) => {
+                if (wp) {
+                  setWallpaperDataUrl(wp.dataUrl);
+                  if (!cfg.wallpaperAccent) {
+                    setWallpaperAccent(wp.accentHex);
+                  }
+                }
+              })
+              .catch(() => {});
+          }
+
+          const liveVersion = useUpdateStore.getState().appVersion;
+          if (shouldShowWhatsNew(liveVersion, cfg.lastSeenVersion)) {
+            openWhatsNew(Boolean(cfg.lastSeenVersion));
+          }
         })
         .catch(() => {});
     }
@@ -93,6 +177,13 @@ export function App() {
     initNetease,
     setVisualMode,
     setAuroraAudioReactive,
+    setThemePreset,
+    setAudioQuality,
+    setWallpaperDataUrl,
+    setWallpaperDim,
+    setWallpaperBlur,
+    setWallpaperAccent,
+    openWhatsNew,
     loadAppVersion,
     checkUpdates,
   ]);
@@ -113,13 +204,6 @@ export function App() {
     };
   }, [setWindowFocused]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      tickDemo(0.25);
-    }, 250);
-    return () => window.clearInterval(timer);
-  }, [tickDemo]);
-
   // In-window keyboard ergonomics: Esc closes overlays; Space play/pause; Left/Right seek 5s
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -129,6 +213,9 @@ export function App() {
         setSettingsOpen(false);
         setLtModalOpen(false);
         setUpdateModalOpen(false);
+        if (useAppStore.getState().isWhatsNewOpen) {
+          handleDismissWhatsNew();
+        }
         openAddToPlaylist(null);
         openContextMenu(null);
         return;
@@ -158,6 +245,7 @@ export function App() {
     setSettingsOpen,
     setLtModalOpen,
     setUpdateModalOpen,
+    handleDismissWhatsNew,
     openAddToPlaylist,
     openContextMenu,
     togglePlay,
@@ -172,7 +260,7 @@ export function App() {
         visualMode === "lite" ? "visual-lite" : ""
       }`}
     >
-      <ArcticAuroraSky />
+      <ThemeBackdrop />
       <Navbar />
 
       <main className="relative z-10 min-h-0 flex-1 overflow-y-auto px-8 pt-6 md:px-14">
@@ -221,6 +309,12 @@ export function App() {
       <SettingsModal />
       <ListenTogetherModal />
       <UpdateModal />
+      <WhatsNewModal
+        isOpen={isWhatsNewOpen}
+        version={appVersion}
+        isUpgrade={whatsNewIsUpgrade}
+        onDismiss={handleDismissWhatsNew}
+      />
       <TrackContextMenu />
       <ToastHost />
     </div>

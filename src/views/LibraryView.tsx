@@ -12,8 +12,10 @@ import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useToastStore } from "@/stores/useToastStore";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { neteaseApi } from "@/lib/tauri";
+import { parseAppError } from "@/lib/errors";
 import type { LibraryTab } from "@/types/music";
 
 const FALLBACK_GRAD =
@@ -25,10 +27,8 @@ const DEFAULT_PALETTE = {
 };
 
 export function LibraryView() {
-  const mockTracks = useAppStore((s) => s.tracks);
-  const mockPlaylists = useAppStore((s) => s.playlists);
-  const mockLikedIds = useAppStore((s) => s.likedIds);
   const navigate = useAppStore((s) => s.navigate);
+  const showToast = useToastStore((s) => s.showToast);
 
   const user = useNeteaseStore((s) => s.user);
   const userPlaylists = useNeteaseStore((s) => s.userPlaylists);
@@ -37,7 +37,7 @@ export function LibraryView() {
   const dailyTracks = useNeteaseStore((s) => s.dailyTracks);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
 
-  const { rustQueue, playTrack, playNeteaseTracks, pickLocalFiles, currentTrack } =
+  const { rustQueue, playRustIndex, playNeteaseTracks, pickLocalFiles, currentTrack } =
     useUnifiedPlayback();
 
   const [tab, setTab] = useState<LibraryTab>("playlists");
@@ -61,8 +61,8 @@ export function LibraryView() {
       if (detail.tracks.length > 0) {
         playNeteaseTracks(detail.tracks, 0, id);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      showToast(parseAppError(err).message, "error", 3600);
     }
   };
 
@@ -137,7 +137,7 @@ export function LibraryView() {
               <p className="mt-1 text-xs font-medium text-white/55">
                 {user
                   ? `${ncmLikedIds.length || likedPlaylist?.trackCount || 0} 首歌 · 已连接网易云`
-                  : `${mockLikedIds.length} 首演示曲目 · 登录后同步真实红心`}
+                  : "扫码登录网易云后同步你的真实红心歌单"}
               </p>
             </div>
             <button
@@ -152,83 +152,73 @@ export function LibraryView() {
           </div>
         </div>
 
-        {/* Right: Quick 2x4 Track Grid (Real Recent/Daily NetEase Tracks when logged in!) */}
+        {/* Right: Quick 2x4 Track Grid (Real Recent/Daily NetEase Tracks or Local Queue) */}
         <div className="grid grid-cols-1 content-start gap-1.5 sm:grid-cols-2 lg:col-span-7">
-          {quickNcmTracks.length > 0
-            ? quickNcmTracks.slice(0, 8).map((track, idx) => {
-                const active = currentTrack?.neteaseId === track.id;
-                return (
-                  <div
-                    key={track.id}
-                    onClick={() => playNeteaseTracks(quickNcmTracks, idx, null)}
-                    className={`group flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition ${
-                      active ? "bg-white/14" : "hover:bg-white/8"
-                    }`}
-                  >
-                    <div className="relative h-11 w-11 shrink-0">
-                      <CoverArt
-                        gradient={FALLBACK_GRAD}
-                        coverUrl={track.coverUrl}
-                        title={track.title}
-                        size="xs"
-                        rounded="rounded-lg"
-                        className="h-full w-full"
-                      />
-                      <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/35 opacity-0 transition group-hover:opacity-100">
-                        <Play className="ml-0.5 h-4 w-4 fill-white text-white" />
-                      </div>
+          {quickNcmTracks.length > 0 ? (
+            quickNcmTracks.slice(0, 8).map((track, idx) => {
+              const active = currentTrack?.neteaseId === track.id;
+              return (
+                <div
+                  key={track.id}
+                  onClick={() => playNeteaseTracks(quickNcmTracks, idx, null)}
+                  className={`group flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition ${
+                    active ? "bg-white/14" : "hover:bg-white/8"
+                  }`}
+                >
+                  <div className="relative h-11 w-11 shrink-0">
+                    <CoverArt
+                      gradient={FALLBACK_GRAD}
+                      coverUrl={track.coverUrl}
+                      title={track.title}
+                      size="xs"
+                      rounded="rounded-lg"
+                      className="h-full w-full"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/35 opacity-0 transition group-hover:opacity-100">
+                      <Play className="ml-0.5 h-4 w-4 fill-white text-white" />
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className={`truncate text-sm font-semibold ${
-                          active ? "text-teal-300" : "text-white/95"
-                        }`}
-                      >
-                        {track.title}
-                      </p>
-                      <p className="truncate text-xs text-white/45">{track.artist}</p>
-                    </div>
-                    {ncmLikedIds.includes(track.id) && (
-                      <Heart className="h-3.5 w-3.5 shrink-0 fill-rose-500 text-rose-500" />
-                    )}
                   </div>
-                );
-              })
-            : mockTracks.slice(0, 8).map((track) => {
-                const active = currentTrack?.id === track.id;
-                return (
-                  <div
-                    key={track.id}
-                    onClick={() => playTrack(track)}
-                    className={`group flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition ${
-                      active ? "bg-white/14" : "hover:bg-white/8"
-                    }`}
-                  >
-                    <div className="relative h-11 w-11 shrink-0">
-                      <CoverArt
-                        gradient={track.coverGradient}
-                        title={track.title}
-                        size="xs"
-                        rounded="rounded-lg"
-                        className="h-full w-full"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className={`truncate text-sm font-semibold ${
-                          active ? "text-teal-300" : "text-white/95"
-                        }`}
-                      >
-                        {track.title}
-                      </p>
-                      <p className="truncate text-xs text-white/45">{track.artist}</p>
-                    </div>
-                    {mockLikedIds.includes(track.id) && (
-                      <Heart className="h-3.5 w-3.5 shrink-0 fill-rose-500 text-rose-500" />
-                    )}
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`truncate text-sm font-semibold ${
+                        active ? "text-teal-300" : "text-white/95"
+                      }`}
+                    >
+                      {track.title}
+                    </p>
+                    <p className="truncate text-xs text-white/45">{track.artist}</p>
                   </div>
-                );
-              })}
+                  {ncmLikedIds.includes(track.id) && (
+                    <Heart className="h-3.5 w-3.5 shrink-0 fill-rose-500 text-rose-500" />
+                  )}
+                </div>
+              );
+            })
+          ) : (
+            <div className="col-span-full flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-14 text-center">
+              <p className="text-sm font-medium text-white/75">
+                {user ? "近期听歌记录为空" : "登录后在此展示你的近期常听与红心速览"}
+              </p>
+              <div className="flex items-center gap-2">
+                {!user && (
+                  <button
+                    onClick={() => setLoginModalOpen(true)}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-white/90"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    扫码登录网易云
+                  </button>
+                )}
+                <button
+                  onClick={pickLocalFiles}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/12 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  导入本地音乐
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -333,67 +323,45 @@ export function LibraryView() {
               </div>
             )
           ) : (
-            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
-              {mockPlaylists.map((pl) => (
-                <div
-                  key={pl.id}
-                  onClick={() => navigate({ name: "playlist", id: pl.id })}
-                  className="group cursor-pointer"
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-14 text-center">
+              <p className="text-sm font-medium text-white/70">
+                {user ? "暂未获取到你的歌单" : "扫码登录网易云后，这里将同步你的全部自建与收藏歌单"}
+              </p>
+              {!user && (
+                <button
+                  onClick={() => setLoginModalOpen(true)}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-white/90"
                 >
-                  <div className="relative aspect-square transition duration-300 group-hover:-translate-y-1">
-                    <CoverArt
-                      gradient={pl.coverGradient}
-                      title={pl.title}
-                      size="md"
-                      rounded="rounded-xl"
-                      ambientShadow
-                      className="h-full w-full"
-                    />
-                  </div>
-                  <p className="mt-3 truncate text-sm font-semibold text-white/95">
-                    {pl.title}
-                  </p>
-                  <p className="mt-0.5 text-xs text-white/45">
-                    {pl.trackIds.length} 首 · {pl.creator}
-                  </p>
-                </div>
-              ))}
+                  <LogIn className="h-3.5 w-3.5" />
+                  扫码登录网易云
+                </button>
+              )}
             </div>
           ))}
 
-        {tab === "albums" && (
-          <div className="py-2">
-            <Coverflow3D
-              items={
-                hasRealPlaylists
-                  ? userPlaylists.map((pl) => ({
-                      id: String(pl.id),
-                      title: pl.title,
-                      subtitle: pl.creator,
-                      coverUrl: pl.coverUrl,
-                      coverGradient: FALLBACK_GRAD,
-                      palette: DEFAULT_PALETTE,
-                      meta: `${pl.trackCount} 首`,
-                    }))
-                  : mockTracks.map((tr) => ({
-                      id: tr.id,
-                      title: tr.album,
-                      subtitle: tr.artist,
-                      coverGradient: tr.coverGradient,
-                      palette: tr.palette,
-                      meta: tr.qualityTag,
-                    }))
-              }
-              onPlayItem={(item) => {
-                if (hasRealPlaylists) void playRealPlaylist(Number(item.id));
-                else {
-                  const tr = mockTracks.find((t) => t.id === item.id);
-                  if (tr) playTrack(tr);
-                }
-              }}
-            />
-          </div>
-        )}
+        {tab === "albums" &&
+          (hasRealPlaylists ? (
+            <div className="py-2">
+              <Coverflow3D
+                items={userPlaylists.map((pl) => ({
+                  id: String(pl.id),
+                  title: pl.title,
+                  subtitle: pl.creator,
+                  coverUrl: pl.coverUrl,
+                  coverGradient: FALLBACK_GRAD,
+                  palette: DEFAULT_PALETTE,
+                  meta: `${pl.trackCount} 首`,
+                }))}
+                onPlayItem={(item) => void playRealPlaylist(Number(item.id))}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-14 text-center">
+              <p className="text-sm font-medium text-white/70">
+                登录网易云后即可用 3D Coverflow 浏览你的个人歌单与专辑
+              </p>
+            </div>
+          ))}
 
         {tab === "local" && (
           <div className="py-2">
@@ -413,25 +381,12 @@ export function LibraryView() {
             ) : (
               <ul className="space-y-1">
                 {rustQueue
-                  .filter((q) => !q.neteaseId)
-                  .map((item, idx) => (
+                  .map((item, qIdx) => ({ item, qIdx }))
+                  .filter(({ item }) => !item.neteaseId)
+                  .map(({ item, qIdx }, idx) => (
                     <li
                       key={item.id}
-                      onClick={() =>
-                        playTrack({
-                          id: item.id,
-                          title: item.title,
-                          artist: item.artist,
-                          album: item.album,
-                          durationSecs: item.durationSecs,
-                          coverGradient: FALLBACK_GRAD,
-                          coverAccent: "#5eead4",
-                          palette: DEFAULT_PALETTE,
-                          qualityTag: "LOCAL",
-                          sampleRate: item.sampleRate,
-                          localPath: item.path,
-                        })
-                      }
+                      onClick={() => void playRustIndex(qIdx)}
                       className="flex cursor-pointer items-center justify-between rounded-xl px-4 py-3 transition hover:bg-white/8"
                     >
                       <div className="flex min-w-0 items-center gap-3.5">

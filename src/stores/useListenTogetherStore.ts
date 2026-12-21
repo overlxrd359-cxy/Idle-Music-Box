@@ -6,6 +6,7 @@ import {
   type ListenTogetherStateDto,
 } from "@/lib/tauri";
 import { useToastStore } from "@/stores/useToastStore";
+import { parseAppError } from "@/lib/errors";
 
 const DEFAULT_LT_STATE: ListenTogetherStateDto = {
   inRoom: false,
@@ -64,7 +65,9 @@ export const useListenTogetherStore = create<ListenTogetherStore>((set) => ({
       set({ state: snap });
       useToastStore.getState().showToast("一起听房间已创建，可复制链接邀请好友", "success");
     } catch (err) {
-      useToastStore.getState().showToast(String(err), "error", 4200);
+      useToastStore
+        .getState()
+        .showToast(parseAppError(err).message, "error", 4200);
     } finally {
       set({ busy: false });
     }
@@ -83,7 +86,9 @@ export const useListenTogetherStore = create<ListenTogetherStore>((set) => ({
       set({ state: snap });
       useToastStore.getState().showToast("已成功加入一起听房间", "success");
     } catch (err) {
-      useToastStore.getState().showToast(String(err), "error", 4200);
+      useToastStore
+        .getState()
+        .showToast(parseAppError(err).message, "error", 4200);
     } finally {
       set({ busy: false });
     }
@@ -97,7 +102,9 @@ export const useListenTogetherStore = create<ListenTogetherStore>((set) => ({
       set({ state: snap });
       useToastStore.getState().showToast("已同步你账号当前的一起听房间", "success");
     } catch (err) {
-      useToastStore.getState().showToast(String(err), "error", 3800);
+      useToastStore
+        .getState()
+        .showToast(parseAppError(err).message, "error", 3800);
     } finally {
       set({ busy: false });
     }
@@ -111,7 +118,7 @@ export const useListenTogetherStore = create<ListenTogetherStore>((set) => ({
       set({ state: snap });
       useToastStore.getState().showToast("已退出一起听房间", "info");
     } catch (err) {
-      useToastStore.getState().showToast(String(err), "error");
+      useToastStore.getState().showToast(parseAppError(err).message, "error");
     } finally {
       set({ busy: false });
     }
