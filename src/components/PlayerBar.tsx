@@ -19,6 +19,7 @@ import {
   SleepTimerPopover,
   VolumeControlPopover,
 } from "@/components/PlaybackControlPopovers";
+import { SourceBadge } from "@/components/SourceBadge";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { formatTime } from "@/lib/format";
 import { useAppStore } from "@/stores/useAppStore";
@@ -176,6 +177,13 @@ export function PlayerBar() {
               >
                 {currentTrack?.title ?? "Idle Music Box"}
               </p>
+              {currentTrack && (
+                <SourceBadge
+                  source={currentTrack.source}
+                  neteaseId={currentTrack.neteaseId}
+                  qqMid={currentTrack.qqMid}
+                />
+              )}
               {currentTrack && (
                 <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-sky-300">
                   {currentTrack.isTrial

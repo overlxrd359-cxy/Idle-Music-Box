@@ -39,11 +39,12 @@ pub(crate) fn compute_next_index(st: &QueueState, is_manual: bool) -> Option<usi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::types::TrackItem;
+    use crate::state::types::{TrackItem, TrackSource};
 
     fn make_track(id: &str) -> TrackItem {
         TrackItem {
             id: id.into(),
+            source: TrackSource::Local,
             title: id.into(),
             artist: "Artist".into(),
             artists: vec![],
@@ -57,6 +58,9 @@ mod tests {
             liked: false,
             netease_id: None,
             source_id: None,
+            qq_mid: None,
+            qq_media_mid: None,
+            qq_song_id: None,
             is_trial: false,
         }
     }

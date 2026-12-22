@@ -7,8 +7,10 @@ import { parseAppError } from "@/lib/errors";
 import { neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useQqStore } from "@/stores/useQqStore";
 import { useToastStore } from "@/stores/useToastStore";
 import type { LibraryTab } from "@/types/music";
+import { QqLibraryView } from "@/views/QqLibraryView";
 
 const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 const DEFAULT_PALETTE = {
@@ -18,6 +20,14 @@ const DEFAULT_PALETTE = {
 };
 
 export function LibraryView() {
+  const activeProvider = useAppStore((s) => s.activeProvider);
+  if (activeProvider === "qq") {
+    return <QqLibraryView />;
+  }
+  return <NeteaseLibraryView />;
+}
+
+function NeteaseLibraryView() {
   const navigate = useAppStore((s) => s.navigate);
   const showToast = useToastStore((s) => s.showToast);
 
@@ -27,6 +37,7 @@ export function LibraryView() {
   const weekRecords = useNeteaseStore((s) => s.weekRecords);
   const dailyTracks = useNeteaseStore((s) => s.dailyTracks);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
+  const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
 
   const { rustQueue, playRustIndex, playNeteaseTracks, pickLocalFiles, currentTrack } =
     useUnifiedPlayback();
@@ -40,11 +51,19 @@ export function LibraryView() {
   const quickNcmTracks = weekRecords.length > 0 ? weekRecords : dailyTracks;
 
   const tabs: { key: LibraryTab; label: string }[] = [
-    { key: "playlists", label: `全部歌单${hasRealPlaylists ? ` (${userPlaylists.length})` : ""}` },
+    {
+      key: "playlists",
+      label: `全部歌单${hasRealPlaylists ? ` (${userPlaylists.length})` : ""}`,
+    },
     { key: "albums", label: "3D 封面流" },
     { key: "local", label: `本地曲库 (${rustQueue.length})` },
     { key: "history", label: "听歌排行" },
   ];
+
+  const openNeteaseLogin = () => {
+    setPreferredLoginTab("netease");
+    setLoginModalOpen(true);
+  };
 
   const playRealPlaylist = async (id: number) => {
     try {
@@ -77,7 +96,7 @@ export function LibraryView() {
         <div className="flex items-center gap-2.5">
           {!user && (
             <button
-              onClick={() => setLoginModalOpen(true)}
+              onClick={openNeteaseLogin}
               className="flex cursor-pointer items-center gap-2 rounded-xl bg-teal-500/20 px-4 py-2 text-xs font-semibold text-teal-200 ring-1 ring-teal-400/30 transition hover:bg-teal-500/30"
             >
               <LogIn className="h-4 w-4" />
@@ -316,7 +335,7 @@ export function LibraryView() {
               </p>
               {!user && (
                 <button
-                  onClick={() => setLoginModalOpen(true)}
+                  onClick={openNeteaseLogin}
                   className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-white/90"
                 >
                   <LogIn className="h-3.5 w-3.5" />

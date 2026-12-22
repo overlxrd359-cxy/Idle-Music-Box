@@ -1,7 +1,9 @@
 import { useEffect } from "react";
-import type { NeteaseTrackDto } from "@/lib/tauri";
+import { resolveTrackSource } from "@/components/SourceBadge";
+import type { NeteaseTrackDto, QqTrackDto } from "@/lib/tauri";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
+import { useQqStore } from "@/stores/useQqStore";
 import type { MusicTrack } from "@/types/music";
 
 const DEFAULT_GRADIENT = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
@@ -23,13 +25,16 @@ export function useUnifiedPlayback() {
   const rustCycleMode = usePlayerStore((s) => s.cyclePlayMode);
   const rustPlayIndex = usePlayerStore((s) => s.playIndex);
   const rustPlayNeteaseQueue = usePlayerStore((s) => s.playNeteaseQueue);
+  const rustPlayQqQueue = usePlayerStore((s) => s.playQqQueue);
   const rustPlayPersonalFm = usePlayerStore((s) => s.playPersonalFm);
   const rustFmTrashCurrent = usePlayerStore((s) => s.fmTrashCurrent);
   const rustSetSleepTimer = usePlayerStore((s) => s.setSleepTimer);
   const localCoverCache = usePlayerStore((s) => s.localCoverCache);
   const loadLocalCover = usePlayerStore((s) => s.loadLocalCover);
   const rustPlayNextNetease = usePlayerStore((s) => s.playNextNetease);
+  const rustPlayNextQq = usePlayerStore((s) => s.playNextQq);
   const rustEnqueueNetease = usePlayerStore((s) => s.enqueueNetease);
+  const rustEnqueueQq = usePlayerStore((s) => s.enqueueQq);
   const rustRemoveFromQueue = usePlayerStore((s) => s.removeFromQueue);
   const rustClearQueue = usePlayerStore((s) => s.clearQueue);
   const rustToggleLike = usePlayerStore((s) => s.toggleLike);
@@ -41,10 +46,23 @@ export function useUnifiedPlayback() {
   const ncmLyricsCache = useNeteaseStore((s) => s.lyricsCache);
   const ncmLoadLyric = useNeteaseStore((s) => s.loadLyric);
 
+  const qqLyricsCache = useQqStore((s) => s.lyricsCache);
+  const qqLoadLyric = useQqStore((s) => s.loadLyric);
+
   const usingRust = rustSnap.currentTrack !== null;
-  const activeNcmId = rustSnap.currentTrack?.neteaseId ?? null;
-  const activeLocalPath =
-    rustSnap.currentTrack && !rustSnap.currentTrack.neteaseId ? rustSnap.currentTrack.path : null;
+  const activeSource = rustSnap.currentTrack
+    ? resolveTrackSource(
+        rustSnap.currentTrack.source,
+        rustSnap.currentTrack.neteaseId,
+        rustSnap.currentTrack.qqMid,
+      )
+    : null;
+  const activeNcmId =
+    activeSource === "netease" ? (rustSnap.currentTrack?.neteaseId ?? null) : null;
+  const activeQqMid = activeSource === "qq" ? (rustSnap.currentTrack?.qqMid ?? null) : null;
+  const activeQqSongId = activeSource === "qq" ? (rustSnap.currentTrack?.qqSongId ?? 0) : 0;
+  const activeTitle = rustSnap.currentTrack?.title ?? "";
+  const activeLocalPath = activeSource === "local" ? (rustSnap.currentTrack?.path ?? null) : null;
 
   // Auto-fetch real bilingual lyrics whenever a NetEase track becomes active
   useEffect(() => {
@@ -52,6 +70,13 @@ export function useUnifiedPlayback() {
       void ncmLoadLyric(activeNcmId);
     }
   }, [activeNcmId, ncmLyricsCache, ncmLoadLyric]);
+
+  // Auto-fetch real bilingual lyrics whenever a QQ Music track becomes active
+  useEffect(() => {
+    if (activeQqMid && !qqLyricsCache[activeQqMid]) {
+      void qqLoadLyric(activeQqSongId, activeQqMid, activeTitle);
+    }
+  }, [activeQqMid, activeQqSongId, activeTitle, qqLyricsCache, qqLoadLyric]);
 
   // Lazily extract embedded album cover for active local audio file
   useEffect(() => {
@@ -64,9 +89,24 @@ export function useUnifiedPlayback() {
     rustSnap.currentTrack?.coverUrl ||
     (activeLocalPath ? (localCoverCache[activeLocalPath] ?? undefined) : undefined);
 
+  const resolvedLyrics = activeNcmId
+    ? ncmLyricsCache[activeNcmId]?.map((l) => ({
+        time: l.time,
+        text: l.text,
+        subText: l.subText ?? undefined,
+      }))
+    : activeQqMid
+      ? qqLyricsCache[activeQqMid]?.map((l) => ({
+          time: l.time,
+          text: l.text,
+          subText: l.subText ?? undefined,
+        }))
+      : undefined;
+
   const currentTrack: MusicTrack | null = rustSnap.currentTrack
     ? {
         id: rustSnap.currentTrack.id,
+        source: activeSource ?? "local",
         title: rustSnap.currentTrack.title,
         artist: rustSnap.currentTrack.artist,
         artists: rustSnap.currentTrack.artists,
@@ -85,14 +125,10 @@ export function useUnifiedPlayback() {
         sampleRate: rustSnap.currentTrack.sampleRate,
         localPath: rustSnap.currentTrack.path || undefined,
         neteaseId: rustSnap.currentTrack.neteaseId ?? undefined,
+        qqMid: rustSnap.currentTrack.qqMid ?? undefined,
+        qqSongId: rustSnap.currentTrack.qqSongId ?? undefined,
         isTrial: rustSnap.currentTrack.isTrial,
-        lyrics: activeNcmId
-          ? ncmLyricsCache[activeNcmId]?.map((l) => ({
-              time: l.time,
-              text: l.text,
-              subText: l.subText ?? undefined,
-            }))
-          : undefined,
+        lyrics: resolvedLyrics,
       }
     : null;
 
@@ -110,6 +146,10 @@ export function useUnifiedPlayback() {
     void rustPlayNeteaseQueue(tracks, startIndex, sourceId);
   };
 
+  const playQqTracks = (tracks: QqTrackDto[], startIndex: number) => {
+    void rustPlayQqQueue(tracks, startIndex);
+  };
+
   const playPersonalFm = (tracks: NeteaseTrackDto[], startIndex: number) => {
     void rustPlayPersonalFm(tracks, startIndex);
   };
@@ -118,8 +158,16 @@ export function useUnifiedPlayback() {
     void rustPlayNextNetease(track, sourceId);
   };
 
+  const playNextQq = (track: QqTrackDto) => {
+    void rustPlayNextQq(track);
+  };
+
   const enqueueNetease = (track: NeteaseTrackDto, sourceId?: number | null) => {
     void rustEnqueueNetease(track, sourceId);
+  };
+
+  const enqueueQq = (track: QqTrackDto) => {
+    void rustEnqueueQq(track);
   };
 
   const playTrack = (track: MusicTrack) => {
@@ -159,11 +207,14 @@ export function useUnifiedPlayback() {
     rustCurrentIndex: rustSnap.currentIndex,
     playTrack,
     playNeteaseTracks,
+    playQqTracks,
     playPersonalFm,
     fmTrashCurrent: rustFmTrashCurrent,
     setSleepTimer: rustSetSleepTimer,
     playNextNetease,
+    playNextQq,
     enqueueNetease,
+    enqueueQq,
     removeFromQueue: rustRemoveFromQueue,
     clearQueue: rustClearQueue,
     playRustIndex: rustPlayIndex,

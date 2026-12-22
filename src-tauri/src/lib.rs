@@ -3,9 +3,11 @@ mod error;
 mod game_guard;
 mod media_controls;
 mod netease;
+mod qq;
 mod shortcuts;
 mod shutdown;
 mod state;
+mod storage;
 mod tray;
 mod updater;
 mod wallpaper;
@@ -16,18 +18,46 @@ use audio::{extract_local_track_cover_data_url, list_output_devices, AudioOutput
 use error::AppError;
 use game_guard::{AppSettings, GameGuard, PlatformInfo};
 use media_controls::SystemMediaBridge;
-use netease::cache::{
-    clear_audio_cache as clear_cache_files, get_cache_stats as read_cache_stats, CacheStats,
-};
 use netease::{
     ListenTogetherManager, ListenTogetherState, LyricLineDto, NeteaseAlbumCard, NeteaseAlbumDetail,
     NeteaseArtistDetail, NeteaseClient, NeteasePlaylist, NeteasePlaylistDetail, NeteaseSearchAll,
     NeteaseTrack, NeteaseUser, QrCheckStatus, QrKeyInfo, ScrobbleStatus,
 };
+use qq::{
+    QqAlbumCard, QqAlbumDetail, QqClient, QqPlaylist, QqPlaylistDetail, QqQrCheckStatus, QqQrInit,
+    QqSearchAll, QqTrack, QqUser,
+};
 use shutdown::ShutdownSignal;
 use state::{PlayMode, PlayerController, PlayerSnapshot, SleepTimerMode};
+use storage::audio_cache::{
+    clear_audio_cache as clear_cache_files, get_cache_stats as read_cache_stats, CacheStats,
+};
 use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
+
+fn current_netease_id(ctrl: &Arc<PlayerController>) -> i64 {
+    ctrl.snapshot()
+        .current_track
+        .and_then(|t| t.netease_id)
+        .unwrap_or(-1)
+}
+
+fn broadcast_lt_action(
+    lt: &Arc<ListenTogetherManager>,
+    ctrl: &Arc<PlayerController>,
+    cmd: &'static str,
+    former_id: i64,
+) {
+    if lt.is_active() {
+        lt.notify_local_play_action(ctrl, cmd, former_id);
+    }
+}
+
+fn broadcast_lt_queue_replaced(lt: &Arc<ListenTogetherManager>, ctrl: &Arc<PlayerController>) {
+    if lt.is_active() {
+        lt.notify_local_queue_replaced(ctrl);
+    }
+}
 
 // ---------- Core Player Commands ----------
 
@@ -52,10 +82,17 @@ fn play_netease_queue(
     let snap = ctrl
         .inner()
         .play_netease_queue(tracks, start_index, source_id);
-    if lt.is_active() {
-        lt.inner().notify_local_queue_replaced(ctrl.inner());
-    }
+    broadcast_lt_queue_replaced(lt.inner(), ctrl.inner());
     snap
+}
+
+#[tauri::command]
+fn play_qq_queue(
+    tracks: Vec<QqTrack>,
+    start_index: usize,
+    ctrl: State<'_, Arc<PlayerController>>,
+) -> PlayerSnapshot {
+    ctrl.inner().play_qq_queue(tracks, start_index)
 }
 
 #[tauri::command]
@@ -68,12 +105,22 @@ fn play_next_netease(
 }
 
 #[tauri::command]
+fn play_next_qq(track: QqTrack, ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
+    ctrl.inner().play_next_qq(track)
+}
+
+#[tauri::command]
 fn enqueue_netease(
     track: NeteaseTrack,
     source_id: Option<i64>,
     ctrl: State<'_, Arc<PlayerController>>,
 ) -> PlayerSnapshot {
     ctrl.inner().enqueue_netease(track, source_id)
+}
+
+#[tauri::command]
+fn enqueue_qq(track: QqTrack, ctrl: State<'_, Arc<PlayerController>>) -> PlayerSnapshot {
+    ctrl.inner().enqueue_qq(track)
 }
 
 #[tauri::command]
@@ -92,16 +139,9 @@ fn play_index(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
-    let former_id = ctrl
-        .snapshot()
-        .current_track
-        .and_then(|t| t.netease_id)
-        .unwrap_or(-1);
+    let former_id = current_netease_id(ctrl.inner());
     let snap = ctrl.inner().play_index(index, true);
-    if lt.is_active() {
-        lt.inner()
-            .notify_local_play_action(ctrl.inner(), "GOTO", former_id);
-    }
+    broadcast_lt_action(lt.inner(), ctrl.inner(), "GOTO", former_id);
     snap
 }
 
@@ -111,10 +151,8 @@ fn toggle_play(
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
     let snap = ctrl.inner().toggle_play();
-    if lt.is_active() {
-        let cmd = if snap.is_playing { "PLAY" } else { "PAUSE" };
-        lt.inner().notify_local_play_action(ctrl.inner(), cmd, -1);
-    }
+    let cmd = if snap.is_playing { "PLAY" } else { "PAUSE" };
+    broadcast_lt_action(lt.inner(), ctrl.inner(), cmd, -1);
     snap
 }
 
@@ -123,16 +161,9 @@ fn next_track(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
-    let former_id = ctrl
-        .snapshot()
-        .current_track
-        .and_then(|t| t.netease_id)
-        .unwrap_or(-1);
+    let former_id = current_netease_id(ctrl.inner());
     let snap = ctrl.inner().next_track();
-    if lt.is_active() {
-        lt.inner()
-            .notify_local_play_action(ctrl.inner(), "GOTO", former_id);
-    }
+    broadcast_lt_action(lt.inner(), ctrl.inner(), "GOTO", former_id);
     snap
 }
 
@@ -141,16 +172,9 @@ fn prev_track(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
-    let former_id = ctrl
-        .snapshot()
-        .current_track
-        .and_then(|t| t.netease_id)
-        .unwrap_or(-1);
+    let former_id = current_netease_id(ctrl.inner());
     let snap = ctrl.inner().prev_track();
-    if lt.is_active() {
-        lt.inner()
-            .notify_local_play_action(ctrl.inner(), "GOTO", former_id);
-    }
+    broadcast_lt_action(lt.inner(), ctrl.inner(), "GOTO", former_id);
     snap
 }
 
@@ -161,10 +185,7 @@ fn seek_track(
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
     let snap = ctrl.seek(seconds);
-    if lt.is_active() {
-        lt.inner()
-            .notify_local_play_action(ctrl.inner(), "SEEK", -1);
-    }
+    broadcast_lt_action(lt.inner(), ctrl.inner(), "SEEK", -1);
     snap
 }
 
@@ -208,9 +229,7 @@ fn play_personal_fm(
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
     let snap = ctrl.inner().play_personal_fm(tracks, start_index);
-    if lt.is_active() {
-        lt.inner().notify_local_queue_replaced(ctrl.inner());
-    }
+    broadcast_lt_queue_replaced(lt.inner(), ctrl.inner());
     snap
 }
 
@@ -250,6 +269,7 @@ fn save_app_settings(
     guard: State<'_, Arc<GameGuard>>,
     ctrl: State<'_, Arc<PlayerController>>,
     ncm: State<'_, Arc<NeteaseClient>>,
+    qq: State<'_, Arc<QqClient>>,
 ) -> Result<AppSettings, AppError> {
     let prev = guard.get_settings();
     if prev.shortcuts != settings.shortcuts {
@@ -259,8 +279,9 @@ fn save_app_settings(
 
     let prev_quality = ncm.preferred_quality();
     ncm.set_preferred_quality(&settings.audio_quality);
+    qq.set_preferred_quality(&settings.audio_quality);
     if prev_quality != ncm.preferred_quality() {
-        ctrl.invalidate_netease_queue_paths();
+        ctrl.invalidate_online_queue_paths();
     }
 
     if prev.audio_output_device != settings.audio_output_device {
@@ -297,8 +318,13 @@ fn get_platform_info(guard: State<'_, Arc<GameGuard>>) -> PlatformInfo {
 }
 
 #[tauri::command]
-fn take_startup_warnings(ncm: State<'_, Arc<NeteaseClient>>) -> Vec<String> {
-    ncm.take_startup_warnings()
+fn take_startup_warnings(
+    ncm: State<'_, Arc<NeteaseClient>>,
+    qq: State<'_, Arc<QqClient>>,
+) -> Vec<String> {
+    let mut warnings = ncm.take_startup_warnings();
+    warnings.extend(qq.take_startup_warnings());
+    warnings
 }
 
 #[tauri::command]
@@ -481,6 +507,87 @@ fn netease_scrobble_status(ncm: State<'_, Arc<NeteaseClient>>) -> ScrobbleStatus
     ncm.scrobble_status()
 }
 
+// ---------- QQ Music Native Commands ----------
+
+#[tauri::command]
+async fn qq_qr_init(qq: State<'_, Arc<QqClient>>) -> Result<QqQrInit, AppError> {
+    Ok(qq.init_qr_login().await?)
+}
+
+#[tauri::command]
+async fn qq_qr_check(
+    qr_key: String,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<QqQrCheckStatus, AppError> {
+    Ok(qq.check_qr_status(&qr_key).await?)
+}
+
+#[tauri::command]
+fn qq_account(qq: State<'_, Arc<QqClient>>) -> Option<QqUser> {
+    qq.get_account()
+}
+
+#[tauri::command]
+fn qq_logout(qq: State<'_, Arc<QqClient>>) {
+    qq.logout();
+}
+
+#[tauri::command]
+async fn qq_user_playlists(qq: State<'_, Arc<QqClient>>) -> Result<Vec<QqPlaylist>, AppError> {
+    Ok(qq.get_user_playlists().await?)
+}
+
+#[tauri::command]
+async fn qq_featured_playlists(
+    category: Option<String>,
+    limit: Option<i64>,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<Vec<QqPlaylist>, AppError> {
+    Ok(qq
+        .get_featured_playlists(category.as_deref(), limit.unwrap_or(12))
+        .await?)
+}
+
+#[tauri::command]
+async fn qq_playlist_detail(
+    dissid: i64,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<QqPlaylistDetail, AppError> {
+    Ok(qq.get_playlist_detail(dissid).await?)
+}
+
+#[tauri::command]
+async fn qq_subscribed_albums(qq: State<'_, Arc<QqClient>>) -> Result<Vec<QqAlbumCard>, AppError> {
+    Ok(qq.get_subscribed_albums().await?)
+}
+
+#[tauri::command]
+async fn qq_album_detail(
+    album_mid: String,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<QqAlbumDetail, AppError> {
+    Ok(qq.get_album_detail(&album_mid).await?)
+}
+
+#[tauri::command]
+async fn qq_search_all(
+    keywords: String,
+    limit: Option<i64>,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<QqSearchAll, AppError> {
+    Ok(qq.search_all(&keywords, limit.unwrap_or(25)).await?)
+}
+
+#[tauri::command]
+async fn qq_lyric(
+    song_id: i64,
+    song_mid: String,
+    title: String,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<Vec<LyricLineDto>, AppError> {
+    Ok(qq.get_lyric(song_id, &song_mid, &title).await?)
+}
+
 // ---------- NetEase Listen Together (一起听) Commands ----------
 
 #[tauri::command]
@@ -577,13 +684,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
-            let _ = netease::cache::sweep_stale_part_files();
+            let _ = storage::audio_cache::sweep_stale_part_files();
             let shutdown = ShutdownSignal::new();
             let netease =
                 Arc::new(NeteaseClient::new().map_err(|e| std::io::Error::other(e.to_string()))?);
+            let qq = Arc::new(QqClient::new().map_err(|e| std::io::Error::other(e.to_string()))?);
             let guard = GameGuard::start(app.handle().clone(), shutdown.clone());
             let initial_settings = guard.get_settings();
             netease.set_preferred_quality(&initial_settings.audio_quality);
+            qq.set_preferred_quality(&initial_settings.audio_quality);
 
             let media_controls = SystemMediaBridge::start(
                 app.handle().clone(),
@@ -592,6 +701,7 @@ pub fn run() {
             let controller = PlayerController::new(
                 app.handle().clone(),
                 Arc::clone(&netease),
+                Arc::clone(&qq),
                 media_controls,
                 shutdown,
                 initial_settings.persist_playback_state,
@@ -604,6 +714,7 @@ pub fn run() {
                 ListenTogetherManager::new(app.handle().clone(), Arc::clone(&netease));
 
             app.manage(netease);
+            app.manage(qq);
             app.manage(Arc::clone(&controller));
             app.manage(listen_together);
             app.manage(guard);
@@ -625,13 +736,16 @@ pub fn run() {
             get_player_state,
             add_local_files,
             play_netease_queue,
+            play_qq_queue,
             play_personal_fm,
             fm_trash_current,
             set_sleep_timer,
             list_audio_output_devices,
             get_local_track_cover,
             play_next_netease,
+            play_next_qq,
             enqueue_netease,
+            enqueue_qq,
             remove_from_queue,
             clear_persisted_playback_state,
             play_index,
@@ -676,6 +790,17 @@ pub fn run() {
             netease_lyric,
             netease_user_record,
             netease_scrobble_status,
+            qq_qr_init,
+            qq_qr_check,
+            qq_account,
+            qq_logout,
+            qq_user_playlists,
+            qq_featured_playlists,
+            qq_playlist_detail,
+            qq_subscribed_albums,
+            qq_album_detail,
+            qq_search_all,
+            qq_lyric,
             listen_together_state,
             listen_together_create,
             listen_together_join,

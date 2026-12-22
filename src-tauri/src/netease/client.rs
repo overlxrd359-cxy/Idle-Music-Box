@@ -8,15 +8,18 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::cache::{ensure_cached_audio, sanitize_quality_key};
 use super::crypto::{eapi_decrypt, eapi_encrypt, weapi_encrypt};
 use super::models::*;
 use super::parser::{
     check_weapi_business_code, ensure_https, parse_album_card, parse_artist_card,
     parse_bilingual_lrc, parse_playlist, parse_track,
 };
-use super::session_store;
 use crate::error::AppError;
+use crate::storage::audio_cache::{ensure_cached_audio_namespaced, sanitize_quality_key};
+use crate::storage::session::{self as session_store, SessionLoadOutcome, SessionStorageMode};
+
+const NCM_SESSION_ENC_FILE: &str = "netease_session.enc";
+const NCM_SESSION_LEGACY_FILE: &str = "netease_session.json";
 
 const NCM_BASE: &str = "https://music.163.com";
 const NCM_EAPI_BASE: &str = "https://interface.music.163.com";
@@ -45,10 +48,13 @@ impl NeteaseClient {
             .build()?;
 
         let mut startup_warnings = Vec::new();
-        let mut persisted = match session_store::load_session::<PersistedSession>() {
-            Ok(session_store::SessionLoadOutcome::Loaded(loaded)) => loaded,
-            Ok(session_store::SessionLoadOutcome::Empty) => PersistedSession::default(),
-            Ok(session_store::SessionLoadOutcome::LegacyKeychainCleared) => {
+        let mut persisted = match session_store::load_named_session::<PersistedSession>(
+            NCM_SESSION_ENC_FILE,
+            Some(NCM_SESSION_LEGACY_FILE),
+        ) {
+            Ok(SessionLoadOutcome::Loaded(loaded)) => loaded,
+            Ok(SessionLoadOutcome::Empty) => PersistedSession::default(),
+            Ok(SessionLoadOutcome::LegacyKeychainCleared) => {
                 startup_warnings.push(
                     "本地会话存储已升级为免弹窗本机加密，请重新扫码登录一次（此后不再弹出钥匙串密码）"
                         .to_string(),
@@ -902,7 +908,15 @@ impl NeteaseClient {
 
     pub async fn resolve_and_cache_track(&self, track_id: i64) -> Result<(String, SongUrlInfo)> {
         let info = self.get_song_url(track_id).await?;
-        let local_path = ensure_cached_audio(&self.http, track_id, &info.level, &info.url).await?;
+        let local_path = ensure_cached_audio_namespaced(
+            &self.http,
+            "ncm",
+            &track_id.to_string(),
+            &info.level,
+            &info.url,
+            "https://music.163.com/",
+        )
+        .await?;
         Ok((local_path, info))
     }
 
@@ -954,6 +968,6 @@ impl NeteaseClient {
 
 // ---------- Helpers & Parsers ----------
 
-fn save_session(session: &PersistedSession) -> Result<session_store::SessionStorageMode> {
-    session_store::save_session(session)
+fn save_session(session: &PersistedSession) -> Result<SessionStorageMode> {
+    session_store::save_named_session(NCM_SESSION_ENC_FILE, Some(NCM_SESSION_LEGACY_FILE), session)
 }

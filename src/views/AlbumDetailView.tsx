@@ -1,10 +1,16 @@
-import { Heart, ListPlus, Play } from "lucide-react";
+import { Heart, ListEnd, ListPlus, Play, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
-import { isTauriEnv, type NeteaseAlbumDetailDto, neteaseApi } from "@/lib/tauri";
+import {
+  isTauriEnv,
+  type NeteaseAlbumDetailDto,
+  neteaseApi,
+  type QqAlbumDetailDto,
+  qqApi,
+} from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
@@ -22,7 +28,13 @@ function formatYear(ts: number): string {
   return new Date(ts).getFullYear().toString();
 }
 
-export function AlbumDetailView({ albumId }: { albumId: number }) {
+export function AlbumDetailView({
+  albumId,
+  qqAlbumMid,
+}: {
+  albumId?: number;
+  qqAlbumMid?: string;
+}) {
   const navigate = useAppStore((s) => s.navigate);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
@@ -30,9 +42,11 @@ export function AlbumDetailView({ albumId }: { albumId: number }) {
   const ncmLikedIds = useNeteaseStore((s) => s.likedTrackIds);
   const ncmToggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
 
-  const { currentTrack, playNeteaseTracks } = useUnifiedPlayback();
+  const { currentTrack, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
+    useUnifiedPlayback();
 
   const [detail, setDetail] = useState<NeteaseAlbumDetailDto | null>(null);
+  const [qqDetail, setQqDetail] = useState<QqAlbumDetailDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [expandDesc, setExpandDesc] = useState(false);
 
@@ -41,25 +55,185 @@ export function AlbumDetailView({ albumId }: { albumId: number }) {
       setLoading(false);
       return;
     }
-    let cancelled = false;
-    setLoading(true);
-    neteaseApi
-      .getAlbumDetail(albumId)
-      .then((res) => {
-        if (!cancelled) setDetail(res);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          showToast(parseAppError(err).message, "error", 3600);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [albumId, showToast]);
+    if (qqAlbumMid) {
+      let cancelled = false;
+      setLoading(true);
+      qqApi
+        .getAlbumDetail(qqAlbumMid)
+        .then((res) => {
+          if (!cancelled) setQqDetail(res);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            showToast(parseAppError(err).message, "error", 3600);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+    if (albumId) {
+      let cancelled = false;
+      setLoading(true);
+      neteaseApi
+        .getAlbumDetail(albumId)
+        .then((res) => {
+          if (!cancelled) setDetail(res);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            showToast(parseAppError(err).message, "error", 3600);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+    setLoading(false);
+  }, [albumId, qqAlbumMid, showToast]);
+
+  if (qqAlbumMid) {
+    if (loading && !qqDetail) {
+      return (
+        <div className="py-20 text-center text-sm text-white/50">正在加载 QQ 音乐专辑详情...</div>
+      );
+    }
+    if (!qqDetail) {
+      return <div className="py-20 text-center text-sm text-white/50">QQ 音乐专辑加载失败</div>;
+    }
+
+    const { album, description, tracks } = qqDetail;
+    return (
+      <div className="mx-auto max-w-[1200px] space-y-10 pb-14">
+        <div className="flex flex-col gap-8 sm:flex-row sm:items-end">
+          <div className="h-56 w-56 shrink-0">
+            <CoverArt
+              gradient={FALLBACK_GRAD}
+              coverUrl={album.coverUrl}
+              title={album.name}
+              size="lg"
+              rounded="rounded-2xl"
+              ambientShadow
+              className="h-full w-full"
+            />
+          </div>
+
+          <div className="flex flex-1 flex-col justify-between">
+            <div>
+              <p className="text-xs font-semibold tracking-widest text-emerald-300/90 uppercase">
+                QQ MUSIC ALBUM
+              </p>
+              <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white">
+                {album.name}
+              </h1>
+              <p className="mt-2.5 text-sm font-medium text-white/75">
+                Album by <span className="font-bold text-white">{album.artist}</span>
+                {album.publishDate && ` · ${album.publishDate.slice(0, 4)}`} · {tracks.length} 首歌
+              </p>
+
+              {description && (
+                <p
+                  onClick={() => setExpandDesc((v) => !v)}
+                  className={`mt-3 max-w-2xl cursor-pointer text-xs leading-relaxed text-white/55 ${
+                    expandDesc ? "" : "line-clamp-2"
+                  }`}
+                >
+                  {description}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-6 flex items-center gap-3">
+              <button
+                onClick={() => {
+                  if (tracks.length > 0) playQqTracks(tracks, 0);
+                }}
+                className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:scale-[1.02]"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                播放全部
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <ul className="space-y-1">
+          {tracks.map((tr, idx) => {
+            const active = currentTrack?.qqMid === tr.songMid;
+            return (
+              <li
+                key={tr.songMid}
+                onClick={() => playQqTracks(tracks, idx)}
+                className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
+                  active ? "bg-white/14" : "hover:bg-white/8"
+                }`}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                  <span className="w-6 text-right font-mono text-xs text-white/35">{idx + 1}</span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p
+                        className={`truncate text-[15px] font-semibold ${
+                          active ? "text-emerald-300" : "text-white"
+                        }`}
+                      >
+                        {tr.title}
+                      </p>
+                      <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white/65">
+                        {tr.qualityTag}
+                      </span>
+                      {tr.payPlay === 1 && (
+                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                          VIP
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-white/50">{tr.artist}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playNextQq(tr);
+                      showToast(`已插播下一首：${tr.title}`, "success");
+                    }}
+                    title="下一首播放"
+                    className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/10 hover:text-emerald-300"
+                  >
+                    <SkipForward className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      enqueueQq(tr);
+                      showToast(`已加入播放队列：${tr.title}`, "info");
+                    }}
+                    title="加入播放队列"
+                    className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/10 hover:text-white"
+                  >
+                    <ListEnd className="h-4 w-4" />
+                  </button>
+                  <span className="w-11 text-right font-mono text-xs text-white/45">
+                    {formatDuration(tr.durationSecs)}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  }
 
   if (loading && !detail) {
     return <div className="py-20 text-center text-sm text-white/50">正在加载专辑详情...</div>;

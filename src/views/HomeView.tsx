@@ -9,6 +9,7 @@ import { neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
+import { QqHomeView } from "@/views/QqHomeView";
 
 const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 const DEFAULT_PALETTE = {
@@ -24,6 +25,14 @@ function formatPlayCount(n: number): string {
 }
 
 export function HomeView() {
+  const activeProvider = useAppStore((s) => s.activeProvider);
+  if (activeProvider === "qq") {
+    return <QqHomeView />;
+  }
+  return <NeteaseHomeView />;
+}
+
+function NeteaseHomeView() {
   const navigate = useAppStore((s) => s.navigate);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
   const showToast = useToastStore((s) => s.showToast);

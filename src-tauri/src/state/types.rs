@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::audio::metadata::LocalTrackMetadata;
 use crate::netease::{NeteaseArtistBrief, NeteaseTrack, ScrobbleStatus};
+use crate::qq::QqTrack;
 use crate::state::sleep_timer::SleepTimerMode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -15,10 +16,21 @@ pub enum PlayMode {
     Shuffle,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TrackSource {
+    #[default]
+    Local,
+    Netease,
+    Qq,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrackItem {
     pub id: String,
+    #[serde(default)]
+    pub source: TrackSource,
     pub title: String,
     pub artist: String,
     pub artists: Vec<NeteaseArtistBrief>,
@@ -32,7 +44,30 @@ pub struct TrackItem {
     pub liked: bool,
     pub netease_id: Option<i64>,
     pub source_id: Option<i64>,
+    #[serde(default)]
+    pub qq_mid: Option<String>,
+    #[serde(default)]
+    pub qq_media_mid: Option<String>,
+    #[serde(default)]
+    pub qq_song_id: Option<i64>,
     pub is_trial: bool,
+}
+
+impl TrackItem {
+    /// Migrate legacy persisted v1.3.x items (which omitted `source`) into canonical `TrackSource`.
+    pub fn normalize_source(&mut self) {
+        if self.source == TrackSource::Local {
+            if self.netease_id.is_some() {
+                self.source = TrackSource::Netease;
+            } else if self.qq_mid.is_some() {
+                self.source = TrackSource::Qq;
+            }
+        }
+    }
+
+    pub fn is_online(&self) -> bool {
+        self.source != TrackSource::Local || self.netease_id.is_some() || self.qq_mid.is_some()
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -134,6 +169,7 @@ pub(crate) fn local_metadata_to_track_item(
                 .map(|d| d.as_millis())
                 .unwrap_or(0)
         ),
+        source: TrackSource::Local,
         title: meta.title,
         artist: meta.artist,
         artists: Vec::new(),
@@ -147,6 +183,9 @@ pub(crate) fn local_metadata_to_track_item(
         liked: false,
         netease_id: None,
         source_id: None,
+        qq_mid: None,
+        qq_media_mid: None,
+        qq_song_id: None,
         is_trial: false,
     }
 }
@@ -154,6 +193,7 @@ pub(crate) fn local_metadata_to_track_item(
 pub(crate) fn netease_to_track_item(t: NeteaseTrack, source_id: Option<i64>) -> TrackItem {
     TrackItem {
         id: format!("ncm-{}", t.id),
+        source: TrackSource::Netease,
         title: t.title,
         artist: t.artist,
         artists: t.artists,
@@ -167,6 +207,91 @@ pub(crate) fn netease_to_track_item(t: NeteaseTrack, source_id: Option<i64>) -> 
         liked: false,
         netease_id: Some(t.id),
         source_id,
+        qq_mid: None,
+        qq_media_mid: None,
+        qq_song_id: None,
         is_trial: false,
+    }
+}
+
+pub(crate) fn qq_to_track_item(t: QqTrack) -> TrackItem {
+    TrackItem {
+        id: format!("qq-{}", t.song_mid),
+        source: TrackSource::Qq,
+        title: t.title,
+        artist: t.artist,
+        artists: Vec::new(),
+        album: t.album,
+        album_id: 0,
+        cover_url: t.cover_url,
+        path: String::new(),
+        duration_secs: t.duration_secs,
+        sample_rate: 44100,
+        quality_tag: t.quality_tag,
+        liked: false,
+        netease_id: None,
+        source_id: None,
+        qq_mid: Some(t.song_mid),
+        qq_media_mid: Some(t.media_mid),
+        qq_song_id: Some(t.song_id),
+        is_trial: false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_v13_persisted_track_migrates_source_cleanly() {
+        let legacy_json = r#"{
+            "id": "ncm-186016",
+            "title": "晴天",
+            "artist": "周杰伦",
+            "artists": [],
+            "album": "叶惠美",
+            "albumId": 18905,
+            "coverUrl": "https://example.com/a.jpg",
+            "path": "",
+            "durationSecs": 269.0,
+            "sampleRate": 44100,
+            "qualityTag": "FLAC",
+            "liked": true,
+            "neteaseId": 186016,
+            "sourceId": 123,
+            "isTrial": false
+        }"#;
+        let mut item: TrackItem = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(item.source, TrackSource::Local);
+        item.normalize_source();
+        assert_eq!(item.source, TrackSource::Netease);
+        assert!(item.is_online());
+        assert_eq!(item.qq_mid, None);
+    }
+
+    #[test]
+    fn qq_track_converts_to_multi_source_track_item() {
+        let qq = QqTrack {
+            song_id: 97773,
+            song_mid: "0039MnYb0qxYhV".into(),
+            media_mid: "003Qui1q2u1Zho".into(),
+            title: "晴天".into(),
+            artist: "周杰伦".into(),
+            album: "叶惠美".into(),
+            album_mid: "000MkMni19ClKG".into(),
+            cover_url: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000MkMni19ClKG.jpg"
+                .into(),
+            duration_secs: 269.0,
+            pay_play: 1,
+            quality_tag: "FLAC".into(),
+        };
+        let item = qq_to_track_item(qq);
+        assert_eq!(item.id, "qq-0039MnYb0qxYhV");
+        assert_eq!(item.source, TrackSource::Qq);
+        assert!(item.is_online());
+        assert_eq!(item.netease_id, None);
+        assert_eq!(item.qq_mid.as_deref(), Some("0039MnYb0qxYhV"));
+        assert_eq!(item.qq_media_mid.as_deref(), Some("003Qui1q2u1Zho"));
+        assert_eq!(item.qq_song_id, Some(97773));
     }
 }

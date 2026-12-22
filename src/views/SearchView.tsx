@@ -1,10 +1,16 @@
-import { Heart, ListPlus, Play } from "lucide-react";
+import { Heart, ListEnd, ListPlus, Play, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
-import { isTauriEnv, type NeteaseSearchAllDto, neteaseApi } from "@/lib/tauri";
+import {
+  isTauriEnv,
+  type NeteaseSearchAllDto,
+  neteaseApi,
+  type QqSearchAllDto,
+  qqApi,
+} from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useToastStore } from "@/stores/useToastStore";
@@ -12,55 +18,121 @@ import { useToastStore } from "@/stores/useToastStore";
 const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
 
 type SearchTab = "all" | "songs" | "artists" | "albums" | "playlists";
+type SearchSource = "netease" | "qq";
 
 export function SearchView({ query }: { query: string }) {
   const navigate = useAppStore((s) => s.navigate);
+  const activeProvider = useAppStore((s) => s.activeProvider);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
   const showToast = useToastStore((s) => s.showToast);
   const ncmLikedIds = useNeteaseStore((s) => s.likedTrackIds);
   const ncmToggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
 
-  const { playNeteaseTracks, currentTrack } = useUnifiedPlayback();
+  const { playNeteaseTracks, playQqTracks, playNextQq, enqueueQq, currentTrack } =
+    useUnifiedPlayback();
 
+  const [source, setSource] = useState<SearchSource>(activeProvider);
   const [tab, setTab] = useState<SearchTab>("all");
   const [data, setData] = useState<NeteaseSearchAllDto | null>(null);
+  const [qqData, setQqData] = useState<QqSearchAllDto | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Follow topbar activeProvider switches immediately
+  useEffect(() => {
+    setSource(activeProvider);
+    setTab("all");
+  }, [activeProvider]);
 
   useEffect(() => {
     if (!isTauriEnv() || !query.trim()) return;
     let cancelled = false;
     setLoading(true);
-    neteaseApi
-      .searchAll(query)
-      .then((res) => {
-        if (!cancelled) setData(res);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          showToast(parseAppError(err).message, "error", 3600);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    if (source === "netease") {
+      neteaseApi
+        .searchAll(query)
+        .then((res) => {
+          if (!cancelled) setData(res);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            showToast(parseAppError(err).message, "error", 3600);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    } else {
+      qqApi
+        .searchAll(query, 25)
+        .then((res) => {
+          if (!cancelled) setQqData(res);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            showToast(parseAppError(err).message, "error", 3600);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }
     return () => {
       cancelled = true;
     };
-  }, [query, showToast]);
+  }, [query, source, showToast]);
 
-  const tabs: { key: SearchTab; label: string }[] = [
-    { key: "all", label: "综合" },
-    { key: "songs", label: `单曲 (${data?.songs.length ?? 0})` },
-    { key: "artists", label: `艺人 (${data?.artists.length ?? 0})` },
-    { key: "albums", label: `专辑 (${data?.albums.length ?? 0})` },
-    { key: "playlists", label: `歌单 (${data?.playlists.length ?? 0})` },
-  ];
+  const tabs: { key: SearchTab; label: string }[] =
+    source === "netease"
+      ? [
+          { key: "all", label: "综合" },
+          { key: "songs", label: `单曲 (${data?.songs.length ?? 0})` },
+          { key: "artists", label: `艺人 (${data?.artists.length ?? 0})` },
+          { key: "albums", label: `专辑 (${data?.albums.length ?? 0})` },
+          { key: "playlists", label: `歌单 (${data?.playlists.length ?? 0})` },
+        ]
+      : [
+          { key: "all", label: "综合" },
+          { key: "songs", label: `单曲 (${qqData?.songs.length ?? 0})` },
+          { key: "playlists", label: `歌单 (${qqData?.playlists.length ?? 0})` },
+        ];
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-9 pb-14">
       <div>
-        <h2 className="text-3xl font-extrabold tracking-tight text-white">搜索 “{query}”</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 className="text-3xl font-extrabold tracking-tight text-white">搜索 “{query}”</h2>
+          <div className="inline-flex rounded-xl bg-white/7 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setSource("netease");
+                setTab("all");
+              }}
+              className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                source === "netease"
+                  ? "bg-white/16 text-white shadow-sm"
+                  : "text-white/55 hover:text-white/90"
+              }`}
+            >
+              网易云音乐
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSource("qq");
+                setTab("all");
+              }}
+              className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                source === "qq"
+                  ? "bg-emerald-500/25 text-emerald-200 shadow-sm ring-1 ring-emerald-400/30"
+                  : "text-white/55 hover:text-white/90"
+              }`}
+            >
+              QQ 音乐
+            </button>
+          </div>
+        </div>
         <div className="mt-4 flex flex-wrap gap-2">
           {tabs.map((t) => (
             <button
@@ -78,7 +150,146 @@ export function SearchView({ query }: { query: string }) {
         </div>
       </div>
 
-      {loading && !data ? (
+      {source === "qq" ? (
+        loading && !qqData ? (
+          <p className="py-14 text-center text-sm text-white/50">正在搜索 QQ 音乐...</p>
+        ) : !qqData || (qqData.songs.length === 0 && qqData.playlists.length === 0) ? (
+          <p className="py-14 text-center text-sm text-white/50">QQ 音乐暂无匹配结果</p>
+        ) : (
+          <div className="space-y-11">
+            {(tab === "all" || tab === "songs") && qqData.songs.length > 0 && (
+              <section>
+                <h3 className="mb-4 text-xl font-extrabold text-white">QQ 音乐单曲</h3>
+                <ul className="space-y-1">
+                  {(tab === "all" ? qqData.songs.slice(0, 15) : qqData.songs).map((tr, idx) => {
+                    const active = currentTrack?.qqMid === tr.songMid;
+                    return (
+                      <li
+                        key={tr.songMid}
+                        onClick={() => playQqTracks(qqData.songs, idx)}
+                        className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
+                          active ? "bg-white/14" : "hover:bg-white/8"
+                        }`}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                          <CoverArt
+                            gradient={FALLBACK_GRAD}
+                            coverUrl={tr.coverUrl}
+                            title={tr.title}
+                            size="xs"
+                            rounded="rounded-lg"
+                            className="h-11 w-11 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p
+                                className={`truncate text-sm font-semibold ${
+                                  active ? "text-emerald-300" : "text-white"
+                                }`}
+                              >
+                                {tr.title}
+                              </p>
+                              <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white/65">
+                                {tr.qualityTag}
+                              </span>
+                              {tr.payPlay === 1 && (
+                                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                                  VIP
+                                </span>
+                              )}
+                            </div>
+                            <p className="truncate text-xs text-white/50">{tr.artist}</p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (tr.albumMid) {
+                              navigate({ name: "album", qqAlbumMid: tr.albumMid });
+                            }
+                          }}
+                          className="hidden w-52 cursor-pointer truncate text-left text-xs text-white/45 hover:text-white hover:underline md:block"
+                        >
+                          {tr.album}
+                        </button>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              playNextQq(tr);
+                              showToast(`已插播下一首：${tr.title}`, "success");
+                            }}
+                            title="下一首播放"
+                            className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/10 hover:text-emerald-300"
+                          >
+                            <SkipForward className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              enqueueQq(tr);
+                              showToast(`已加入播放队列：${tr.title}`, "info");
+                            }}
+                            title="加入播放队列"
+                            className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/10 hover:text-white"
+                          >
+                            <ListEnd className="h-4 w-4" />
+                          </button>
+                          <Play className="h-4 w-4 text-white/40" />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {(tab === "all" || tab === "playlists") && qqData.playlists.length > 0 && (
+              <section>
+                <h3 className="mb-4 text-xl font-extrabold text-white">QQ 音乐歌单</h3>
+                <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+                  {(tab === "all" ? qqData.playlists.slice(0, 5) : qqData.playlists).map((pl) => (
+                    <div
+                      key={pl.id}
+                      onClick={() =>
+                        navigate({
+                          name: "playlist",
+                          id: `qq-${pl.id}`,
+                          qqDissId: pl.id,
+                        })
+                      }
+                      className="group cursor-pointer"
+                    >
+                      <div className="relative aspect-square transition duration-300 group-hover:-translate-y-1">
+                        <CoverArt
+                          gradient={FALLBACK_GRAD}
+                          coverUrl={pl.coverUrl}
+                          title={pl.title}
+                          size="md"
+                          rounded="rounded-xl"
+                          ambientShadow
+                          className="h-full w-full"
+                        />
+                      </div>
+                      <p className="mt-3 line-clamp-2 text-sm font-semibold text-white/95">
+                        {pl.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-white/45">
+                        {pl.creator ? `by ${pl.creator}` : pl.subtitle}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )
+      ) : loading && !data ? (
         <p className="py-14 text-center text-sm text-white/50">正在搜索...</p>
       ) : !data ? (
         <p className="py-14 text-center text-sm text-white/50">暂无结果</p>

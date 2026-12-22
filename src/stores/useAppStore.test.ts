@@ -5,6 +5,8 @@ import { usePlayerStore } from "@/stores/usePlayerStore";
 describe("useAppStore", () => {
   beforeEach(() => {
     useAppStore.setState({
+      activeProvider: "netease",
+      activeProviderExplicit: false,
       history: [{ name: "home" }],
       historyIndex: 0,
       visualMode: "full",
@@ -68,6 +70,22 @@ describe("useAppStore", () => {
     // Navigating from mid-history truncates forward branch
     useAppStore.getState().navigate({ name: "albums" });
     expect(useAppStore.getState().canGoForward()).toBe(false);
+    expect(useAppStore.getState().currentRoute()).toEqual({ name: "albums" });
+  });
+
+  it("switches activeProvider and redirects NetEase-only routes back to home when switching to QQ", () => {
+    useAppStore.getState().navigate({ name: "daily" });
+    expect(useAppStore.getState().currentRoute()).toEqual({ name: "daily" });
+
+    useAppStore.getState().setActiveProvider("qq");
+    expect(useAppStore.getState().activeProvider).toBe("qq");
+    expect(useAppStore.getState().activeProviderExplicit).toBe(true);
+    expect(useAppStore.getState().currentRoute()).toEqual({ name: "home" });
+
+    // Shared routes (albums, library) stay in place when switching providers
+    useAppStore.getState().navigate({ name: "albums" });
+    useAppStore.getState().setActiveProvider("netease");
+    expect(useAppStore.getState().activeProvider).toBe("netease");
     expect(useAppStore.getState().currentRoute()).toEqual({ name: "albums" });
   });
 });

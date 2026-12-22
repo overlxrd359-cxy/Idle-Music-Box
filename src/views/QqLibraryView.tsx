@@ -1,0 +1,520 @@
+import { Disc3, FolderPlus, Heart, LayoutGrid, LogIn, Play, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { CoverArt } from "@/components/CoverArt";
+import { Coverflow3D } from "@/components/Coverflow3D";
+import { SourceBadge } from "@/components/SourceBadge";
+import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
+import { qqApi } from "@/lib/tauri";
+import { useAppStore } from "@/stores/useAppStore";
+import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useQqStore } from "@/stores/useQqStore";
+import { useToastStore } from "@/stores/useToastStore";
+
+const FALLBACK_GRAD = "linear-gradient(145deg, #0f2928 0%, #164e4a 55%, #0a1420 100%)";
+const DEFAULT_PALETTE = {
+  primary: "#34d399",
+  secondary: "#2dd4bf",
+  accent: "#38bdf8",
+};
+
+type QqLibraryTab = "playlists" | "collectedAlbums" | "albums" | "local";
+
+export function QqLibraryView() {
+  const navigate = useAppStore((s) => s.navigate);
+  const showToast = useToastStore((s) => s.showToast);
+  const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
+
+  const qqUser = useQqStore((s) => s.user);
+  const qqPlaylists = useQqStore((s) => s.userPlaylists);
+  const qqAlbums = useQqStore((s) => s.subscribedAlbums);
+  const qqLikedTracks = useQqStore((s) => s.likedTracks);
+  const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
+
+  const { rustQueue, playRustIndex, playQqTracks, pickLocalFiles, currentTrack } =
+    useUnifiedPlayback();
+
+  const [tab, setTab] = useState<QqLibraryTab>("playlists");
+  const [useCoverflow, setUseCoverflow] = useState(false);
+
+  const likedPlaylist = qqPlaylists.find((p) => p.isLiked) ?? qqPlaylists[0] ?? null;
+
+  const openQqLogin = () => {
+    setPreferredLoginTab("qq");
+    setLoginModalOpen(true);
+  };
+
+  const playQqPlaylist = async (dissid: number) => {
+    try {
+      const detail = await qqApi.getPlaylistDetail(dissid);
+      if (detail.tracks.length > 0) {
+        playQqTracks(detail.tracks, 0);
+      } else {
+        showToast("该 QQ 音乐歌单暂无可播放曲目", "info");
+      }
+    } catch (err) {
+      showToast(parseAppError(err).message, "error", 3600);
+    }
+  };
+
+  const playQqAlbum = async (albumMid: string) => {
+    try {
+      const detail = await qqApi.getAlbumDetail(albumMid);
+      if (detail.tracks.length > 0) {
+        playQqTracks(detail.tracks, 0);
+      } else {
+        showToast("该 QQ 音乐专辑暂无可播放曲目", "info");
+      }
+    } catch (err) {
+      showToast(parseAppError(err).message, "error", 3600);
+    }
+  };
+
+  const tabs: { key: QqLibraryTab; label: string }[] = [
+    {
+      key: "playlists",
+      label: `QQ 歌单${qqPlaylists.length > 0 ? ` (${qqPlaylists.length})` : ""}`,
+    },
+    {
+      key: "collectedAlbums",
+      label: `收藏专辑${qqAlbums.length > 0 ? ` (${qqAlbums.length})` : ""}`,
+    },
+    { key: "albums", label: "3D 封面流" },
+    { key: "local", label: `本地曲库 (${rustQueue.length})` },
+  ];
+
+  return (
+    <div className="mx-auto max-w-[1200px] space-y-11 pb-14">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          {qqUser?.avatarUrl && (
+            <img
+              src={qqUser.avatarUrl}
+              alt={qqUser.nickname}
+              className="h-11 w-11 rounded-full object-cover ring-2 ring-emerald-400/35"
+            />
+          )}
+          <h2 className="text-[32px] font-extrabold tracking-tight text-white">
+            {qqUser ? `${qqUser.nickname} 的音乐库` : "QQ 音乐库"}
+          </h2>
+          <span className="rounded-full bg-emerald-500/18 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
+            QQ 音乐
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {!qqUser && (
+            <button
+              onClick={openQqLogin}
+              className="flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/30"
+            >
+              <LogIn className="h-4 w-4" />
+              扫码登录 QQ 音乐
+            </button>
+          )}
+          <button
+            onClick={pickLocalFiles}
+            className="flex cursor-pointer items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/18"
+          >
+            <FolderPlus className="h-4 w-4 text-emerald-300" />
+            导入本地音频
+          </button>
+        </div>
+      </div>
+
+      {/* Top Section: QQ Liked Songs Hero + Quick 2x4 Track Grid */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div
+          onClick={() => {
+            if (likedPlaylist) {
+              navigate({
+                name: "playlist",
+                id: `qq-${likedPlaylist.id}`,
+                qqDissId: likedPlaylist.id,
+              });
+            } else if (!qqUser) {
+              openQqLogin();
+            }
+          }}
+          className="glass-hero group relative flex min-h-56 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-6 transition hover:brightness-110 lg:col-span-5"
+          style={{
+            background:
+              "linear-gradient(140deg, rgba(16, 94, 72, 0.48) 0%, rgba(18, 56, 78, 0.42) 55%, rgba(8, 12, 24, 0.62) 100%)",
+          }}
+        >
+          <div className="space-y-1.5 text-sm leading-relaxed text-white/75">
+            <p className="truncate font-medium">
+              {qqLikedTracks[0]
+                ? `${qqLikedTracks[0].title} — ${qqLikedTracks[0].artist}`
+                : "Emerald aurora drifting through the quiet night"}
+            </p>
+            <p className="truncate font-medium">
+              {qqLikedTracks[1]
+                ? `${qqLikedTracks[1].title} — ${qqLikedTracks[1].artist}`
+                : "Pure Rust streaming with zero friction"}
+            </p>
+            <p className="truncate font-medium">
+              {qqLikedTracks[2]
+                ? `${qqLikedTracks[2].title} — ${qqLikedTracks[2].artist}`
+                : "Your QQ Music favorites, always ready"}
+            </p>
+          </div>
+
+          <div className="mt-6 flex items-end justify-between">
+            <div>
+              <h3 className="text-2xl font-extrabold tracking-tight text-white">我喜欢的音乐</h3>
+              <p className="mt-1 text-xs font-medium text-emerald-200/75">
+                {qqUser
+                  ? `${likedPlaylist?.trackCount || qqLikedTracks.length} 首歌 · 已连接 QQ 音乐`
+                  : "扫码登录 QQ 音乐后同步你的我喜欢收藏"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (qqLikedTracks.length > 0) {
+                  playQqTracks(qqLikedTracks, 0);
+                } else if (likedPlaylist) {
+                  void playQqPlaylist(likedPlaylist.id);
+                } else {
+                  openQqLogin();
+                }
+              }}
+              className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 shadow-lg transition group-hover:scale-105"
+            >
+              <Play className="ml-0.5 h-5 w-5 fill-current" />
+            </button>
+          </div>
+        </div>
+
+        {/* Right: Quick 2x4 QQ Liked Track Grid */}
+        <div className="grid grid-cols-1 content-start gap-1.5 sm:grid-cols-2 lg:col-span-7">
+          {qqLikedTracks.length > 0 ? (
+            qqLikedTracks.slice(0, 8).map((track, idx) => {
+              const active = currentTrack?.qqMid === track.songMid;
+              return (
+                <div
+                  key={track.songMid}
+                  onClick={() => playQqTracks(qqLikedTracks, idx)}
+                  className={`group flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition ${
+                    active ? "bg-white/14" : "hover:bg-white/8"
+                  }`}
+                >
+                  <div className="relative h-11 w-11 shrink-0">
+                    <CoverArt
+                      gradient={FALLBACK_GRAD}
+                      coverUrl={track.coverUrl}
+                      title={track.title}
+                      size="xs"
+                      rounded="rounded-lg"
+                      className="h-full w-full"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/35 opacity-0 transition group-hover:opacity-100">
+                      <Play className="ml-0.5 h-4 w-4 fill-white text-white" />
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`truncate text-sm font-semibold ${
+                        active ? "text-emerald-300" : "text-white/95"
+                      }`}
+                    >
+                      {track.title}
+                    </p>
+                    <p className="truncate text-xs text-white/45">{track.artist}</p>
+                  </div>
+                  <Heart className="h-3.5 w-3.5 shrink-0 fill-emerald-400 text-emerald-400" />
+                </div>
+              );
+            })
+          ) : (
+            <div className="col-span-full flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-14 text-center">
+              <p className="text-sm font-medium text-white/75">
+                {qqUser
+                  ? "暂未检测到「我喜欢」曲目，可先通过搜索栏畅听 QQ 音乐曲库"
+                  : "登录 QQ 音乐后在此展示你的「我喜欢」红心速览"}
+              </p>
+              <div className="flex items-center gap-2">
+                {!qqUser && (
+                  <button
+                    onClick={openQqLogin}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-300"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    扫码登录 QQ 音乐
+                  </button>
+                )}
+                <button
+                  onClick={pickLocalFiles}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/12 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  导入本地音乐
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Tabs + Grid / Coverflow / Local Queue */}
+      <section>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/8 pb-3">
+          <div className="flex items-center gap-2">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-sm font-bold transition ${
+                  tab === t.key
+                    ? "bg-white/12 text-white"
+                    : "text-white/50 hover:bg-white/6 hover:text-white/85"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "playlists" && qqPlaylists.length > 0 && (
+            <button
+              onClick={() => setUseCoverflow((v) => !v)}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                useCoverflow
+                  ? "bg-white/15 text-white"
+                  : "text-white/60 hover:bg-white/8 hover:text-white"
+              }`}
+            >
+              {useCoverflow ? (
+                <>
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  网格视图
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+                  3D Coverflow
+                </>
+              )}
+            </button>
+          )}
+        </div>
+
+        {tab === "playlists" &&
+          (qqPlaylists.length > 0 ? (
+            useCoverflow ? (
+              <Coverflow3D
+                items={qqPlaylists.map((pl) => ({
+                  id: String(pl.id),
+                  title: pl.title,
+                  subtitle: pl.creator || "QQ 音乐",
+                  coverUrl: pl.coverUrl,
+                  coverGradient: FALLBACK_GRAD,
+                  palette: DEFAULT_PALETTE,
+                  meta: `${pl.trackCount} 首`,
+                }))}
+                onPlayItem={(item) => void playQqPlaylist(Number(item.id))}
+                onOpenItem={(item) =>
+                  navigate({
+                    name: "playlist",
+                    id: `qq-${item.id}`,
+                    qqDissId: Number(item.id),
+                  })
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+                {qqPlaylists.map((pl) => (
+                  <div
+                    key={pl.id}
+                    onClick={() =>
+                      navigate({
+                        name: "playlist",
+                        id: `qq-${pl.id}`,
+                        qqDissId: pl.id,
+                      })
+                    }
+                    className="group cursor-pointer"
+                  >
+                    <div className="relative aspect-square transition duration-300 group-hover:-translate-y-1">
+                      <CoverArt
+                        gradient={FALLBACK_GRAD}
+                        coverUrl={pl.coverUrl}
+                        title={pl.title}
+                        size="md"
+                        rounded="rounded-xl"
+                        ambientShadow
+                        className="h-full w-full"
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void playQqPlaylist(pl.id);
+                        }}
+                        className="absolute right-2.5 bottom-2.5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-emerald-400 text-slate-950 opacity-0 shadow-lg transition group-hover:opacity-100 hover:scale-105"
+                      >
+                        <Play className="ml-0.5 h-4 w-4 fill-current" />
+                      </button>
+                    </div>
+                    <p className="mt-3 truncate text-sm font-semibold text-white/95">
+                      {pl.isLiked ? `♥ ${pl.title}` : pl.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-white/45">
+                      {pl.trackCount > 0 ? `${pl.trackCount} 首 · ` : ""}
+                      {pl.creator || "QQ 音乐"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-14 text-center">
+              <p className="text-sm font-medium text-white/70">
+                {qqUser
+                  ? "暂未获取到你的 QQ 音乐歌单"
+                  : "扫码登录 QQ 音乐后，这里将同步你的我喜欢与自建歌单"}
+              </p>
+              {!qqUser && (
+                <button
+                  onClick={openQqLogin}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-300"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  扫码登录 QQ 音乐
+                </button>
+              )}
+            </div>
+          ))}
+
+        {tab === "collectedAlbums" &&
+          (qqAlbums.length > 0 ? (
+            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+              {qqAlbums.map((al) => (
+                <div
+                  key={al.albumMid}
+                  onClick={() => navigate({ name: "album", qqAlbumMid: al.albumMid })}
+                  className="group cursor-pointer"
+                >
+                  <div className="relative aspect-square transition duration-300 group-hover:-translate-y-1">
+                    <CoverArt
+                      gradient={FALLBACK_GRAD}
+                      coverUrl={al.coverUrl}
+                      title={al.name}
+                      size="md"
+                      rounded="rounded-xl"
+                      ambientShadow
+                      className="h-full w-full"
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void playQqAlbum(al.albumMid);
+                      }}
+                      className="absolute right-2.5 bottom-2.5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-emerald-400 text-slate-950 opacity-0 shadow-lg transition group-hover:opacity-100 hover:scale-105"
+                    >
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
+                    </button>
+                  </div>
+                  <p className="mt-3 truncate text-sm font-semibold text-white/95">{al.name}</p>
+                  <p className="mt-0.5 truncate text-xs text-white/45">
+                    {al.artist}
+                    {al.publishDate ? ` · ${al.publishDate.slice(0, 4)}` : ""}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-14 text-center">
+              <p className="text-sm font-medium text-white/70">
+                {qqUser
+                  ? "暂未检测到你收藏的 QQ 音乐专辑"
+                  : "扫码登录 QQ 音乐后，这里将同步你收藏的专辑"}
+              </p>
+              {!qqUser && (
+                <button
+                  onClick={openQqLogin}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-300"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  扫码登录 QQ 音乐
+                </button>
+              )}
+            </div>
+          ))}
+
+        {tab === "albums" &&
+          (qqPlaylists.length > 0 ? (
+            <div className="py-2">
+              <Coverflow3D
+                items={qqPlaylists.map((pl) => ({
+                  id: String(pl.id),
+                  title: pl.title,
+                  subtitle: pl.creator || "QQ 音乐",
+                  coverUrl: pl.coverUrl,
+                  coverGradient: FALLBACK_GRAD,
+                  palette: DEFAULT_PALETTE,
+                  meta: `${pl.trackCount} 首`,
+                }))}
+                onPlayItem={(item) => void playQqPlaylist(Number(item.id))}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-14 text-center">
+              <p className="text-sm font-medium text-white/70">
+                登录 QQ 音乐后即可用 3D Coverflow 浏览你的个人歌单
+              </p>
+            </div>
+          ))}
+
+        {tab === "local" &&
+          (rustQueue.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/4 py-14 text-center">
+              <Disc3 className="h-10 w-10 text-white/25" />
+              <p className="text-sm font-medium text-white/70">当前尚未导入本地音频</p>
+              <button
+                onClick={pickLocalFiles}
+                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-white/90"
+              >
+                <FolderPlus className="h-3.5 w-3.5" />
+                选择本地音频文件
+              </button>
+            </div>
+          ) : (
+            <ul className="space-y-1">
+              {rustQueue.map((item, idx) => (
+                <li
+                  key={`${item.id}-${idx}`}
+                  onClick={() => void playRustIndex(idx)}
+                  className="group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition hover:bg-white/8"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="w-6 text-right font-mono text-xs text-white/35">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-semibold text-white">{item.title}</p>
+                        <SourceBadge
+                          source={item.source}
+                          neteaseId={item.neteaseId}
+                          qqMid={item.qqMid}
+                        />
+                      </div>
+                      <p className="truncate text-xs text-white/45">{item.artist}</p>
+                    </div>
+                  </div>
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                    {item.qualityTag}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ))}
+      </section>
+    </div>
+  );
+}

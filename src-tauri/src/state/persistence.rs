@@ -1,17 +1,12 @@
 use std::fs;
 use std::path::PathBuf;
 
-use crate::netease::session_store::write_atomic_private;
+use crate::storage::fs::{app_data_dir, write_atomic_private};
 
 use super::types::PersistedPlaybackState;
 
 pub(crate) fn playback_state_path() -> PathBuf {
-    let base = dirs::data_local_dir().unwrap_or_else(std::env::temp_dir);
-    let dir = base.join("idle-music-box");
-    if let Err(e) = fs::create_dir_all(&dir) {
-        log::warn!("Failed to create playback state dir: {e}");
-    }
-    dir.join("playback_state.json")
+    app_data_dir().join("playback_state.json")
 }
 
 pub(crate) fn load_persisted_state() -> anyhow::Result<PersistedPlaybackState> {

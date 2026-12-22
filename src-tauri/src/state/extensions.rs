@@ -6,8 +6,9 @@ use tauri::{Emitter, Manager};
 use crate::audio::AudioCommand;
 use crate::media_controls::NowPlayingMeta;
 use crate::netease::NeteaseTrack;
+use crate::qq::QqTrack;
 use crate::state::sleep_timer::{SleepTimerMode, SleepTimerTickAction};
-use crate::state::types::netease_to_track_item;
+use crate::state::types::{netease_to_track_item, qq_to_track_item, TrackItem};
 use crate::state::{PlayerController, PlayerSnapshot};
 
 impl PlayerController {
@@ -230,13 +231,63 @@ impl PlayerController {
         self.media_controls.shutdown();
     }
 
+    /// Replace queue with QQ Music tracks and start playing `start_index`.
+    pub fn play_qq_queue(
+        self: &Arc<Self>,
+        tracks: Vec<QqTrack>,
+        start_index: usize,
+    ) -> PlayerSnapshot {
+        self.flush_listen_session();
+
+        let items: Vec<TrackItem> = tracks.into_iter().map(qq_to_track_item).collect();
+        if items.is_empty() {
+            return self.snapshot();
+        }
+
+        let safe_idx = start_index.min(items.len() - 1);
+        {
+            let mut st = self.state.lock();
+            st.queue = items;
+            st.current_index = Some(safe_idx);
+            st.resume_position_secs = None;
+            st.consecutive_resolve_failures = 0;
+            st.is_personal_fm = false;
+            st.fm_refill_in_flight = false;
+        }
+
+        self.mark_dirty();
+        self.play_index(safe_idx, true)
+    }
+
     /// Insert a NetEase track right after the currently playing track (or play immediately if idle).
     pub fn play_next_netease(
         self: &Arc<Self>,
         track: NeteaseTrack,
         source_id: Option<i64>,
     ) -> PlayerSnapshot {
-        let item = netease_to_track_item(track, source_id);
+        self.insert_play_next_item(netease_to_track_item(track, source_id))
+    }
+
+    /// Insert a QQ Music track right after the currently playing track (or play immediately if idle).
+    pub fn play_next_qq(self: &Arc<Self>, track: QqTrack) -> PlayerSnapshot {
+        self.insert_play_next_item(qq_to_track_item(track))
+    }
+
+    /// Append a NetEase track to the end of the queue (or play immediately if idle).
+    pub fn enqueue_netease(
+        self: &Arc<Self>,
+        track: NeteaseTrack,
+        source_id: Option<i64>,
+    ) -> PlayerSnapshot {
+        self.enqueue_item(netease_to_track_item(track, source_id))
+    }
+
+    /// Append a QQ Music track to the end of the queue (or play immediately if idle).
+    pub fn enqueue_qq(self: &Arc<Self>, track: QqTrack) -> PlayerSnapshot {
+        self.enqueue_item(qq_to_track_item(track))
+    }
+
+    fn insert_play_next_item(self: &Arc<Self>, item: TrackItem) -> PlayerSnapshot {
         let play_immediately = {
             let mut st = self.state.lock();
             if st.queue.is_empty() || st.current_index.is_none() {
@@ -275,13 +326,7 @@ impl PlayerController {
         }
     }
 
-    /// Append a NetEase track to the end of the queue (or play immediately if idle).
-    pub fn enqueue_netease(
-        self: &Arc<Self>,
-        track: NeteaseTrack,
-        source_id: Option<i64>,
-    ) -> PlayerSnapshot {
-        let item = netease_to_track_item(track, source_id);
+    fn enqueue_item(self: &Arc<Self>, item: TrackItem) -> PlayerSnapshot {
         let play_immediately = {
             let mut st = self.state.lock();
             if st.queue.is_empty() || st.current_index.is_none() {

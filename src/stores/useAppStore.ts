@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { NeteaseTrackDto } from "@/lib/tauri";
 import type {
+  ActiveProvider,
   AppRoute,
   AudioQualityLevel,
   AuroraPalette,
@@ -8,6 +9,32 @@ import type {
   ThemePreset,
   VisualMode,
 } from "@/types/music";
+
+const ACTIVE_PROVIDER_KEY = "idle_active_provider";
+
+function readStoredProvider(): { provider: ActiveProvider; explicit: boolean } {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(ACTIVE_PROVIDER_KEY);
+      if (raw === "netease" || raw === "qq") {
+        return { provider: raw, explicit: true };
+      }
+    }
+  } catch {
+    // ignore storage access errors in headless/test environments
+  }
+  return { provider: "netease", explicit: false };
+}
+
+function writeStoredProvider(provider: ActiveProvider) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(ACTIVE_PROVIDER_KEY, provider);
+    }
+  } catch {
+    // ignore storage access errors
+  }
+}
 
 export interface TrackContextMenuState {
   x: number;
@@ -25,6 +52,11 @@ const DEFAULT_AURORA: AuroraPalette = {
 };
 
 interface AppStore {
+  // Active music source workspace ("netease" | "qq"); playback queue always stays cross-platform
+  activeProvider: ActiveProvider;
+  activeProviderExplicit: boolean;
+  setActiveProvider: (provider: ActiveProvider, explicit?: boolean) => void;
+
   // Navigation history
   history: AppRoute[];
   historyIndex: number;
@@ -76,8 +108,37 @@ interface AppStore {
 }
 
 const VISUAL_ORDER: VisualMode[] = ["full", "balanced", "lite"];
+const INITIAL_PROVIDER = readStoredProvider();
+const NETEASE_ONLY_ROUTES = new Set<AppRoute["name"]>(["daily", "artist"]);
 
 export const useAppStore = create<AppStore>((set, get) => ({
+  activeProvider: INITIAL_PROVIDER.provider,
+  activeProviderExplicit: INITIAL_PROVIDER.explicit,
+  setActiveProvider: (provider, explicit = true) => {
+    if (explicit) {
+      writeStoredProvider(provider);
+    }
+    set((s) => {
+      const curRoute = s.history[s.historyIndex];
+      const shouldRedirectHome =
+        provider === "qq" && curRoute && NETEASE_ONLY_ROUTES.has(curRoute.name);
+      if (!shouldRedirectHome) {
+        return {
+          activeProvider: provider,
+          activeProviderExplicit: explicit ? true : s.activeProviderExplicit,
+        };
+      }
+      const nextHistory = s.history.slice(0, s.historyIndex + 1);
+      nextHistory.push({ name: "home" });
+      return {
+        activeProvider: provider,
+        activeProviderExplicit: explicit ? true : s.activeProviderExplicit,
+        history: nextHistory,
+        historyIndex: nextHistory.length - 1,
+      };
+    });
+  },
+
   history: [{ name: "home" }],
   historyIndex: 0,
   currentRoute: () => {

@@ -1,5 +1,7 @@
 export type PlayMode = "sequence" | "repeatAll" | "repeatOne" | "shuffle";
 
+export type TrackSource = "local" | "netease" | "qq";
+
 export type SleepTimerMode = "off" | "countdown" | "afterTrack";
 
 export interface AudioOutputDeviceDto {
@@ -28,6 +30,7 @@ export interface ArtistBriefDto {
 
 export interface TrackItem {
   id: string;
+  source?: TrackSource;
   title: string;
   artist: string;
   artists: ArtistBriefDto[];
@@ -41,6 +44,9 @@ export interface TrackItem {
   liked: boolean;
   neteaseId: number | null;
   sourceId: number | null;
+  qqMid?: string | null;
+  qqMediaMid?: string | null;
+  qqSongId?: number | null;
   isTrial: boolean;
 }
 

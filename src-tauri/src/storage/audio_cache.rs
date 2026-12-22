@@ -49,8 +49,16 @@ fn track_download_lock(cache_key: &str) -> Arc<tokio::sync::Mutex<()>> {
 
 /// Update a cached file's modification timestamp on read hits so pruning implements true LRU.
 fn touch_mtime(path: &Path) {
-    if let Ok(file) = fs::OpenOptions::new().write(true).open(path) {
-        let _ = file.set_modified(SystemTime::now());
+    match fs::OpenOptions::new().write(true).open(path) {
+        Ok(file) => {
+            if let Err(e) = file.set_modified(SystemTime::now()) {
+                log::warn!("Failed to touch audio cache mtime {}: {e}", path.display());
+            }
+        }
+        Err(e) => log::warn!(
+            "Failed to open audio cache for mtime update {}: {e}",
+            path.display()
+        ),
     }
 }
 
@@ -145,15 +153,27 @@ pub fn sanitize_quality_key(quality: &str) -> &'static str {
     }
 }
 
-/// Stream an online audio URL in fixed 64 KB chunks directly to disk so even 100 MB+
-/// lossless FLAC / Hi-Res tracks never spike RAM while still enabling instant Seek,
-/// Gapless, and Crossfade in `symphonia`.
-pub async fn ensure_cached_audio(
-    client: &Client,
-    track_id: i64,
+/// Restrict cache filename segments to safe ASCII characters to prevent path traversal.
+pub fn sanitize_cache_key_segment(raw: &str) -> String {
+    let sanitized: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(64)
+        .collect();
+    if sanitized.is_empty() {
+        "unknown".to_string()
+    } else {
+        sanitized
+    }
+}
+
+/// Build the canonical cache file name (`{namespace}_{track_key}_{quality}.{ext}`).
+pub fn build_cache_filename(
+    namespace: &str,
+    track_key: &str,
     quality_level: &str,
     url: &str,
-) -> Result<String> {
+) -> String {
     let ext = url
         .split('?')
         .next()
@@ -166,8 +186,24 @@ pub async fn ensure_cached_audio(
         })
         .unwrap_or("mp3");
 
+    let ns = sanitize_cache_key_segment(namespace);
+    let tk = sanitize_cache_key_segment(track_key);
     let q_key = sanitize_quality_key(quality_level);
-    let cache_key = format!("ncm_{track_id}_{q_key}.{ext}");
+    format!("{ns}_{tk}_{q_key}.{ext}")
+}
+
+/// Stream an online audio URL in fixed 64 KB chunks directly to disk so even 100 MB+
+/// lossless FLAC / Hi-Res tracks never spike RAM while still enabling instant Seek,
+/// Gapless, and Crossfade in `symphonia`.
+pub async fn ensure_cached_audio_namespaced(
+    client: &Client,
+    namespace: &str,
+    track_key: &str,
+    quality_level: &str,
+    url: &str,
+    referer: &str,
+) -> Result<String> {
+    let cache_key = build_cache_filename(namespace, track_key, quality_level, url);
     let dir = cache_dir();
     let target = dir.join(&cache_key);
 
@@ -187,10 +223,10 @@ pub async fn ensure_cached_audio(
 
     let mut resp = client
         .get(url)
-        .header("Referer", "https://music.163.com/")
+        .header("Referer", referer)
         .send()
         .await
-        .with_context(|| format!("Failed to fetch audio stream for track {track_id}"))?;
+        .with_context(|| format!("Failed to fetch audio stream for {namespace}:{track_key}"))?;
 
     if !resp.status().is_success() {
         return Err(AppError::Network(format!(
@@ -202,7 +238,7 @@ pub async fn ensure_cached_audio(
 
     let pid = std::process::id();
     let seq = PART_SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = dir.join(format!("ncm_{track_id}_{q_key}.{ext}.{pid}.{seq}.part"));
+    let tmp = dir.join(format!("{cache_key}.{pid}.{seq}.part"));
 
     let stream_res = async {
         let file = fs::File::create(&tmp)?;
@@ -210,6 +246,11 @@ pub async fn ensure_cached_audio(
         let mut total_written: u64 = 0;
 
         while let Some(chunk) = resp.chunk().await? {
+            if total_written == 0 && looks_like_error_document(&chunk) {
+                anyhow::bail!(
+                    "Upstream audio CDN returned HTML/JSON error instead of audio stream"
+                );
+            }
             total_written = total_written.saturating_add(chunk.len() as u64);
             if total_written > MAX_SINGLE_FILE_BYTES {
                 anyhow::bail!("Audio stream exceeds {MAX_SINGLE_FILE_BYTES} byte safety cap");
@@ -250,6 +291,19 @@ pub async fn ensure_cached_audio(
     }
 
     finalize_cache_write(dir, target)
+}
+
+fn looks_like_error_document(chunk: &[u8]) -> bool {
+    let trimmed = chunk
+        .iter()
+        .copied()
+        .skip_while(|b| b.is_ascii_whitespace())
+        .take(16)
+        .collect::<Vec<_>>();
+    trimmed.starts_with(b"<!DOCTYPE")
+        || trimmed.starts_with(b"<html")
+        || trimmed.starts_with(b"<HTML")
+        || trimmed.starts_with(b"{\"code\":")
 }
 
 fn finalize_cache_write(dir: PathBuf, target: PathBuf) -> Result<String> {
@@ -363,14 +417,14 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn true_lru_evicts_least_recently_used_and_preserves_touched_and_part_files() {
+    fn true_lru_evicts_least_recently_used_across_providers_and_preserves_part_files() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
 
         let file_a = dir.join("ncm_1_exhigh.mp3");
-        let file_b = dir.join("ncm_2_lossless.flac");
+        let file_b = dir.join("qq_002f6kjO3yqwfd_lossless.flac");
         let file_c = dir.join("ncm_3_hires.flac");
-        let in_flight = dir.join("ncm_4_hires.flac.123.0.part");
+        let in_flight = dir.join("qq_0039MnYb0qxYhV_exhigh.mp3.123.0.part");
 
         let payload = vec![7u8; 400];
         fs::write(&file_a, &payload).unwrap();
@@ -419,6 +473,23 @@ mod tests {
     }
 
     #[test]
+    fn build_cache_filename_preserves_ncm_compat_and_sanitizes_qq_mid() {
+        assert_eq!(
+            build_cache_filename("ncm", "186016", "exhigh", "https://cdn/1.mp3?auth=1"),
+            "ncm_186016_exhigh.mp3"
+        );
+        assert_eq!(
+            build_cache_filename(
+                "qq",
+                "../002f6kjO3yqwfd",
+                "lossless",
+                "http://aqqmusic.tc.qq.com/F000.flac?vkey=abc"
+            ),
+            "qq_002f6kjO3yqwfd_lossless.flac"
+        );
+    }
+
+    #[test]
     fn chunked_streaming_writer_reassembles_chunks_atomically() {
         let tmp = tempfile::tempdir().unwrap();
         let chunks = vec![vec![1u8; 4096], vec![2u8; 4096], vec![3u8; 2048]];
@@ -448,14 +519,12 @@ mod tests {
         fs::write(&good, vec![1u8; 2048]).unwrap();
         fs::write(&stale_part, vec![2u8; 1024]).unwrap();
 
-        // Startup sweep removes only .part files and preserves valid cached audio
         let swept = sweep_stale_part_files_in(dir);
         assert_eq!(swept, 1);
         assert!(!stale_part.exists());
         assert!(good.exists());
 
-        // clear_audio_cache_in removes both regular audio files and .part files
-        let another_part = dir.join("ncm_3_exhigh.mp3.5678.1.part");
+        let another_part = dir.join("qq_003_exhigh.mp3.5678.1.part");
         fs::write(&another_part, vec![3u8; 512]).unwrap();
         let stats = clear_audio_cache_in(dir, MAX_CACHE_BYTES);
         assert_eq!(stats.file_count, 0);

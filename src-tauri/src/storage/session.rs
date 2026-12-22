@@ -1,9 +1,7 @@
 #[cfg(any(unix, test))]
 use std::collections::HashMap;
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(any(unix, test))]
 use std::sync::OnceLock;
 
@@ -22,13 +20,13 @@ use serde::{de::DeserializeOwned, Serialize};
 #[cfg(any(unix, test))]
 use sha2::{Digest, Sha256};
 
+use super::fs::{app_data_dir, write_atomic_private};
+
 #[cfg(any(unix, test))]
 type Aes256CbcEnc = cbc::Encryptor<Aes256>;
 #[cfg(any(unix, test))]
 type Aes256CbcDec = cbc::Decryptor<Aes256>;
 
-const ENCRYPTED_FILENAME: &str = "netease_session.enc";
-const LEGACY_PLAINTEXT_FILENAME: &str = "netease_session.json";
 #[cfg(any(unix, test))]
 const MASTER_KEY_FILENAME: &str = "session_master.key";
 #[cfg(any(unix, test))]
@@ -38,7 +36,6 @@ const LEGACY_MAGIC_KC_V1: &[u8; 9] = b"IMB_KC_V1";
 #[cfg(any(windows, test))]
 const MAGIC_DPAPI_V1: &[u8; 12] = b"IMB_DPAPI_V1";
 
-static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 #[cfg(any(unix, test))]
 static MASTER_KEY_CACHE: OnceLock<Mutex<HashMap<PathBuf, [u8; 32]>>> = OnceLock::new();
 
@@ -57,36 +54,65 @@ pub enum SessionLoadOutcome<T> {
     LegacyKeychainCleared,
 }
 
-pub fn app_data_dir() -> PathBuf {
-    let base = dirs::data_local_dir().unwrap_or_else(std::env::temp_dir);
-    let dir = base.join("idle-music-box");
-    if let Err(e) = fs::create_dir_all(&dir) {
-        log::warn!("Failed to create app data dir {}: {e}", dir.display());
-    }
-    dir
+/// Load a named encrypted session from the default app data directory.
+/// - `encrypted_filename`: e.g. `"netease_session.enc"` or `"qq_session.enc"`.
+/// - `legacy_plaintext_filename`: optional fallback/migration plaintext file (e.g. `"netease_session.json"`).
+pub fn load_named_session<T: DeserializeOwned + Serialize>(
+    encrypted_filename: &str,
+    legacy_plaintext_filename: Option<&str>,
+) -> Result<SessionLoadOutcome<T>> {
+    load_named_session_from_dir(
+        &app_data_dir(),
+        encrypted_filename,
+        legacy_plaintext_filename,
+    )
 }
 
-/// Load a persisted session from the default app data directory.
-/// - Returns `Ok(SessionLoadOutcome::Empty)` when no session file exists yet.
-/// - Returns `Ok(SessionLoadOutcome::LegacyKeychainCleared)` when an obsolete macOS Keychain
-///   session blob (`IMB_KC_V1`) is cleared to migrate to zero-popup local encryption.
-/// - Returns `Err(...)` when an existing session file cannot be read, decrypted, or parsed.
-pub fn load_session<T: DeserializeOwned + Serialize>() -> Result<SessionLoadOutcome<T>> {
-    load_session_from_dir(&app_data_dir())
-}
-
-/// Save a session into encrypted local storage:
+/// Save a named session into encrypted local storage:
 /// - Windows: native silent DPAPI (`IMB_DPAPI_V1`).
 /// - macOS / Unix: `0o600` per-user `OsRng` master key + AES-256-CBC Encrypt-then-MAC (`IMB_FK_V1`),
 ///   cached in process memory for zero OS keychain password popups.
-pub fn save_session<T: Serialize>(session: &T) -> Result<SessionStorageMode> {
-    save_session_to_dir(&app_data_dir(), session)
+pub fn save_named_session<T: Serialize>(
+    encrypted_filename: &str,
+    legacy_plaintext_filename: Option<&str>,
+    session: &T,
+) -> Result<SessionStorageMode> {
+    save_named_session_to_dir(
+        &app_data_dir(),
+        encrypted_filename,
+        legacy_plaintext_filename,
+        session,
+    )
 }
 
-fn load_session_from_dir<T: DeserializeOwned + Serialize>(
+/// Remove a named session file (and optional fallback file) on explicit logout.
+pub fn remove_named_session(encrypted_filename: &str, legacy_plaintext_filename: Option<&str>) {
+    let dir = app_data_dir();
+    let enc_path = dir.join(encrypted_filename);
+    if enc_path.exists() {
+        if let Err(e) = fs::remove_file(&enc_path) {
+            log::warn!("Failed to remove session file {}: {e}", enc_path.display());
+        }
+    }
+    if let Some(legacy_name) = legacy_plaintext_filename {
+        let legacy_path = dir.join(legacy_name);
+        if legacy_path.exists() {
+            if let Err(e) = fs::remove_file(&legacy_path) {
+                log::warn!(
+                    "Failed to remove legacy session file {}: {e}",
+                    legacy_path.display()
+                );
+            }
+        }
+    }
+}
+
+fn load_named_session_from_dir<T: DeserializeOwned + Serialize>(
     dir: &Path,
+    encrypted_filename: &str,
+    legacy_plaintext_filename: Option<&str>,
 ) -> Result<SessionLoadOutcome<T>> {
-    let enc_path = dir.join(ENCRYPTED_FILENAME);
+    let enc_path = dir.join(encrypted_filename);
     if enc_path.exists() {
         let raw = fs::read(&enc_path)?;
         #[cfg(any(unix, test))]
@@ -106,44 +132,56 @@ fn load_session_from_dir<T: DeserializeOwned + Serialize>(
         )?));
     }
 
-    // Seamless one-time migration from v1.2.1 legacy plaintext JSON
-    let legacy_path = dir.join(LEGACY_PLAINTEXT_FILENAME);
-    if legacy_path.exists() {
-        let content = fs::read_to_string(&legacy_path)?;
-        let session: T = serde_json::from_str(&content)?;
-        match save_session_to_dir(dir, &session) {
-            Ok(SessionStorageMode::Encrypted) => {
-                if enc_path.exists() {
-                    if let Err(e) = fs::remove_file(&legacy_path) {
-                        log::warn!("Failed to remove migrated legacy session file: {e}");
+    if let Some(legacy_name) = legacy_plaintext_filename {
+        let legacy_path = dir.join(legacy_name);
+        if legacy_path.exists() {
+            let content = fs::read_to_string(&legacy_path)?;
+            let session: T = serde_json::from_str(&content)?;
+            match save_named_session_to_dir(
+                dir,
+                encrypted_filename,
+                legacy_plaintext_filename,
+                &session,
+            ) {
+                Ok(SessionStorageMode::Encrypted) => {
+                    if enc_path.exists() {
+                        if let Err(e) = fs::remove_file(&legacy_path) {
+                            log::warn!("Failed to remove migrated legacy session file: {e}");
+                        }
                     }
                 }
+                Ok(SessionStorageMode::PrivatePlaintextFallback) => {
+                    log::warn!("Loaded legacy plaintext session; keeping 0600 fallback file");
+                }
+                Err(e) => {
+                    log::warn!("Failed to migrate legacy plaintext session: {e}");
+                }
             }
-            Ok(SessionStorageMode::PrivatePlaintextFallback) => {
-                log::warn!("Loaded legacy plaintext session; keeping 0600 fallback file");
-            }
-            Err(e) => {
-                log::warn!("Failed to migrate legacy plaintext session: {e}");
-            }
+            return Ok(SessionLoadOutcome::Loaded(session));
         }
-        return Ok(SessionLoadOutcome::Loaded(session));
     }
 
     Ok(SessionLoadOutcome::Empty)
 }
 
-fn save_session_to_dir<T: Serialize>(dir: &Path, session: &T) -> Result<SessionStorageMode> {
+fn save_named_session_to_dir<T: Serialize>(
+    dir: &Path,
+    encrypted_filename: &str,
+    legacy_plaintext_filename: Option<&str>,
+    session: &T,
+) -> Result<SessionStorageMode> {
     fs::create_dir_all(dir)?;
     let plaintext = serde_json::to_vec_pretty(session)?;
-    let enc_path = dir.join(ENCRYPTED_FILENAME);
-    let legacy_path = dir.join(LEGACY_PLAINTEXT_FILENAME);
+    let enc_path = dir.join(encrypted_filename);
+    let fallback_path = dir
+        .join(legacy_plaintext_filename.unwrap_or(&format!("{encrypted_filename}.fallback.json")));
 
     match protect_bytes_in(dir, &plaintext) {
         Ok((protected, mode)) => {
             write_atomic_private(&enc_path, &protected)?;
-            if legacy_path.exists() {
-                if let Err(e) = fs::remove_file(&legacy_path) {
-                    log::warn!("Failed to remove superseded legacy session file: {e}");
+            if fallback_path.exists() {
+                if let Err(e) = fs::remove_file(&fallback_path) {
+                    log::warn!("Failed to remove superseded fallback session file: {e}");
                 }
             }
             Ok(mode)
@@ -152,63 +190,10 @@ fn save_session_to_dir<T: Serialize>(dir: &Path, session: &T) -> Result<SessionS
             log::warn!(
                 "Encrypted session protection unavailable ({err}); falling back to private 0600 session file"
             );
-            write_atomic_private(&legacy_path, &plaintext)?;
+            write_atomic_private(&fallback_path, &plaintext)?;
             Ok(SessionStorageMode::PrivatePlaintextFallback)
         }
     }
-}
-
-/// Write bytes atomically using a unique temporary file with `0o600` permissions on Unix.
-pub fn write_atomic_private(target: &Path, bytes: &[u8]) -> Result<()> {
-    if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent)?;
-    }
-
-    let pid = std::process::id();
-    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-    let file_name = target
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("session");
-    let tmp_path = target.with_file_name(format!(".{file_name}.{pid}.{seq}.tmp"));
-
-    let write_res = (|| -> Result<()> {
-        let mut opts = OpenOptions::new();
-        opts.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600);
-        }
-        let mut file = opts
-            .open(&tmp_path)
-            .with_context(|| format!("Failed to create temp file {}", tmp_path.display()))?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        Ok(())
-    })();
-
-    if let Err(err) = write_res {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(err);
-    }
-
-    if let Err(err) = fs::rename(&tmp_path, target) {
-        // On Windows, `fs::rename` may fail if destination already exists; replace safely.
-        #[cfg(windows)]
-        {
-            if target.exists() {
-                let _ = fs::remove_file(target);
-                if fs::rename(&tmp_path, target).is_ok() {
-                    return Ok(());
-                }
-            }
-        }
-        let _ = fs::remove_file(&tmp_path);
-        return Err(err.into());
-    }
-
-    Ok(())
 }
 
 // ---------- Encrypt-then-MAC (AES-256-CBC + SHA-256 MAC) ----------
@@ -445,6 +430,10 @@ fn unprotect_bytes_in(_dir: &Path, blob: &[u8]) -> Result<Vec<u8>> {
 mod tests {
     use super::*;
 
+    const NCM_ENC: &str = "netease_session.enc";
+    const NCM_LEGACY: &str = "netease_session.json";
+    const QQ_ENC: &str = "qq_session.enc";
+
     #[derive(Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     struct DummySession {
         token: String,
@@ -461,94 +450,92 @@ mod tests {
         let enc1 = encrypt_with_key(payload, &key);
         let enc2 = encrypt_with_key(payload, &key);
 
-        // Fresh random IV produces distinct ciphertexts
         assert_ne!(enc1, enc2);
         assert_eq!(decrypt_with_key(&enc1, &key).unwrap(), payload);
         assert_eq!(decrypt_with_key(&enc2, &key).unwrap(), payload);
 
-        // Tampered ciphertext must fail MAC verification
         let mut tampered = enc1.clone();
         let last = tampered.len() - 1;
         tampered[last] ^= 0x01;
         assert!(decrypt_with_key(&tampered, &key).is_err());
 
-        // Wrong key must fail MAC verification
         let mut wrong_key = key;
         wrong_key[0] ^= 0xFF;
         assert!(decrypt_with_key(&enc1, &wrong_key).is_err());
     }
 
     #[test]
-    fn atomic_private_write_sets_owner_only_permissions_on_unix() {
-        let tmp = tempfile::tempdir().unwrap();
-        let target = tmp.path().join("netease_session.enc");
-        write_atomic_private(&target, b"hello-secret").unwrap();
-        assert_eq!(fs::read(&target).unwrap(), b"hello-secret");
-
-        // Overwrite existing file cleanly
-        write_atomic_private(&target, b"updated-secret").unwrap();
-        assert_eq!(fs::read(&target).unwrap(), b"updated-secret");
-
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = fs::metadata(&target).unwrap().permissions().mode() & 0o777;
-            assert_eq!(mode, 0o600);
-        }
-    }
-
-    #[test]
     fn load_session_distinguishes_empty_dir_from_corrupt_file_and_legacy_keychain() {
         let tmp = tempfile::tempdir().unwrap();
 
-        // 1. Clean first launch: no session file -> Empty
-        let missing = load_session_from_dir::<DummySession>(tmp.path()).unwrap();
+        let missing =
+            load_named_session_from_dir::<DummySession>(tmp.path(), NCM_ENC, Some(NCM_LEGACY))
+                .unwrap();
         assert_eq!(missing, SessionLoadOutcome::Empty);
 
-        // 2. Legacy v1.2.2-v1.3.3 macOS Keychain blob -> cleared cleanly without prompting
         let mut legacy_kc = Vec::from(LEGACY_MAGIC_KC_V1.as_slice());
         legacy_kc.extend_from_slice(&[0u8; 64]);
-        fs::write(tmp.path().join(ENCRYPTED_FILENAME), &legacy_kc).unwrap();
-        let migrated = load_session_from_dir::<DummySession>(tmp.path()).unwrap();
+        fs::write(tmp.path().join(NCM_ENC), &legacy_kc).unwrap();
+        let migrated =
+            load_named_session_from_dir::<DummySession>(tmp.path(), NCM_ENC, Some(NCM_LEGACY))
+                .unwrap();
         assert_eq!(migrated, SessionLoadOutcome::LegacyKeychainCleared);
-        assert!(!tmp.path().join(ENCRYPTED_FILENAME).exists());
+        assert!(!tmp.path().join(NCM_ENC).exists());
 
-        // 3. Corrupt encrypted session -> Err (must not silently collapse into Empty)
-        fs::write(tmp.path().join(ENCRYPTED_FILENAME), b"corrupt-bytes").unwrap();
-        assert!(load_session_from_dir::<DummySession>(tmp.path()).is_err());
+        fs::write(tmp.path().join(NCM_ENC), b"corrupt-bytes").unwrap();
+        assert!(
+            load_named_session_from_dir::<DummySession>(tmp.path(), NCM_ENC, Some(NCM_LEGACY))
+                .is_err()
+        );
 
-        // 4. Corrupt legacy JSON -> Err
-        fs::remove_file(tmp.path().join(ENCRYPTED_FILENAME)).unwrap();
-        fs::write(tmp.path().join(LEGACY_PLAINTEXT_FILENAME), b"{not-json").unwrap();
-        assert!(load_session_from_dir::<DummySession>(tmp.path()).is_err());
+        fs::remove_file(tmp.path().join(NCM_ENC)).unwrap();
+        fs::write(tmp.path().join(NCM_LEGACY), b"{not-json").unwrap();
+        assert!(
+            load_named_session_from_dir::<DummySession>(tmp.path(), NCM_ENC, Some(NCM_LEGACY))
+                .is_err()
+        );
     }
 
     #[test]
-    fn private_file_key_session_roundtrip_sets_0600_key_and_caches_in_memory() {
+    fn multi_provider_sessions_are_isolated_and_encrypted_roundtrip() {
         let tmp = tempfile::tempdir().unwrap();
-        let original = DummySession {
+        let ncm_orig = DummySession {
             token: "music-u-sample".into(),
+        };
+        let qq_orig = DummySession {
+            token: "Q_H_L_qq-sample".into(),
         };
 
         let key1 = get_or_create_file_master_key(tmp.path()).unwrap();
         let key2 = get_or_create_file_master_key(tmp.path()).unwrap();
         assert_eq!(key1, key2);
 
-        let key_path = tmp.path().join(MASTER_KEY_FILENAME);
-        assert!(key_path.exists());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
+            let key_path = tmp.path().join(MASTER_KEY_FILENAME);
             let mode = fs::metadata(&key_path).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o600);
-        }
 
-        #[cfg(unix)]
-        {
-            let mode = save_session_to_dir(tmp.path(), &original).unwrap();
-            assert_eq!(mode, SessionStorageMode::Encrypted);
-            let loaded = load_session_from_dir::<DummySession>(tmp.path()).unwrap();
-            assert_eq!(loaded, SessionLoadOutcome::Loaded(original));
+            assert_eq!(
+                save_named_session_to_dir(tmp.path(), NCM_ENC, Some(NCM_LEGACY), &ncm_orig)
+                    .unwrap(),
+                SessionStorageMode::Encrypted
+            );
+            assert_eq!(
+                save_named_session_to_dir(tmp.path(), QQ_ENC, None, &qq_orig).unwrap(),
+                SessionStorageMode::Encrypted
+            );
+
+            assert_eq!(
+                load_named_session_from_dir::<DummySession>(tmp.path(), NCM_ENC, Some(NCM_LEGACY))
+                    .unwrap(),
+                SessionLoadOutcome::Loaded(ncm_orig)
+            );
+            assert_eq!(
+                load_named_session_from_dir::<DummySession>(tmp.path(), QQ_ENC, None).unwrap(),
+                SessionLoadOutcome::Loaded(qq_orig)
+            );
         }
     }
 
@@ -558,11 +545,7 @@ mod tests {
         let wrapped = wrap_dpapi_blob(raw);
         assert!(wrapped.starts_with(MAGIC_DPAPI_V1));
         assert_eq!(unwrap_dpapi_blob(&wrapped).unwrap(), raw);
-
-        // Empty payload after magic header must be rejected
         assert!(unwrap_dpapi_blob(MAGIC_DPAPI_V1).is_err());
-
-        // Truncated header or wrong magic must be rejected
         assert!(unwrap_dpapi_blob(b"IMB_DPAPI").is_err());
         let mut bad_magic = wrapped.clone();
         bad_magic[0] ^= 0xFF;

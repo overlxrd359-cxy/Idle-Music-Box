@@ -111,6 +111,73 @@ export interface LyricLineDto {
   subText?: string | null;
 }
 
+export interface QqUser {
+  musicId: number;
+  nickname: string;
+  avatarUrl: string;
+  expiresAtMs: number | null;
+}
+
+export interface QqQrInit {
+  qrKey: string;
+  qrImageDataUrl: string;
+}
+
+export interface QqQrCheckStatus {
+  status: "waiting" | "confirming" | "confirmed" | "expired" | string;
+  message: string;
+  user: QqUser | null;
+}
+
+export interface QqTrackDto {
+  songId: number;
+  songMid: string;
+  mediaMid: string;
+  title: string;
+  artist: string;
+  album: string;
+  albumMid: string;
+  coverUrl: string;
+  durationSecs: number;
+  payPlay: number;
+  qualityTag: string;
+}
+
+export interface QqPlaylistDto {
+  id: number;
+  title: string;
+  subtitle: string;
+  creator: string;
+  coverUrl: string;
+  trackCount: number;
+  isLiked: boolean;
+}
+
+export interface QqPlaylistDetailDto {
+  playlist: QqPlaylistDto;
+  tracks: QqTrackDto[];
+}
+
+export interface QqAlbumCardDto {
+  albumMid: string;
+  name: string;
+  artist: string;
+  coverUrl: string;
+  publishDate: string;
+  songCount: number;
+}
+
+export interface QqAlbumDetailDto {
+  album: QqAlbumCardDto;
+  description: string;
+  tracks: QqTrackDto[];
+}
+
+export interface QqSearchAllDto {
+  songs: QqTrackDto[];
+  playlists: QqPlaylistDto[];
+}
+
 export interface AppSettingsDto {
   autoStealthOnGame: boolean;
   detectFullscreen: boolean;
@@ -193,6 +260,11 @@ export const playerApi = {
       startIndex,
       sourceId: sourceId ?? null,
     }),
+  playQqQueue: (tracks: QqTrackDto[], startIndex: number) =>
+    invoke<PlayerSnapshot>("play_qq_queue", {
+      tracks,
+      startIndex,
+    }),
   playPersonalFm: (tracks: NeteaseTrackDto[], startIndex: number) =>
     invoke<PlayerSnapshot>("play_personal_fm", {
       tracks,
@@ -211,11 +283,13 @@ export const playerApi = {
       track,
       sourceId: sourceId ?? null,
     }),
+  playNextQq: (track: QqTrackDto) => invoke<PlayerSnapshot>("play_next_qq", { track }),
   enqueueNetease: (track: NeteaseTrackDto, sourceId?: number | null) =>
     invoke<PlayerSnapshot>("enqueue_netease", {
       track,
       sourceId: sourceId ?? null,
     }),
+  enqueueQq: (track: QqTrackDto) => invoke<PlayerSnapshot>("enqueue_qq", { track }),
   removeFromQueue: (index: number) => invoke<PlayerSnapshot>("remove_from_queue", { index }),
   clearPersistedPlaybackState: () => invoke<void>("clear_persisted_playback_state"),
   playIndex: (index: number) => invoke<PlayerSnapshot>("play_index", { index }),
@@ -279,6 +353,27 @@ export const neteaseApi = {
   getUserRecord: (uid: number, weekOnly: boolean) =>
     invoke<NeteaseTrackDto[]>("netease_user_record", { uid, weekOnly }),
   getScrobbleStatus: () => invoke<ScrobbleStatus>("netease_scrobble_status"),
+};
+
+export const qqApi = {
+  initQrLogin: () => invoke<QqQrInit>("qq_qr_init"),
+  checkQrStatus: (qrKey: string) => invoke<QqQrCheckStatus>("qq_qr_check", { qrKey }),
+  getAccount: () => invoke<QqUser | null>("qq_account"),
+  logout: () => invoke<void>("qq_logout"),
+  getUserPlaylists: () => invoke<QqPlaylistDto[]>("qq_user_playlists"),
+  getFeaturedPlaylists: (limit = 12, category?: string) =>
+    invoke<QqPlaylistDto[]>("qq_featured_playlists", {
+      limit,
+      category: category ?? null,
+    }),
+  getPlaylistDetail: (dissid: number) =>
+    invoke<QqPlaylistDetailDto>("qq_playlist_detail", { dissid }),
+  getSubscribedAlbums: () => invoke<QqAlbumCardDto[]>("qq_subscribed_albums"),
+  getAlbumDetail: (albumMid: string) => invoke<QqAlbumDetailDto>("qq_album_detail", { albumMid }),
+  searchAll: (keywords: string, limit = 25) =>
+    invoke<QqSearchAllDto>("qq_search_all", { keywords, limit }),
+  getLyric: (songId: number, songMid: string, title: string) =>
+    invoke<LyricLineDto[]>("qq_lyric", { songId, songMid, title }),
 };
 
 export const settingsApi = {

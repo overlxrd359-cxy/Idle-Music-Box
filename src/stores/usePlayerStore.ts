@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { parseAppError } from "@/lib/errors";
-import { isTauriEnv, type NeteaseTrackDto, playerApi } from "@/lib/tauri";
+import { isTauriEnv, type NeteaseTrackDto, playerApi, type QqTrackDto } from "@/lib/tauri";
 import { useToastStore } from "@/stores/useToastStore";
 import type {
   AudioEnergy,
@@ -25,12 +25,15 @@ interface PlayerStore {
     startIndex: number,
     sourceId?: number | null,
   ) => Promise<void>;
+  playQqQueue: (tracks: QqTrackDto[], startIndex: number) => Promise<void>;
   playPersonalFm: (tracks: NeteaseTrackDto[], startIndex: number) => Promise<void>;
   fmTrashCurrent: () => Promise<void>;
   setSleepTimer: (mode: SleepTimerMode, minutes?: number | null) => Promise<void>;
   loadLocalCover: (path: string) => Promise<void>;
   playNextNetease: (track: NeteaseTrackDto, sourceId?: number | null) => Promise<void>;
+  playNextQq: (track: QqTrackDto) => Promise<void>;
   enqueueNetease: (track: NeteaseTrackDto, sourceId?: number | null) => Promise<void>;
+  enqueueQq: (track: QqTrackDto) => Promise<void>;
   removeFromQueue: (index: number) => Promise<void>;
   playIndex: (index: number) => Promise<void>;
   togglePlay: () => Promise<void>;
@@ -176,6 +179,12 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     set({ snapshot: snap, error: null });
   },
 
+  playQqQueue: async (tracks, startIndex) => {
+    if (!isTauriEnv() || tracks.length === 0) return;
+    const snap = await playerApi.playQqQueue(tracks, startIndex);
+    set({ snapshot: snap, error: null });
+  },
+
   playPersonalFm: async (tracks, startIndex) => {
     if (!isTauriEnv() || tracks.length === 0) return;
     const snap = await playerApi.playPersonalFm(tracks, startIndex);
@@ -225,9 +234,21 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     set({ snapshot: snap, error: null });
   },
 
+  playNextQq: async (track) => {
+    if (!isTauriEnv()) return;
+    const snap = await playerApi.playNextQq(track);
+    set({ snapshot: snap, error: null });
+  },
+
   enqueueNetease: async (track, sourceId) => {
     if (!isTauriEnv()) return;
     const snap = await playerApi.enqueueNetease(track, sourceId);
+    set({ snapshot: snap, error: null });
+  },
+
+  enqueueQq: async (track) => {
+    if (!isTauriEnv()) return;
+    const snap = await playerApi.enqueueQq(track);
     set({ snapshot: snap, error: null });
   },
 

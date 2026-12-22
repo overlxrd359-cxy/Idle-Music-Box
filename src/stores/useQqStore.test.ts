@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { QqPlaylistDto, QqUser } from "@/lib/tauri";
+
+const { mockQqApi } = vi.hoisted(() => ({
+  mockQqApi: {
+    getAccount: vi.fn(),
+    getUserPlaylists: vi.fn(),
+    getSubscribedAlbums: vi.fn(),
+    getPlaylistDetail: vi.fn(),
+    getFeaturedPlaylists: vi.fn(),
+    logout: vi.fn(),
+    getLyric: vi.fn(),
+  },
+}));
+
+vi.mock("@/lib/tauri", () => ({
+  isTauriEnv: () => true,
+  qqApi: mockQqApi,
+}));
+
+import { useQqStore } from "@/stores/useQqStore";
+import { useToastStore } from "@/stores/useToastStore";
+
+const SAMPLE_USER: QqUser = {
+  musicId: 1141979329,
+  nickname: "QQ测试用户",
+  avatarUrl: "https://example.com/avatar.jpg",
+  expiresAtMs: Date.now() + 72 * 3600 * 1000,
+};
+
+const SAMPLE_PLAYLIST: QqPlaylistDto = {
+  id: 7772286665,
+  title: "我喜欢",
+  subtitle: "12 首歌曲",
+  creator: "QQ测试用户",
+  coverUrl: "https://example.com/cover.jpg",
+  trackCount: 12,
+  isLiked: true,
+};
+
+describe("useQqStore", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal("window", {
+      setTimeout: vi.fn(() => 1),
+    });
+    useToastStore.setState({ toasts: [] });
+    useQqStore.setState({
+      user: null,
+      userPlaylists: [],
+      subscribedAlbums: [],
+      likedTracks: [],
+      featuredPlaylists: [],
+      lyricsCache: {},
+      loading: false,
+      initialized: false,
+      preferredLoginTab: "netease",
+    });
+  });
+
+  it("loads account, user playlists, subscribed albums, and preloads liked tracks when logged in", async () => {
+    mockQqApi.getAccount.mockResolvedValue(SAMPLE_USER);
+    mockQqApi.getUserPlaylists.mockResolvedValue([SAMPLE_PLAYLIST]);
+    mockQqApi.getSubscribedAlbums.mockResolvedValue([
+      {
+        albumMid: "000MkMni19ClKG",
+        name: "叶惠美",
+        artist: "周杰伦",
+        coverUrl: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000MkMni19ClKG.jpg",
+        publishDate: "2003-07-31",
+        songCount: 11,
+      },
+    ]);
+    mockQqApi.getPlaylistDetail.mockResolvedValue({
+      playlist: SAMPLE_PLAYLIST,
+      tracks: [
+        {
+          songId: 97773,
+          songMid: "0039MnYb0qxYhV",
+          mediaMid: "003Qui1q2u1Zho",
+          title: "晴天",
+          artist: "周杰伦",
+          album: "叶惠美",
+          albumMid: "000MkMni19ClKG",
+          coverUrl: "",
+          durationSecs: 269,
+          payPlay: 1,
+          qualityTag: "FLAC",
+        },
+      ],
+    });
+
+    await useQqStore.getState().initQq();
+
+    const state = useQqStore.getState();
+    expect(state.initialized).toBe(true);
+    expect(state.user).toEqual(SAMPLE_USER);
+    expect(state.userPlaylists).toEqual([SAMPLE_PLAYLIST]);
+    expect(state.subscribedAlbums).toHaveLength(1);
+    expect(state.likedTracks).toHaveLength(1);
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+  });
+
+  it("makes zero playlist network calls when logged out", async () => {
+    mockQqApi.getAccount.mockResolvedValue(null);
+
+    await useQqStore.getState().initQq();
+
+    expect(mockQqApi.getUserPlaylists).not.toHaveBeenCalled();
+    expect(useQqStore.getState().user).toBeNull();
+    expect(useQqStore.getState().userPlaylists).toEqual([]);
+  });
+
+  it("surfaces toast on playlist fetch error and clears state on logout", async () => {
+    mockQqApi.getAccount.mockResolvedValue(SAMPLE_USER);
+    mockQqApi.getUserPlaylists.mockRejectedValue({
+      kind: "network",
+      message: "timeout",
+    });
+    mockQqApi.getSubscribedAlbums.mockResolvedValue([]);
+
+    await useQqStore.getState().initQq();
+    expect(useToastStore.getState().toasts.length).toBe(1);
+
+    mockQqApi.logout.mockResolvedValue(undefined);
+    await useQqStore.getState().logout();
+    expect(useQqStore.getState().user).toBeNull();
+    expect(useQqStore.getState().userPlaylists).toEqual([]);
+  });
+
+  it("caches non-empty QQ lyrics and does not negative-cache failed loads", async () => {
+    mockQqApi.getLyric.mockRejectedValueOnce(new Error("network down"));
+    const failed = await useQqStore.getState().loadLyric(97773, "0039MnYb0qxYhV", "晴天");
+    expect(failed).toEqual([]);
+    expect(useQqStore.getState().lyricsCache["0039MnYb0qxYhV"]).toBeUndefined();
+
+    mockQqApi.getLyric.mockResolvedValueOnce([{ time: 1.2, text: "故事的小黄花" }]);
+    const loaded = await useQqStore.getState().loadLyric(97773, "0039MnYb0qxYhV", "晴天");
+    expect(loaded).toHaveLength(1);
+    expect(useQqStore.getState().lyricsCache["0039MnYb0qxYhV"]).toHaveLength(1);
+  });
+});

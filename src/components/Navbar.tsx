@@ -6,6 +6,7 @@ import { isTauriEnv } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useQqStore } from "@/stores/useQqStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 
 function detectIsMac(): boolean {
@@ -49,9 +50,13 @@ export function Navbar() {
   const route = useAppStore((s) => s.currentRoute());
   const navigate = useAppStore((s) => s.navigate);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
+  const activeProvider = useAppStore((s) => s.activeProvider);
+  const setActiveProvider = useAppStore((s) => s.setActiveProvider);
 
   const user = useNeteaseStore((s) => s.user);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
+  const qqUser = useQqStore((s) => s.user);
+  const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
 
   const ltInRoom = useListenTogetherStore((s) => s.state.inRoom);
   const setLtModalOpen = useListenTogetherStore((s) => s.setModalOpen);
@@ -148,41 +153,85 @@ export function Navbar() {
         })}
       </nav>
 
-      {/* Center: Spacious Search Input */}
-      <form onSubmit={handleSearchSubmit} className="relative mx-2 flex-1 max-w-sm">
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
-        <input
-          ref={inputRef}
-          type="text"
-          value={searchValue}
-          onChange={(e) => setSearchValue(e.target.value)}
-          placeholder="搜索歌曲、艺人、专辑、歌单"
-          className="w-full rounded-xl bg-white/8 py-1.5 pr-4 pl-10 text-xs font-medium text-white placeholder-white/40 transition-all focus:bg-white/13 focus:outline-none"
-        />
-      </form>
-
-      {/* Right: Listen Together + Compact Icon Stealth + Settings + User(+VIP) + Windows Controls */}
-      <div className="flex shrink-0 items-center gap-1.5">
-        {/* Listen Together Icon with live indicator when active */}
-        <div className="group relative">
+      {/* Center: Compact Active Source Switcher + Search Input */}
+      <div className="mx-2 flex flex-1 items-center justify-center gap-2 max-w-md">
+        <div
+          role="tablist"
+          aria-label="当前音乐平台"
+          className="flex shrink-0 items-center rounded-xl bg-white/7 p-0.5 ring-1 ring-white/8"
+        >
           <button
-            onClick={() => setLtModalOpen(true)}
-            aria-label="一起听"
-            className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition ${
-              ltInRoom
-                ? "bg-emerald-400/18 text-emerald-300 ring-1 ring-emerald-400/35 hover:bg-emerald-400/26"
-                : "text-white/65 hover:bg-white/10 hover:text-white"
+            type="button"
+            role="tab"
+            aria-selected={activeProvider === "netease"}
+            onClick={() => setActiveProvider("netease")}
+            title="切换至网易云音乐视角（不影响正在播放的队列）"
+            className={`flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+              activeProvider === "netease"
+                ? "bg-white/16 text-white shadow-sm"
+                : "text-white/50 hover:text-white/85"
             }`}
           >
-            <Headphones className="h-4 w-4" />
-            {ltInRoom && (
-              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
-            )}
+            <span>网易云</span>
+            {user && <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />}
           </button>
-          <div className="pointer-events-none absolute top-full left-1/2 z-40 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/12 bg-slate-950/92 px-2.5 py-1 text-[11px] font-medium text-white/95 opacity-0 shadow-xl backdrop-blur-md transition duration-150 group-hover:opacity-100">
-            {ltInRoom ? "一起听进行中" : "一起听"}
-          </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeProvider === "qq"}
+            onClick={() => setActiveProvider("qq")}
+            title="切换至 QQ 音乐视角（不影响正在播放的队列）"
+            className={`flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+              activeProvider === "qq"
+                ? "bg-emerald-500/25 text-emerald-200 shadow-sm ring-1 ring-emerald-400/30"
+                : "text-white/50 hover:text-white/85"
+            }`}
+          >
+            <span>QQ</span>
+            {qqUser && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+          </button>
         </div>
+
+        <form onSubmit={handleSearchSubmit} className="relative flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            placeholder={
+              activeProvider === "qq"
+                ? "搜索 QQ 音乐歌曲、歌单"
+                : "搜索网易云歌曲、艺人、专辑、歌单"
+            }
+            className="w-full rounded-xl bg-white/8 py-1.5 pr-4 pl-10 text-xs font-medium text-white placeholder-white/40 transition-all focus:bg-white/13 focus:outline-none"
+          />
+        </form>
+      </div>
+
+      {/* Right: Listen Together (NetEase / active room) + Stealth + Settings + Active Account + Win Controls */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        {(activeProvider === "netease" || ltInRoom) && (
+          <div className="group relative">
+            <button
+              onClick={() => setLtModalOpen(true)}
+              aria-label="一起听"
+              className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition ${
+                ltInRoom
+                  ? "bg-emerald-400/18 text-emerald-300 ring-1 ring-emerald-400/35 hover:bg-emerald-400/26"
+                  : "text-white/65 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Headphones className="h-4 w-4" />
+              {ltInRoom && (
+                <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
+              )}
+            </button>
+            <div className="pointer-events-none absolute top-full left-1/2 z-40 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/12 bg-slate-950/92 px-2.5 py-1 text-[11px] font-medium text-white/95 opacity-0 shadow-xl backdrop-blur-md transition duration-150 group-hover:opacity-100">
+              {ltInRoom ? "一起听进行中" : "一起听（网易云）"}
+            </div>
+          </div>
+        )}
 
         {/* Compact Stealth Icon with refined hover popover */}
         <div className="group relative">
@@ -210,11 +259,34 @@ export function Navbar() {
         </button>
 
         <button
-          onClick={() => setLoginModalOpen(true)}
-          title={user ? user.nickname : "登录网易云音乐"}
-          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-white/9 p-0.5 pr-2.5 text-xs font-semibold text-white/90 transition hover:bg-white/16"
+          onClick={() => {
+            setPreferredLoginTab(activeProvider);
+            setLoginModalOpen(true);
+          }}
+          title={
+            activeProvider === "qq"
+              ? qqUser
+                ? `当前使用 QQ 音乐：${qqUser.nickname}（点击管理双账号）`
+                : "登录 QQ 音乐 / 账号中心"
+              : user
+                ? `当前使用网易云：${user.nickname}（点击管理双账号）`
+                : "登录网易云 / 账号中心"
+          }
+          className="relative flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-white/9 p-0.5 pr-2.5 text-xs font-semibold text-white/90 transition hover:bg-white/16"
         >
-          {user?.avatarUrl ? (
+          {activeProvider === "qq" ? (
+            qqUser?.avatarUrl ? (
+              <img
+                src={qqUser.avatarUrl}
+                alt={qqUser.nickname}
+                className="h-7 w-7 rounded-full object-cover ring-1 ring-emerald-400/50"
+              />
+            ) : (
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/18 text-emerald-300">
+                <User className="h-3.5 w-3.5" />
+              </span>
+            )
+          ) : user?.avatarUrl ? (
             <img
               src={`${user.avatarUrl}?param=64y64`}
               alt={user.nickname}
@@ -226,9 +298,18 @@ export function Navbar() {
             </span>
           )}
           <span className="hidden max-w-24 truncate sm:inline">
-            {user ? user.nickname : "登录"}
+            {activeProvider === "qq"
+              ? qqUser
+                ? qqUser.nickname
+                : "登录 QQ"
+              : user
+                ? user.nickname
+                : "登录网易云"}
           </span>
-          {user && user.vipType > 0 && <VipBadge />}
+          {activeProvider === "netease" && user && user.vipType > 0 && <VipBadge />}
+          {activeProvider === "qq" && qqUser && (
+            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
+          )}
         </button>
 
         {/* Windows / Linux Frameless Integrated Window Controls */}

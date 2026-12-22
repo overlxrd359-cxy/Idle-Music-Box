@@ -1,4 +1,5 @@
 mod extensions;
+mod online;
 mod persistence;
 mod queue;
 mod scrobble;
@@ -19,6 +20,7 @@ use crate::audio::{
 };
 use crate::media_controls::SystemMediaBridge;
 use crate::netease::{NeteaseClient, NeteaseTrack};
+use crate::qq::QqClient;
 use crate::shutdown::ShutdownSignal;
 use crate::tray;
 
@@ -27,18 +29,18 @@ use queue::compute_next_index;
 pub use sleep_timer::SleepTimerMode;
 use sleep_timer::SleepTimerState;
 use types::{
-    local_metadata_to_track_item, netease_to_track_item, quality_tag_from_level,
-    PersistedPlaybackState, QueueState,
+    local_metadata_to_track_item, netease_to_track_item, PersistedPlaybackState, QueueState,
 };
 pub use types::{PlayMode, PlayerProgressTick, PlayerSnapshot, TrackItem};
 
-const MAX_CONSECUTIVE_SKIP_FAILURES: u32 = 3;
-const AUTO_SKIP_COOLDOWN_MS: u64 = 850;
+pub(crate) const MAX_CONSECUTIVE_SKIP_FAILURES: u32 = 3;
+pub(crate) const AUTO_SKIP_COOLDOWN_MS: u64 = 850;
 const MAX_PERSISTED_QUEUE_LEN: usize = 500;
 
 pub struct PlayerController {
     pub(crate) engine: AudioEngine,
     pub(crate) netease: Arc<NeteaseClient>,
+    pub(crate) qq: Arc<QqClient>,
     pub(crate) media_controls: Arc<SystemMediaBridge>,
     pub(crate) state: Mutex<QueueState>,
     pub(crate) sleep_timer: Mutex<SleepTimerState>,
@@ -52,6 +54,7 @@ impl PlayerController {
     pub fn new(
         app: AppHandle,
         netease: Arc<NeteaseClient>,
+        qq: Arc<QqClient>,
         media_controls: Arc<SystemMediaBridge>,
         shutdown: ShutdownSignal,
         persist_enabled: bool,
@@ -70,11 +73,12 @@ impl PlayerController {
                 engine.set_volume(saved.volume.clamp(0.0, 1.0));
                 initial_mode = saved.play_mode;
 
-                // Filter out missing local files and clear transient NetEase cache paths
+                // Filter out missing local files and clear transient online cache paths
                 let mut filtered = Vec::with_capacity(saved.queue.len());
                 let mut mapped_index = None;
                 for (orig_idx, mut item) in saved.queue.into_iter().enumerate() {
-                    if item.netease_id.is_some() {
+                    item.normalize_source();
+                    if item.is_online() {
                         item.path.clear();
                     } else if !Path::new(&item.path).exists() {
                         continue;
@@ -98,6 +102,7 @@ impl PlayerController {
         let controller = Arc::new(Self {
             engine,
             netease,
+            qq,
             media_controls,
             state: Mutex::new(QueueState {
                 queue: initial_queue,
@@ -312,10 +317,10 @@ impl PlayerController {
         }
     }
 
-    pub fn invalidate_netease_queue_paths(&self) {
+    pub fn invalidate_online_queue_paths(&self) {
         let mut st = self.state.lock();
         for item in &mut st.queue {
-            if item.netease_id.is_some() {
+            if item.is_online() {
                 item.path.clear();
             }
         }
@@ -344,7 +349,7 @@ impl PlayerController {
             .take(MAX_PERSISTED_QUEUE_LEN)
             .cloned()
             .map(|mut item| {
-                if item.netease_id.is_some() {
+                if item.is_online() {
                     item.path.clear();
                 }
                 item
@@ -524,7 +529,7 @@ impl PlayerController {
         self.play_index_internal(index, manual_fade, false, start_secs)
     }
 
-    fn play_index_internal(
+    pub(crate) fn play_index_internal(
         self: &Arc<Self>,
         index: usize,
         manual_fade: bool,
@@ -573,108 +578,8 @@ impl PlayerController {
                 self.preload_upcoming();
                 self.sync_tray_tooltip();
                 self.emit_state_if_window_alive(&self.app);
-            } else if let Some(ncm_id) = item.netease_id {
-                // Resolve & cache online audio asynchronously without blocking UI
-                let ctrl = Arc::clone(self);
-                tauri::async_runtime::spawn(async move {
-                    match ctrl.netease.resolve_and_cache_track(ncm_id).await {
-                        Ok((cached_path, info)) => {
-                            let still_current;
-                            let mut updated_item = item.clone();
-                            {
-                                let mut st = ctrl.state.lock();
-                                if let Some(slot) = st.queue.get_mut(index) {
-                                    if slot.netease_id == Some(ncm_id) {
-                                        slot.path = cached_path.clone();
-                                        slot.is_trial = info.is_trial;
-                                        slot.quality_tag = quality_tag_from_level(&info.level);
-                                        updated_item = slot.clone();
-                                    }
-                                }
-                                still_current = st.current_index == Some(index);
-                                if still_current {
-                                    st.engine_loaded = true;
-                                    st.consecutive_resolve_failures = 0;
-                                }
-                            }
-                            if still_current {
-                                ctrl.start_listen_session(&updated_item);
-                                ctrl.engine.send(AudioCommand::LoadAndPlay {
-                                    path: cached_path,
-                                    fade_secs,
-                                });
-                                if let Some(sec) = start_secs.filter(|&s| s > 1.0) {
-                                    ctrl.engine.send(AudioCommand::Seek { seconds: sec });
-                                }
-                                ctrl.preload_upcoming();
-                                ctrl.sync_tray_tooltip();
-                                ctrl.emit_state_if_window_alive(&ctrl.app);
-                            }
-                        }
-                        Err(e) => {
-                            log::error!("Failed to resolve NetEase track {ncm_id}: {e}");
-                            let (still_current, fail_count, next_skip_idx) = {
-                                let mut st = ctrl.state.lock();
-                                let cur_match = st.current_index == Some(index);
-                                if !cur_match {
-                                    (false, 0, None)
-                                } else {
-                                    st.consecutive_resolve_failures =
-                                        st.consecutive_resolve_failures.saturating_add(1);
-                                    let count = st.consecutive_resolve_failures;
-                                    let next_idx = if count < MAX_CONSECUTIVE_SKIP_FAILURES {
-                                        compute_next_index(&st, false).filter(|&ni| ni != index)
-                                    } else {
-                                        None
-                                    };
-                                    (true, count, next_idx)
-                                }
-                            };
-
-                            if !still_current {
-                                return;
-                            }
-
-                            if let Some(next_idx) = next_skip_idx {
-                                if let Some(win) = ctrl.app.get_webview_window("main") {
-                                    let _ = win.emit(
-                                        "player://error",
-                                        format!(
-                                            "《{}》暂不可播放（{}），即将自动跳过",
-                                            item.title, e
-                                        ),
-                                    );
-                                }
-                                // Cooldown guard to prevent rapid API burst on gray playlists
-                                tokio::time::sleep(std::time::Duration::from_millis(
-                                    AUTO_SKIP_COOLDOWN_MS,
-                                ))
-                                .await;
-                                let still_same = {
-                                    let st = ctrl.state.lock();
-                                    st.current_index == Some(index)
-                                };
-                                if still_same {
-                                    ctrl.play_index_internal(next_idx, false, true, None);
-                                }
-                            } else {
-                                ctrl.engine.send(AudioCommand::Pause);
-                                ctrl.sync_tray_tooltip();
-                                if let Some(win) = ctrl.app.get_webview_window("main") {
-                                    let msg = if fail_count >= MAX_CONSECUTIVE_SKIP_FAILURES {
-                                        format!(
-                                            "连续 {MAX_CONSECUTIVE_SKIP_FAILURES} 首歌曲无法播放（无版权或需 VIP），已停止自动跳过"
-                                        )
-                                    } else {
-                                        format!("《{}》无法播放：{}", item.title, e)
-                                    };
-                                    let _ = win.emit("player://error", msg);
-                                }
-                                ctrl.emit_state_if_window_alive(&ctrl.app);
-                            }
-                        }
-                    }
-                });
+            } else if item.is_online() {
+                self.spawn_resolve_and_play_online(index, item, fade_secs, start_secs);
             }
         }
 
@@ -907,39 +812,14 @@ impl PlayerController {
             return;
         }
 
-        if let Some(ncm_id) = next_item.netease_id {
-            let ctrl = Arc::clone(self);
-            tauri::async_runtime::spawn(async move {
-                if let Ok((cached_path, info)) = ctrl.netease.resolve_and_cache_track(ncm_id).await
-                {
-                    let still_next = {
-                        let mut st = ctrl.state.lock();
-                        if let Some(slot) = st.queue.get_mut(next_idx) {
-                            if slot.netease_id == Some(ncm_id) {
-                                slot.path = cached_path.clone();
-                                slot.is_trial = info.is_trial;
-                                slot.quality_tag = quality_tag_from_level(&info.level);
-                                true
-                            } else {
-                                false
-                            }
-                        } else {
-                            false
-                        }
-                    };
-                    if still_next {
-                        ctrl.engine.send(AudioCommand::PreloadNext {
-                            path: Some(cached_path),
-                        });
-                    }
-                }
-            });
+        if next_item.is_online() {
+            self.spawn_preload_online_upcoming(next_idx, next_item);
         }
     }
 
     // ---------- Anti-Abuse Listening Time Sync (Scrobble) ----------
 
-    fn start_listen_session(&self, item: &TrackItem) {
+    pub(crate) fn start_listen_session(&self, item: &TrackItem) {
         let mut st = self.state.lock();
         scrobble::start_session(&mut st, item);
     }

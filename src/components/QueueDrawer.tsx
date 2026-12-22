@@ -1,6 +1,7 @@
 import { Crosshair, Disc3, FolderPlus, Play, Trash2, X } from "lucide-react";
 import { useRef } from "react";
 import { CoverArt } from "@/components/CoverArt";
+import { SourceBadge } from "@/components/SourceBadge";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { useAppStore } from "@/stores/useAppStore";
 import { useToastStore } from "@/stores/useToastStore";
@@ -29,6 +30,9 @@ export function QueueDrawer() {
     key: `${r.id}-${idx}`,
     index: idx,
     id: r.id,
+    source: r.source,
+    neteaseId: r.neteaseId,
+    qqMid: r.qqMid,
     title: r.title,
     artist: r.artist,
     album: r.album || "本地音频",
@@ -99,7 +103,7 @@ export function QueueDrawer() {
             <Disc3 className="h-10 w-10 text-white/25" />
             <p className="text-sm font-medium text-white/70">播放队列为空</p>
             <p className="text-xs text-white/45">
-              从首页 / 发现页点击网易云歌单，或直接导入本地无损音频
+              从搜索/歌单播放网易云或 QQ 音乐，或直接导入本地无损音频
             </p>
             <button
               onClick={() => void pickLocalFiles()}
@@ -146,6 +150,11 @@ export function QueueDrawer() {
                     >
                       {track.title}
                     </p>
+                    <SourceBadge
+                      source={track.source}
+                      neteaseId={track.neteaseId}
+                      qqMid={track.qqMid}
+                    />
                     <span className="shrink-0 rounded bg-white/10 px-1 py-0.5 font-mono text-[9px] font-semibold text-sky-300/90">
                       {track.qualityTag}
                     </span>

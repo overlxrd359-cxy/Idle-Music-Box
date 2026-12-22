@@ -5,13 +5,15 @@ export type ThemePreset =
 
 export type AudioQualityLevel = "standard" | "exhigh" | "lossless" | "hires";
 
+export type ActiveProvider = "netease" | "qq";
+
 export type AppRoute =
   | { name: "home" }
   | { name: "explore"; category?: string }
   | { name: "albums" }
   | { name: "library"; tab?: LibraryTab }
-  | { name: "playlist"; id: string; neteaseId?: number }
-  | { name: "album"; albumId: number }
+  | { name: "playlist"; id: string; neteaseId?: number; qqDissId?: number }
+  | { name: "album"; albumId?: number; qqAlbumMid?: string }
   | { name: "artist"; artistId: number }
   | { name: "daily" }
   | { name: "search"; query: string };
@@ -37,6 +39,7 @@ export interface LyricLine {
 
 export interface MusicTrack {
   id: string;
+  source?: "local" | "netease" | "qq";
   title: string;
   artist: string;
   artists?: ArtistBrief[];
@@ -51,6 +54,8 @@ export interface MusicTrack {
   sampleRate?: number;
   localPath?: string;
   neteaseId?: number;
+  qqMid?: string;
+  qqSongId?: number;
   isTrial?: boolean;
   lyrics?: LyricLine[];
 }

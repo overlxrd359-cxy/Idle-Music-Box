@@ -22,6 +22,7 @@ import { useAppStore } from "@/stores/useAppStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
+import { useQqStore } from "@/stores/useQqStore";
 import { useToastStore } from "@/stores/useToastStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 import { AlbumDetailView } from "@/views/AlbumDetailView";
@@ -37,6 +38,7 @@ import { SearchView } from "@/views/SearchView";
 export function App() {
   const initRustPlayer = usePlayerStore((s) => s.init);
   const initNetease = useNeteaseStore((s) => s.initNetease);
+  const initQq = useQqStore((s) => s.initQq);
   const initListenTogether = useListenTogetherStore((s) => s.init);
   const setLtModalOpen = useListenTogetherStore((s) => s.setModalOpen);
   const appVersion = useUpdateStore((s) => s.appVersion);
@@ -97,7 +99,17 @@ export function App() {
     initListenTogether().then((fn) => {
       cleanupLt = fn;
     });
-    void initNetease();
+    void Promise.all([initNetease(), initQq()]).then(() => {
+      const appState = useAppStore.getState();
+      if (appState.activeProviderExplicit) return;
+      const ncmLoggedIn = Boolean(useNeteaseStore.getState().user);
+      const qqLoggedIn = Boolean(useQqStore.getState().user);
+      if (qqLoggedIn && !ncmLoggedIn) {
+        appState.setActiveProvider("qq", false);
+      } else if (ncmLoggedIn && !qqLoggedIn) {
+        appState.setActiveProvider("netease", false);
+      }
+    });
     if (isTauriEnv()) {
       void checkUpdates(false);
       void settingsApi
@@ -162,6 +174,7 @@ export function App() {
     initRustPlayer,
     initListenTogether,
     initNetease,
+    initQq,
     setVisualMode,
     setAuroraAudioReactive,
     setThemePreset,
@@ -274,12 +287,18 @@ export function App() {
         {route.name === "home" && <HomeView />}
         {route.name === "explore" && <ExploreView />}
         {route.name === "albums" && <AlbumsView />}
-        {route.name === "album" && <AlbumDetailView albumId={route.albumId} />}
+        {route.name === "album" && (
+          <AlbumDetailView albumId={route.albumId} qqAlbumMid={route.qqAlbumMid} />
+        )}
         {route.name === "artist" && <ArtistDetailView artistId={route.artistId} />}
         {route.name === "daily" && <DailyTracksView />}
         {route.name === "library" && <LibraryView />}
         {route.name === "playlist" && (
-          <PlaylistDetailView playlistId={route.id} neteaseId={route.neteaseId} />
+          <PlaylistDetailView
+            playlistId={route.id}
+            neteaseId={route.neteaseId}
+            qqDissId={route.qqDissId}
+          />
         )}
         {route.name === "search" && <SearchView query={route.query} />}
       </main>

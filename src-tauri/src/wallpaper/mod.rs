@@ -10,7 +10,7 @@ use image::{DynamicImage, GenericImageView};
 use serde::Serialize;
 
 use crate::error::AppError;
-use crate::netease::session_store::{app_data_dir, write_atomic_private};
+use crate::storage::fs::{app_data_dir, write_atomic_private};
 
 const WALLPAPER_FILENAME: &str = "custom_wallpaper.jpg";
 const MAX_DIMENSION: u32 = 1920;
