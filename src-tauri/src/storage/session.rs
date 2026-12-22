@@ -1,7 +1,9 @@
 #[cfg(any(unix, test))]
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(any(unix, test))]
+use std::path::PathBuf;
 #[cfg(any(unix, test))]
 use std::sync::OnceLock;
 
@@ -31,7 +33,6 @@ type Aes256CbcDec = cbc::Decryptor<Aes256>;
 const MASTER_KEY_FILENAME: &str = "session_master.key";
 #[cfg(any(unix, test))]
 const MAGIC_FILEKEY_V1: &[u8; 9] = b"IMB_FK_V1";
-#[cfg(any(unix, test))]
 const LEGACY_MAGIC_KC_V1: &[u8; 9] = b"IMB_KC_V1";
 #[cfg(any(windows, test))]
 const MAGIC_DPAPI_V1: &[u8; 12] = b"IMB_DPAPI_V1";
@@ -115,7 +116,6 @@ fn load_named_session_from_dir<T: DeserializeOwned + Serialize>(
     let enc_path = dir.join(encrypted_filename);
     if enc_path.exists() {
         let raw = fs::read(&enc_path)?;
-        #[cfg(any(unix, test))]
         if raw.starts_with(LEGACY_MAGIC_KC_V1) {
             log::info!(
                 "Removing obsolete Keychain-backed session blob ({}) to avoid macOS Keychain prompts",
@@ -432,6 +432,7 @@ mod tests {
 
     const NCM_ENC: &str = "netease_session.enc";
     const NCM_LEGACY: &str = "netease_session.json";
+    #[cfg(unix)]
     const QQ_ENC: &str = "qq_session.enc";
 
     #[derive(Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -499,12 +500,6 @@ mod tests {
     #[test]
     fn multi_provider_sessions_are_isolated_and_encrypted_roundtrip() {
         let tmp = tempfile::tempdir().unwrap();
-        let ncm_orig = DummySession {
-            token: "music-u-sample".into(),
-        };
-        let qq_orig = DummySession {
-            token: "Q_H_L_qq-sample".into(),
-        };
 
         let key1 = get_or_create_file_master_key(tmp.path()).unwrap();
         let key2 = get_or_create_file_master_key(tmp.path()).unwrap();
@@ -513,6 +508,12 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
+            let ncm_orig = DummySession {
+                token: "music-u-sample".into(),
+            };
+            let qq_orig = DummySession {
+                token: "Q_H_L_qq-sample".into(),
+            };
             let key_path = tmp.path().join(MASTER_KEY_FILENAME);
             let mode = fs::metadata(&key_path).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o600);
