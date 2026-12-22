@@ -34,7 +34,7 @@
           <a class="brand" href="#top">
             <img src="./assets/icon.png" alt="Idle Music Box Logo" />
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.3.5</span>
+            <span class="brand-version" id="nav-version">v1.4.0</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -72,7 +72,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.3.5 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.4.0 · MIT 开源免费</span>
             </a>
 
             <h1 data-i18n-html="hero.title">
@@ -80,7 +80,7 @@
             </h1>
 
             <p class="hero-subtitle" data-i18n-html="hero.subtitle">
-              纯 Rust 原生直连网易云音乐。打开界面是流动的北极极光、多彩流星雨与 5 套主题工坊；
+              纯 Rust 原生直连网易云音乐与 QQ 音乐，支持本地无损音频同队混排。打开界面是流动的北极极光、多彩流星雨与 5 套主题工坊；
               切入游戏自动销毁 WebView 进入潜行模式，仅保留 <strong>~10–15 MB 内存与 0% GPU</strong>，同时持续无损播放与同步听歌时长。
             </p>
 
@@ -411,15 +411,15 @@
                     <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
                   </svg>
                 </div>
-                <h3 data-i18n="feat.c4Title">纯 Rust 原生网易云生态（零 Node.js）</h3>
+                <h3 data-i18n="feat.c4Title">纯 Rust 双平台生态：网易云 + QQ 音乐（零 Node.js）</h3>
                 <p data-i18n="feat.c4Desc">
-                  扫码登录凭证在 Windows 经由静默 DPAPI 加密，在 macOS 经由 0600 独立主密钥 + AES-256-CBC-EtM 加密存储（零钥匙串弹窗）。完整支持每日推荐 30 首、私人 FM（自动续杯 + 垃圾桶反馈）、网易云「一起听」房间同步、双语点词跳转歌词，以及潜行期间持续精准上报的防风控听歌时长同步。
+                  零新增依赖原生直连网易云音乐与 QQ 音乐，顶栏一键切换平台视角，本地 + 网易云 + QQ 曲目可自由混排在同一队列无缝 Crossfade。独立加密保存双平台会话（Windows 静默 DPAPI / macOS 0600 AES-256-CBC-EtM，零钥匙串弹窗），完整覆盖歌单、我喜欢、收藏专辑、双语歌词、网易云每日推荐/私人 FM/一起听与潜行打卡。
                 </p>
                 <div class="chip-row">
+                  <span class="mini-chip">NetEase + QQ Music</span>
+                  <span class="mini-chip">Global Source Switcher</span>
                   <span class="mini-chip">DPAPI / AES-EtM</span>
                   <span class="mini-chip">Listen Together</span>
-                  <span class="mini-chip">Personal FM Refill</span>
-                  <span class="mini-chip">Stealth Scrobble</span>
                 </div>
               </article>
 
@@ -463,7 +463,7 @@
                 </div>
                 <h3 data-i18n="feat.c7Title">严格隐私与 MIT 开源</h3>
                 <p data-i18n="feat.c7Desc">
-                  零遥测、零静默外联、严格 CSP、零 unsafe 音频核心，配备 57 项前后端自动化单测与双平台 CI 门禁。
+                  零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 90 项前后端自动化单测与双平台 CI 门禁。
                 </p>
               </article>
             </div>
@@ -484,13 +484,13 @@
             <div class="changelog-shell reveal">
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.3.5">
-                    v1.3.5 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.4.0">
+                    v1.4.0 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.3.5">v1.3.5</button>
                   <button type="button" class="ver-btn" data-ver="1.3.4">v1.3.4</button>
                   <button type="button" class="ver-btn" data-ver="1.3.3">v1.3.3</button>
                   <button type="button" class="ver-btn" data-ver="1.3.2">v1.3.2</button>
-                  <button type="button" class="ver-btn" data-ver="1.3.1">v1.3.1</button>
                 </div>
                 <a
                   class="nav-github"
@@ -503,8 +503,38 @@
                 </a>
               </div>
 
+              <!-- v1.4.0 -->
+              <div class="changelog-panel active" data-ver-panel="1.4.0">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v140c1Title">纯 Rust QQ 音乐引擎</h4>
+                    <ul>
+                      <li data-i18n="cl.v140c1i1">零新增依赖纯 Rust 实现 zzc 签名与手机 QQ 扫码 OAuth 登录，独立加密落盘至 qq_session.enc。</li>
+                      <li data-i18n="cl.v140c1i2">支持单曲/歌单搜索、个人我喜欢、自建与收藏歌单、收藏专辑与专辑详情、双语歌词及合规未加密音频流（FLAC/HQ/STD 回退）。</li>
+                      <li data-i18n="cl.v140c1i3">严格遵守用户账号授权边界，绝不集成任何私有 DRM 破解。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v140c2Title">双平台融合 & 混合队列</h4>
+                    <ul>
+                      <li data-i18n="cl.v140c2i1">顶栏新增「网易云 / QQ」全局音乐源切换，首页/发现/音乐库/搜索全面随所选平台自适应，零串台催登提示。</li>
+                      <li data-i18n="cl.v140c2i2">双平台账号中心支持独立扫码管理，本地 + 网易云 + QQ 可自由混排同一队列并带来源微标。</li>
+                      <li data-i18n="cl.v140c2i3">歌词舞台自动按曲目来源拉取对应平台双语歌词，保持 ~10–15 MB 极轻潜行。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v140c3Title">底层多源架构解耦</h4>
+                    <ul>
+                      <li data-i18n="cl.v140c3i1">抽离共享 storage/{fs,session,audio_cache}，隔离多平台加密会话并共享 500 MB 流式 LRU 缓存。</li>
+                      <li data-i18n="cl.v140c3i2">引入强类型 TrackSource 与 state/online.rs 多源编排，100% 无损向后兼容旧版队列。</li>
+                      <li data-i18n="cl.v140c3i3">全仓自动化单测扩充至 90 项（61 Rust + 29 Vitest）。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.3.5 -->
-              <div class="changelog-panel active" data-ver-panel="1.3.5">
+              <div class="changelog-panel" data-ver-panel="1.3.5">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v135c1Title">壁纸安全校验 & DPAPI 单测</h4>
@@ -750,7 +780,7 @@
               <div class="guide-card reveal">
                 <h3 data-i18n="guide.g1Title">🔄 老版本无损升级</h3>
                 <p data-i18n-html="guide.g1Desc">
-                  先在系统托盘右键退出旧版本，直接运行新版安装包覆盖（macOS 拖入「应用程序」替换）即可。<strong>网易云登录态、歌单缓存、主题壁纸与所有快捷键设置都会完整保留。</strong>
+                  先在系统托盘右键退出旧版本，直接运行新版安装包覆盖（macOS 拖入「应用程序」替换）即可。<strong>网易云与 QQ 音乐登录态、歌单缓存、主题壁纸与所有快捷键设置都会完整保留。</strong>
                 </p>
               </div>
 

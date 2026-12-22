@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.3.5-10B981?style=flat-square" alt="Release v1.3.5" />
+    <img src="https://img.shields.io/badge/Release-v1.4.0-10B981?style=flat-square" alt="Release v1.4.0" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -150,11 +150,11 @@ Mainstream music clients and Electron wrappers keep an entire Chromium browser a
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>☁️ Native NetEase Cloud Music (Zero Node.js)</h3>
+      <h3>☁️ Native NetEase & QQ Music (Zero Node.js)</h3>
       <ul>
-        <li><strong>Encrypted Local Sessions</strong>: Pure-Rust QR login encrypted via <strong>Windows DPAPI</strong> or a per-user <code>0o600</code> <strong>AES-256-CBC-EtM</strong> local key on macOS/Unix—silent sign-in with zero macOS Keychain password prompts.</li>
-        <li><strong>Complete Ecosystem</strong>: Daily 30, Personal FM (<strong>auto-refill + FM trash feedback</strong>), curated playlists, albums, clickable artist profiles, and multi-dimension search.</li>
-        <li><strong>Listen Together & Stealth Scrobble</strong>: Pure-Rust <code>eapi</code> rooms driven by an explicit FSM (zero idle polling, zero private-message access); anti-abuse listening-time scrobbling keeps syncing while gaming.</li>
+        <li><strong>Dual-Platform Engine & Global Switcher</strong>: Pure-Rust native clients for both <strong>NetEase Cloud Music</strong> and <strong>QQ Music</strong> (zero extra dependencies, native <code>zzc</code> signing); switch workspaces in one click from the topbar without interrupting playback, and freely mix Local + NetEase + QQ tracks in one Crossfade queue.</li>
+        <li><strong>Zero-Popup Encrypted Sessions</strong>: Independent QR logins saved to isolated encrypted files (<code>netease_session.enc</code> / <code>qq_session.enc</code>) via <strong>Windows DPAPI</strong> or per-user <code>0o600</code> <strong>AES-256-CBC-EtM</strong> on macOS/Unix—zero macOS Keychain prompts.</li>
+        <li><strong>Complete Ecosystems</strong>: NetEase Daily 30, Personal FM (auto-refill + trash), Listen Together FSM & Stealth Scrobble; QQ Music Liked Songs, created/collected playlists, subscribed albums & album details, category discovery, and bilingual lyrics (strictly authorized unencrypted streams, zero DRM cracking).</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -177,8 +177,8 @@ flowchart TB
     subgraph UI["Interactive UI Layer · React 19 + TypeScript + Tailwind v4 + WebGL2"]
         direction LR
         Theme["5-Theme Workshop / Aurora Meteors / Wallpaper DIY"]
-        Views["Playlists / Albums / Artists / Lyrics Stage / 3D Coverflow"]
-        Controls["0ms Optimistic Controls / Shortcut Recorder / Sleep Timer"]
+        Views["Global NetEase / QQ Switcher · Playlists / Albums / Lyrics / 3D Coverflow"]
+        Controls["0ms Optimistic Controls / Hybrid Mixed Queue / Shortcut Recorder / Sleep Timer"]
     end
 
     UI <==>|"Tauri IPC (Typed AppError + Lightweight Progress Ticks)"| Core
@@ -187,10 +187,11 @@ flowchart TB
     subgraph Core["Always-On Pure-Rust Core · Typical ~10–15 MB RAM* · < 1% CPU*"]
         direction TB
         Audio["Dual-Deck Audio Engine (symphonia + cpal + ringbuf + Output Hot-Switch/Reconnect)"]
-        NCM["Native NetEase Client (weapi/eapi + 64 KB Streaming LRU Cache + DPAPI / AES-EtM)"]
+        Providers["Native NetEase (weapi/eapi) & QQ Music (zzc + OAuth) Clients + TrackSource Orchestrator"]
+        Storage["Shared Storage (Isolated DPAPI / AES-EtM Sessions + 500 MB Multi-Source LRU Cache)"]
         SMTC["OS Media Controls Bridge (Windows SMTC HWND_MESSAGE / macOS Now Playing)"]
-        Guard["Windows Game Guard + Single Instance Recall + Cooperative Shutdown"]
-        Sync["Listen Together Explicit FSM + Stealth Scrobble Time Tracker"]
+        Guard["Zero-Wakeup Stealth Game Guard + Single Instance Recall + Cooperative Shutdown"]
+        Sync["Listen Together Explicit FSM + Bounded-Retry Stealth Scrobble"]
         Util["Custom Global Shortcuts + Stealth Sleep Timer + Local Tags/Wallpaper Engine"]
     end
 ```
@@ -205,7 +206,7 @@ flowchart TB
 > **Idle Music Box** enforces three non-negotiable engineering redlines:
 > - **Zero Silent Telemetry & Zero Scanning**: Never collects analytics or scans Steam/Wallpaper Engine folders. Startup update checks are strictly opt-in (off by default); the post-update What's New dialog runs 100% offline.
 > - **OS-Grade Security Boundaries**: Credentials are encrypted via Windows DPAPI or a per-user `0o600` `OsRng` key + AES-256-CBC-EtM on macOS/Unix (zero Keychain popups); strict CSP in `tauri.conf.json`; imported wallpapers automatically strip EXIF/GPS metadata; zero `unsafe impl` in `AudioEngine`.
-> - **Dual-Platform CI Gates**: Every commit passes Windows & macOS `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` (39 Rust unit tests), plus TypeScript `tsc`, Vitest (18 frontend unit tests), and production builds.
+> - **Dual-Platform CI Gates**: Every commit passes Windows & macOS `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` (61 Rust unit tests), plus TypeScript `tsc`, Biome, Vitest (29 frontend unit tests), and production builds (**90 automated tests total**).
 
 ---
 
@@ -259,6 +260,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 Recent Release Highlights</strong></summary>
 
+- [**v1.4.0**](./docs/release-notes-v1.4.0.md) — Zero-dependency pure-Rust **QQ Music** engine (mobile QQ QR login, Liked Songs, created/collected playlists, subscribed albums & album details, bilingual lyrics, authorized FLAC/HQ/STD fallback), topbar global `NetEase / QQ` workspace switcher, hybrid Local + NetEase + QQ mixed queues with `SourceBadge`, and shared multi-source storage/cache decoupling (**90 automated tests**).
 - [**v1.3.5**](./docs/release-notes-v1.3.5.md) — Wallpaper `canonicalize` validation, cross-platform DPAPI framing unit tests, bounded 10s-cooldown Scrobble retry state machine, and zero-wakeup Stealth Game Guard.
 - [**v1.3.4**](./docs/release-notes-v1.3.4.md) — Zero-popup macOS local session encryption (`0o600` `OsRng` key + AES-256-CBC-EtM, Windows DPAPI unchanged), audio decode/stream/crossfade & `.part` cache hardening, and `SettingsModal` modular split + unified settings hydration.
 - [**v1.3.3**](./docs/release-notes-v1.3.3.md) — Frontend Store error convergence & lyric retry, top-level `ErrorBoundary`, dead custom API removal, 15-case table-driven Listen Together FSM tests, and dual-OS release verify gate.
@@ -274,4 +276,4 @@ pnpm tauri build
 
 ## 📄 License & Disclaimer
 
-Licensed under the [**MIT License**](./LICENSE). Built for personal learning, engineering research, and ultra-lightweight desktop music playback. All NetEase Cloud Music integrations strictly respect your own account permissions and membership rights, and this project is not affiliated with NetEase Cloud Music.
+Licensed under the [**MIT License**](./LICENSE). Built for personal learning, engineering research, and ultra-lightweight desktop music playback. All NetEase Cloud Music and QQ Music integrations strictly respect your own account permissions and membership rights (zero proprietary DRM cracking), and this project is not affiliated with NetEase Cloud Music or Tencent Music.

@@ -11,7 +11,7 @@
       "hero.badge": "最新正式版 · {tag} · MIT 开源免费",
       "hero.title": "打游戏不断歌，<br />后台仅占 12 MB 的极光音乐盒",
       "hero.subtitle":
-        "纯 Rust 原生直连网易云音乐。打开界面是流动的北极极光、多彩流星雨与 5 套主题工坊；切入游戏自动销毁 WebView 进入潜行模式，仅保留 <strong>~10–15 MB 内存与 0% GPU</strong>，同时持续无损播放与同步听歌时长。",
+        "纯 Rust 原生直连网易云音乐与 QQ 音乐，支持本地无损音频同队混排。打开界面是流动的北极极光、多彩流星雨与 5 套主题工坊；切入游戏自动销毁 WebView 进入潜行模式，仅保留 <strong>~10–15 MB 内存与 0% GPU</strong>，同时持续无损播放与同步听歌时长。",
       "hero.winBtn": "下载 Windows 版 (.exe)",
       "hero.macBtn": "下载 macOS 通用版 (.dmg)",
       "hero.meta":
@@ -65,9 +65,9 @@
       "feat.c3Title": "Windows SMTC & macOS 正在播放",
       "feat.c3Desc":
         "原生融合系统任务栏、锁屏与 Xbox Game Bar 媒体卡片，展示高清封面并响应系统切歌与拖拽进度。Windows 采用零 UI 常驻消息窗口，潜行期间依然有效，且提供独立隐私开关。",
-      "feat.c4Title": "纯 Rust 原生网易云生态（零 Node.js）",
+      "feat.c4Title": "纯 Rust 双平台生态：网易云 + QQ 音乐（零 Node.js）",
       "feat.c4Desc":
-        "扫码登录凭证在 Windows 经由静默 DPAPI 加密，在 macOS 经由 0600 独立主密钥 + AES-256-CBC-EtM 加密存储（零钥匙串弹窗）。完整支持每日推荐 30 首、私人 FM（自动续杯 + 垃圾桶反馈）、网易云「一起听」房间同步、双语点词跳转歌词，以及潜行期间持续精准上报的防风控听歌时长同步。",
+        "零新增依赖原生直连网易云音乐与 QQ 音乐，顶栏一键切换平台视角，本地 + 网易云 + QQ 曲目可自由混排在同一队列无缝 Crossfade。独立加密保存双平台会话（Windows 静默 DPAPI / macOS 0600 AES-256-CBC-EtM，零钥匙串弹窗），完整覆盖歌单、我喜欢、收藏专辑、双语歌词、网易云每日推荐/私人 FM/一起听与潜行打卡。",
       "feat.c5Title": "5 套主题与静态壁纸 DIY",
       "feat.c5Desc":
         "极光夜空、黑胶黑曜、专辑漫反射、磨砂雾灰与本地静态壁纸 DIY。自动缩放 ≤1920px、清除 EXIF 隐私并智能提取高可读主色。",
@@ -76,11 +76,23 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心，配备 57 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 90 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v140c1Title": "纯 Rust QQ 音乐引擎",
+      "cl.v140c1i1": "零新增依赖纯 Rust 实现 zzc 签名与手机 QQ 扫码 OAuth 登录，独立加密落盘至 qq_session.enc。",
+      "cl.v140c1i2": "支持单曲/歌单搜索、个人我喜欢、自建与收藏歌单、收藏专辑与专辑详情、双语歌词及合规未加密音频流（FLAC/HQ/STD 回退）。",
+      "cl.v140c1i3": "严格遵守用户账号授权边界，绝不集成任何私有 DRM 破解。",
+      "cl.v140c2Title": "双平台融合 & 混合队列",
+      "cl.v140c2i1": "顶栏新增「网易云 / QQ」全局音乐源切换，首页/发现/音乐库/搜索全面随所选平台自适应，零串台催登提示。",
+      "cl.v140c2i2": "双平台账号中心支持独立扫码管理，本地 + 网易云 + QQ 可自由混排同一队列并带来源微标。",
+      "cl.v140c2i3": "歌词舞台自动按曲目来源拉取对应平台双语歌词，保持 ~10–15 MB 极轻潜行。",
+      "cl.v140c3Title": "底层多源架构解耦",
+      "cl.v140c3i1": "抽离共享 storage/{fs,session,audio_cache}，隔离多平台加密会话并共享 500 MB 流式 LRU 缓存。",
+      "cl.v140c3i2": "引入强类型 TrackSource 与 state/online.rs 多源编排，100% 无损向后兼容旧版队列。",
+      "cl.v140c3i3": "全仓自动化单测扩充至 90 项（61 Rust + 29 Vitest）。",
       "cl.v135c1Title": "壁纸安全校验 & DPAPI 单测",
       "cl.v135c1i1": "本地壁纸导入先执行 fs::canonicalize 规范化与 JPG/PNG/WebP 白名单校验。",
       "cl.v135c1i2": "抽离 Windows DPAPI blob 封装/解包纯函数，双平台 CI 同步覆盖魔数与截断边界。",
@@ -172,7 +184,7 @@
       "guide.subtitle": "覆盖安装保留全部数据，一分钟轻松开听。",
       "guide.g1Title": "🔄 老版本无损升级",
       "guide.g1Desc":
-        "先在系统托盘右键退出旧版本，直接运行新版安装包覆盖（macOS 拖入「应用程序」替换）即可。<strong>网易云登录态、歌单缓存、主题壁纸与所有快捷键设置都会完整保留。</strong>",
+        "先在系统托盘右键退出旧版本，直接运行新版安装包覆盖（macOS 拖入「应用程序」替换）即可。<strong>网易云与 QQ 音乐登录态、歌单缓存、主题壁纸与所有快捷键设置都会完整保留。</strong>",
       "guide.g2Title": "🪟 Windows 首次安装",
       "guide.g2Desc":
         "个人开源项目未购买商业 EV 代码签名，首次双击 <code>.exe</code> 如遇到蓝色 SmartScreen 拦截提示，点击「更多信息 → 仍要运行」即可安心安装（源码与 CI 构建全程公开可查）。",
@@ -200,7 +212,7 @@
       "hero.badge": "Latest Release · {tag} · MIT Open Source",
       "hero.title": "Zero-Lag Gaming Music.<br />~12 MB in Stealth Mode.",
       "hero.subtitle":
-        "A pure-Rust desktop player for NetEase Cloud Music. Enjoy volumetric Arctic Aurora visuals and 5 themes when open—or automatically destroy the WebView when gaming to run at <strong>~10–15 MB RAM & 0% GPU</strong> with lossless audio and scrobble sync intact.",
+        "A pure-Rust desktop player for NetEase Cloud Music, QQ Music, and local lossless audio. Enjoy volumetric Arctic Aurora visuals and 5 themes when open—or automatically destroy the WebView when gaming to run at <strong>~10–15 MB RAM & 0% GPU</strong> with lossless audio and scrobble sync intact.",
       "hero.winBtn": "Download for Windows (.exe)",
       "hero.macBtn": "Download for macOS (.dmg)",
       "hero.meta":
@@ -254,9 +266,9 @@
       "feat.c3Title": "Windows SMTC & macOS Now Playing",
       "feat.c3Desc":
         "Integrates seamlessly with the taskbar, lock screen, and Xbox Game Bar with artwork and transport controls. Anchored to a zero-UI message window on Windows so SMTC survives Stealth Mode, with a privacy toggle.",
-      "feat.c4Title": "Native NetEase Ecosystem (Zero Node.js)",
+      "feat.c4Title": "Dual-Platform Native Engine: NetEase + QQ Music",
       "feat.c4Desc":
-        "QR login protected by silent Windows DPAPI or a per-user 0600 OsRng key + AES-256-CBC-EtM on macOS/Unix (zero Keychain prompts). Full support for Daily 30, Personal FM (auto-refill + trash), Listen Together rooms, click-to-seek bilingual lyrics, and Stealth-safe listening-time scrobbling.",
+        "Zero-dependency pure-Rust clients for NetEase Cloud Music and QQ Music with one-click global workspace switching and seamless mixed Local + NetEase + QQ Crossfade queues. Isolated encrypted sessions (silent Windows DPAPI / macOS 0600 AES-256-CBC-EtM, zero Keychain popups) with playlists, Liked Songs, subscribed albums, bilingual lyrics, Listen Together, and Stealth scrobbling.",
       "feat.c5Title": "5 Themes & Static Wallpaper DIY",
       "feat.c5Desc":
         "Aurora, Vinyl Obsidian, Album Glow, Matte Slate, and local static Wallpaper DIY with pure-Rust ≤1920px resizing, EXIF stripping, and smart contrast-safe accent extraction.",
@@ -265,11 +277,23 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, backed by 57 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 90 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v140c1Title": "Pure-Rust QQ Music Engine",
+      "cl.v140c1i1": "Zero-dependency pure-Rust zzc signing and mobile QQ QR OAuth login stored in isolated encrypted qq_session.enc.",
+      "cl.v140c1i2": "Supports song/playlist search, Liked Songs, created/collected playlists, subscribed albums & album details, bilingual lyrics, and authorized unencrypted audio streaming (FLAC/HQ/STD fallback).",
+      "cl.v140c1i3": "Strictly honors user account permissions with zero proprietary DRM cracking.",
+      "cl.v140c2Title": "Dual-Platform UI & Mixed Queue",
+      "cl.v140c2i1": "Added topbar global NetEase / QQ source switcher so Home, Explore, Library, and Search natively follow the active platform.",
+      "cl.v140c2i2": "Dual-platform account center for independent sign-in; seamlessly mix Local, NetEase, and QQ tracks in one crossfading queue with source badges.",
+      "cl.v140c2i3": "Automatic per-source bilingual lyrics in Lyrics Stage while keeping ~10-15 MB Stealth Mode.",
+      "cl.v140c3Title": "Multi-Source Architecture Decoupling",
+      "cl.v140c3i1": "Extracted shared storage/{fs,session,audio_cache} for isolated encrypted sessions and shared 500 MB streaming LRU caching.",
+      "cl.v140c3i2": "Introduced typed TrackSource and state/online.rs with 100% lossless migration of legacy persisted queues.",
+      "cl.v140c3i3": "Expanded automated test suite to 90 tests (61 Rust + 29 Vitest).",
       "cl.v135c1Title": "Wallpaper Validation & DPAPI Tests",
       "cl.v135c1i1": "Canonicalized local wallpaper paths with regular-file and JPG/PNG/WebP allowlist validation.",
       "cl.v135c1i2": "Extracted Windows DPAPI blob framing into pure functions tested across macOS & Windows CI.",
@@ -382,7 +406,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.3.5", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.4.0", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

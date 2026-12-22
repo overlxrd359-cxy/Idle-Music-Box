@@ -2,6 +2,12 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.4.0] - 2026-12-22
+
+- 完整说明：[`docs/release-notes-v1.4.0.md`](docs/release-notes-v1.4.0.md)
+- 更新说明图：[`docs/promo-v1.4.0.png`](docs/promo-v1.4.0.png)
+- 核心变化：零新增依赖纯 Rust 接入 QQ 音乐（`zzc` 签名、手机 QQ 扫码登录、单曲/歌单搜索、我喜欢/个人歌单、双语歌词、授权未加密音频流 FLAC/HQ/STD 逐级回退）、双平台账号中心与本地/网易云/QQ 三源混合队列（带来源微标与自动双语歌词）、抽离共享 `storage/{fs,session,audio_cache}` 与 `state/online.rs` 多源编排解耦（强类型 `TrackSource` 无损兼容旧版队列）。
+
 ## [v1.3.5] - 2026-12-21
 
 - 完整说明：[`docs/release-notes-v1.3.5.md`](docs/release-notes-v1.3.5.md)

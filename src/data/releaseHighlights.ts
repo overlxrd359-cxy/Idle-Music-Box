@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.4.0": {
+    version: "1.4.0",
+    headline: "纯 Rust 接入 QQ 音乐、双平台混合队列与底层多源解耦",
+    subtitle:
+      "零新增依赖直连 QQ 音乐，本地 / 网易云 / QQ 三源同队无缝混排，并完成共享加密会话与多源流式缓存解耦。",
+    items: [
+      {
+        tag: "QQ 音乐",
+        title: "纯 Rust 原生 QQ 音乐引擎 & 手机 QQ 扫码登录",
+        description:
+          "零新增第三方依赖实现 zzc 签名、手机 QQ 扫码 OAuth 登录（加密落盘至独立 qq_session.enc）、单曲与歌单搜索、个人我喜欢/歌单与双语歌词；仅播合法授权未加密音频流并支持 FLAC/HQ/STD 逐级回退。",
+      },
+      {
+        tag: "多源融合",
+        title: "全局音乐源切换、双平台账号中心与跨平台混合队列",
+        description:
+          "顶栏新增「网易云 / QQ」全局视角切换，首页、发现、音乐库与搜索页全面随当前平台自适应（零串台登录提示），同时支持双账号独立管理，本地/网易云/QQ 曲目依然可在同一队列无缝混排 Crossfade。",
+      },
+      {
+        tag: "架构解耦",
+        title: "抽离共享存储原语、多源 LRU 缓存与强类型 TrackSource",
+        description:
+          "抽离 storage/{fs,session,audio_cache} 统一加密落盘与 500 MB 跨源流式缓存；拆出 state/online.rs 统一多源解析与预载，强类型 TrackSource 无损向后兼容旧版持久化队列。",
+      },
+    ],
+  },
   "1.3.5": {
     version: "1.3.5",
     headline: "安全校验补强、打卡有限重试与潜行零唤醒守护",
@@ -184,10 +210,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.3.5",
-      headline: `已更新至 v${clean || "1.3.5"}`,
+      version: clean || "1.4.0",
+      headline: `已更新至 v${clean || "1.4.0"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.3.5"].items,
+      items: RELEASE_HIGHLIGHTS["1.4.0"].items,
     }
   );
 }

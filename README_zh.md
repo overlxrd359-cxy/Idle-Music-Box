@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.3.5-10B981?style=flat-square" alt="Release v1.3.5" />
+    <img src="https://img.shields.io/badge/Release-v1.4.0-10B981?style=flat-square" alt="Release v1.4.0" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -77,7 +77,7 @@
 ## ⬇ 极速下载与安装
 
 > [!TIP]
-> **推荐使用官方网站边缘加速直链下载**（无需代理，国内直连满速）；覆盖安装会自动保留网易云登录态、歌单缓存、主题壁纸与自定义快捷键。
+> **推荐使用官方网站边缘加速直链下载**（无需代理，国内直连满速）；覆盖安装会自动保留网易云与 QQ 音乐登录态、歌单缓存、主题壁纸与自定义快捷键。
 
 | 平台 | 官网全球边缘直链（推荐） | GitHub Releases 备用 | 系统要求 |
 | :--- | :--- | :--- | :--- |
@@ -150,11 +150,11 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>☁️ 原生网易云生态（零 Node.js）</h3>
+      <h3>☁️ 原生双平台生态：网易云 + QQ 音乐（零 Node.js）</h3>
       <ul>
-        <li><strong>免弹窗本地加密登录</strong>：纯 Rust 扫码登录，Windows 使用原生静默 <strong>DPAPI</strong>，macOS / Unix 使用 <code>0o600</code> 仅当前用户可读主密钥 + <strong>AES-256-CBC-EtM</strong> 加密落盘，告别钥匙串反复弹窗。</li>
-        <li><strong>完整曲库与电台</strong>：每日推荐 30 首、私人 FM（<strong>自动续杯 + 垃圾桶反馈</strong>）、精选歌单、专辑页、全站艺人主页与四维综合搜索。</li>
-        <li><strong>一起听 & 潜行听歌同步</strong>：纯 Rust <code>eapi</code> 建房/链接加入/接管手机端（显式状态机驱动，未进房 0 轮询不读私信）；防风控 Scrobble 在潜行打游戏期间照常同步。</li>
+        <li><strong>双平台引擎 & 全局视角切换</strong>：零新增依赖纯 Rust 同时直连<strong>网易云音乐</strong>与 <strong>QQ 音乐</strong>（原生 <code>zzc</code> 签名）；顶栏一键切换平台视角不打断播放，本地 + 网易云 + QQ 曲目可自由混排在同一队列无缝 Crossfade。</li>
+        <li><strong>免弹窗隔离加密登录</strong>：双平台账号独立扫码、独立加密落盘（<code>netease_session.enc</code> / <code>qq_session.enc</code>），Windows 使用原生静默 <strong>DPAPI</strong>，macOS 使用 <code>0o600</code> 本地主密钥 + <strong>AES-256-CBC-EtM</strong>，彻底告别钥匙串反复弹窗。</li>
+        <li><strong>双源完整曲库体验</strong>：网易云支持每日推荐、私人 FM（自动续杯+垃圾桶）、一起听 FSM 与潜行 Scrobble；QQ 音乐支持我喜欢、自建/收藏歌单、收藏专辑与专辑详情、歌单广场与双语歌词（仅播合法授权未加密音源，绝不破解 DRM）。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -177,8 +177,8 @@ flowchart TB
     subgraph UI["前端交互层 · React 19 + TypeScript + Tailwind v4 + WebGL2"]
         direction LR
         Theme["5 套主题工坊 / 极光流星 / 壁纸 DIY"]
-        Views["歌单 / 专辑 / 艺人 / 沉浸歌词 / 3D Coverflow"]
-        Controls["0ms 乐观播控 / 快捷键录制 / 睡眠定时"]
+        Views["全局网易云/QQ 切源 · 歌单 / 专辑 / 艺人 / 沉浸歌词 / 3D Coverflow"]
+        Controls["0ms 乐观播控 / 三源混合队列 / 快捷键录制 / 睡眠定时"]
     end
 
     UI <==>|"Tauri IPC (强类型 AppError + 轻量进度 Tick)"| Core
@@ -187,10 +187,11 @@ flowchart TB
     subgraph Core["常驻纯 Rust 核心层 · 典型 ~10–15 MB 内存* · CPU < 1%*"]
         direction TB
         Audio["双轨音频引擎 (symphonia + cpal + ringbuf + 输出设备热切/重连)"]
-        NCM["原生网易云客户端 (weapi/eapi + 64 KB 流式 LRU 缓存 + DPAPI / AES-EtM)"]
+        Providers["原生网易云 (weapi/eapi) & QQ 音乐 (zzc + OAuth) 客户端 + TrackSource 多源编排"]
+        Storage["共享存储层 (隔离 DPAPI / AES-EtM 会话 + 500 MB 跨源流式 LRU 缓存)"]
         SMTC["系统媒体控制桥接 (Windows SMTC HWND_MESSAGE / macOS Now Playing)"]
-        Guard["Windows 游戏守护 + 单实例唤回 + 协作式优雅退出"]
-        Sync["一起听显式状态机 (FSM) + 潜行 Scrobble 听歌时长同步"]
+        Guard["潜行零唤醒游戏守护 + 单实例唤回 + 协作式优雅退出"]
+        Sync["一起听显式状态机 (FSM) + 有限重试潜行 Scrobble 听歌时长同步"]
         Util["全局快捷键 + 潜行睡眠定时器 + 本地标签/壁纸处理器"]
     end
 ```
@@ -205,7 +206,7 @@ flowchart TB
 > **Idle Music Box** 坚持「极致轻量、隐私透明、工程可验证」三条不可突破的红线：
 > - **零静默外联与零遥测**：不收集任何使用数据、不扫描本地游戏/壁纸目录；更新检查默认关闭（仅在用户手动点击或主动开启后每 24h 最多查询一次公开版本号），升级弹窗 100% 本地比对。
 > - **本机安全防护**：登录态在 Windows 经由静默 DPAPI 加密，在 macOS / Unix 经由 `0o600` `OsRng` 独立主密钥 + AES-256-CBC-EtM 加密（零钥匙串弹窗）；收紧严格 CSP；自定义壁纸自动剥离 EXIF / GPS 元数据；`AudioEngine` 零 `unsafe impl`。
-> - **双平台 CI 自动化门禁**：每次提交均强制通过 Windows + macOS `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked`（39 项 Rust 单测）以及前端 `tsc` + Vitest（18 项单测）+ 生产构建。
+> - **双平台 CI 自动化门禁**：每次提交均强制通过 Windows + macOS `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked`（61 项 Rust 单测）以及前端 Biome + `tsc` + Vitest（29 项单测）+ 生产构建（合计 **90 项自动化单测**）。
 
 ---
 
@@ -259,6 +260,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 近期版本发布记录</strong></summary>
 
+- [**v1.4.0**](./docs/release-notes-v1.4.0.md) — 零新增依赖纯 Rust 接入 **QQ 音乐**（手机 QQ 扫码登录、我喜欢、自建与收藏歌单、收藏专辑与专辑详情、双语歌词、合规 FLAC/HQ/STD 回退）、顶栏全局「网易云 / QQ」视角切换、本地 + 网易云 + QQ 三源同队无缝混排与来源微标、共享存储与多源缓存解耦（**90 项自动化单测**）。
 - [**v1.3.5**](./docs/release-notes-v1.3.5.md) — 壁纸导入 `canonicalize` 校验、Windows DPAPI 封装跨平台单测、Scrobble 有限重试状态机与 Game Guard 潜行零唤醒升级。
 - [**v1.3.4**](./docs/release-notes-v1.3.4.md) — 根治 macOS 钥匙串反复弹窗（`0o600` 随机主密钥 + AES-256-CBC-EtM，Windows 保持静默 DPAPI）、音频/缓存错误边界修复与 `.part` 自动清扫、拆分超千行 `SettingsModal` 并统一设置水合。
 - [**v1.3.3**](./docs/release-notes-v1.3.3.md) — 收敛前端 Store 静默吞错与歌词负缓存、新增顶层 `ErrorBoundary`、移除无效备用地址死设置、重写 15 组真表驱动 FSM 单测并补齐双平台 Tag 发布门禁。
@@ -274,4 +276,4 @@ pnpm tauri build
 
 ## 📄 开源协议与免责声明
 
-本项目基于 [**MIT License**](./LICENSE) 开源。仅用于个人学习、技术研究与轻量化桌面音频播放体验；所有网易云音乐相关功能均严格遵循用户自身账号权限与会员权益，与网易云音乐官方无任何隶属关系。
+本项目基于 [**MIT License**](./LICENSE) 开源。仅用于个人学习、技术研究与轻量化桌面音频播放体验；所有网易云音乐与 QQ 音乐相关功能均严格遵循用户自身账号权限与会员权益（绝不破解私有 DRM），与网易云音乐及腾讯音乐官方无任何隶属关系。

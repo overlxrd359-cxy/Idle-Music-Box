@@ -21,10 +21,10 @@ Idle Music Box 是面向游戏玩家与专注办公场景的**极致轻量纯 Ru
 
 ### 红线 B：隐私、零静默外联与防风控
 
-- **零静默外联**：除用户显式操作触发的业务请求（如播放网易云曲目、手动点击或显式开启检查更新）外，严禁任何遥测、统计、埋点或静默联网行为。
-- **凭据安全**：网易云会话必须加密落盘——Windows 使用原生静默 **DPAPI**；macOS / Unix 因开源免费应用未配备商业 Apple Developer ID 签名，停用系统 Login Keychain 以消除反复密码弹窗，改用应用数据目录 `0o600` 仅当前用户可读的 `OsRng` 随机主密钥 + AES-256-CBC Encrypt-then-MAC 加密落盘并进程内缓存；**绝不**将 Cookie、Token 或用户隐私明文写入日志、错误信息或提交到仓库。
+- **零静默外联**：除用户显式操作触发的业务请求（如播放网易云/QQ 音乐曲目、手动点击或显式开启检查更新）外，严禁任何遥测、统计、埋点或静默联网行为。
+- **凭据安全**：在线平台会话（网易云 `netease_session.enc`、QQ 音乐 `qq_session.enc`）必须独立加密落盘——Windows 使用原生静默 **DPAPI**；macOS / Unix 因开源免费应用未配备商业 Apple Developer ID 签名，停用系统 Login Keychain 以消除反复密码弹窗，改用应用数据目录 `0o600` 仅当前用户可读的 `OsRng` 随机主密钥 + AES-256-CBC Encrypt-then-MAC 加密落盘并进程内缓存；**绝不**将 Cookie、Token 或用户隐私明文写入日志、错误信息或提交到仓库。
 - **用户文件隐私**：本地壁纸与封面处理仅针对用户主动选择的文件，不扫描无关系统目录；导入的本地壁纸经 Rust 缩放重编码落盘时自动剥离 EXIF / GPS 元数据。
-- **防账号风控**：涉及网易云批量、重试或定时同步接口（如灰歌跳过、一起听心跳、私人 FM 续杯）必须内置**速率限制 / 防抖与连续失败熔断机制**，禁止无限重试死循环。
+- **合规与防账号风控**：仅播放用户账号合法授权的未加密音频流，绝不集成 DRM 破解或灰产解锁；涉及批量、重试或定时同步接口（如灰歌跳过、一起听心跳、私人 FM 续杯）必须内置**速率限制 / 防抖与连续失败熔断机制**，禁止无限重试死循环。
 
 ### 红线 C：单一真相源（Single Source of Truth）
 
@@ -52,13 +52,14 @@ Idle Music Box 是面向游戏玩家与专注办公场景的**极致轻量纯 Ru
 ```text
 Tauri Commands (lib.rs)
   -> State / Orchestration (state/*)
-  -> Domain & Protocol Modules (audio/*, netease/*, tray/*, game_guard/*, media_controls/*, shortcuts/*, wallpaper/*, updater/*)
+  -> Domain & Protocol Modules (audio/*, netease/*, qq/*, storage/*, tray/*, game_guard/*, media_controls/*, shortcuts/*, wallpaper/*, updater/*)
 ```
 
 - **`lib.rs`**：只负责 Tauri 插件装配、窗口初始化与 Command 薄转发，不堆积复杂业务逻辑。
-- **`state/`**：编排播放器核心状态机、队列、持久化、听歌打卡与睡眠定时，向前端分发瘦身后的事件。
-- **`audio/`**：专注解码、重采样、双轨混音、设备枚举/热切与本地标签提取，不感知网易云协议或 UI 状态。
-- **`netease/`**：封装加密（`weapi`/`eapi`）、HTTP 客户端、响应解析、流式 LRU 缓存、加密会话存储与一起听纯函数 FSM。
+- **`state/`**：编排播放器核心状态机、多源队列（`TrackSource`）、在线解析与预载（`online.rs`）、持久化、听歌打卡与睡眠定时，向前端分发瘦身后的事件。
+- **`audio/`**：专注解码、重采样、双轨混音、设备枚举/热切与本地标签提取，不感知在线平台协议或 UI 状态。
+- **`storage/`**：共享原子私有写盘（`fs.rs`）、多平台隔离加密会话存储（`session.rs`）与命名空间化 500 MB 流式 LRU 磁盘缓存（`audio_cache.rs`）。
+- **`netease/` & `qq/`**：分别封装网易云（`weapi`/`eapi`、一起听 FSM）与 QQ 音乐（纯 Rust `zzc` 签名、手机 QQ 扫码 OAuth、`CgiGetVkey` 与解析器）原生客户端。
 - **系统集成模块**（`tray` / `game_guard` / `media_controls` / `shortcuts` / `wallpaper` / `updater`）：彼此低耦合，通过清晰句柄或事件与 `state` 协作，平台条件编译代码（`#[cfg(target_os = ...)]`）尽量局限在模块内部。
 
 ### React 前端（`src/`）

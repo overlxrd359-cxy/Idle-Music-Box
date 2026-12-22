@@ -16,7 +16,11 @@ describe("releaseHighlights", () => {
     expect(shouldShowWhatsNew("", null)).toBe(false);
   });
 
-  it("returns bundled highlights for 1.3.5 through 1.3.0 and graceful fallback for unknown versions", () => {
+  it("returns bundled highlights for 1.4.0 through 1.3.0 and graceful fallback for unknown versions", () => {
+    const v140 = getHighlightsForVersion("v1.4.0");
+    expect(v140.version).toBe("1.4.0");
+    expect(v140.items.length).toBeGreaterThanOrEqual(3);
+
     const v135 = getHighlightsForVersion("v1.3.5");
     expect(v135.version).toBe("1.3.5");
     expect(v135.items.length).toBeGreaterThanOrEqual(3);
@@ -41,10 +45,10 @@ describe("releaseHighlights", () => {
     expect(prev.version).toBe("1.3.0");
     expect(prev.items.length).toBeGreaterThanOrEqual(3);
 
-    expect(shouldShowWhatsNew("1.3.5", "1.3.4")).toBe(true);
+    expect(shouldShowWhatsNew("1.4.0", "1.3.5")).toBe(true);
 
-    const fallback = getHighlightsForVersion("1.4.0");
-    expect(fallback.version).toBe("1.4.0");
+    const fallback = getHighlightsForVersion("1.5.0");
+    expect(fallback.version).toBe("1.5.0");
     expect(fallback.items.length).toBeGreaterThan(0);
   });
 });
