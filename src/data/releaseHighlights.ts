@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.4.1": {
+    version: "1.4.1",
+    headline: "QQ 音乐微信扫码登录、完整 5-Tab 搜索与歌手主页、右键菜单与会话护栏",
+    subtitle:
+      "补齐 QQ 音乐三大日常高频体验：支持微信/手机 QQ 双入口扫码、全量歌手/专辑检索与直达主页，以及曲目右键菜单与 72h 会话过期提醒。",
+    items: [
+      {
+        tag: "微信登录",
+        title: "QQ 音乐接入微信扫码登录（QQ / 微信双入口）",
+        description:
+          "纯 Rust 零新增依赖接入微信开放平台 OAuth2 扫码，双平台账号中心新增「手机 QQ 扫码 | 微信扫码」切换胶囊，独立加密落盘并完整兼容已有 v1.4.0 会话。",
+      },
+      {
+        tag: "搜索与歌手",
+        title: "QQ 完整 5-Tab 搜索（艺人/专辑）与纯 Rust 歌手主页",
+        description:
+          "搜索页在 QQ 模式下开放综合/单曲/艺人/专辑/歌单全部 5 个标签；歌单、专辑、底栏播放条与歌词舞台中的 QQ 歌手名均可点击直达歌手主页查看热门单曲与全部专辑。",
+      },
+      {
+        tag: "交互与护栏",
+        title: "QQ 曲目统一右键菜单 & 72h 会话临期/过期优雅护栏",
+        description:
+          "搜索、歌单、专辑、歌手页与音乐库全面接入 QQ 曲目右键菜单（立即播放/插播/加队尾/前往艺人或专辑）；纯本地零联网检测 musickey 有效期，临期或过期一键引导重新扫码。",
+      },
+    ],
+  },
   "1.4.0": {
     version: "1.4.0",
     headline: "纯 Rust 接入 QQ 音乐、双平台混合队列与底层多源解耦",
@@ -210,10 +236,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.4.0",
-      headline: `已更新至 v${clean || "1.4.0"}`,
+      version: clean || "1.4.1",
+      headline: `已更新至 v${clean || "1.4.1"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.4.0"].items,
+      items: RELEASE_HIGHLIGHTS["1.4.1"].items,
     }
   );
 }

@@ -34,7 +34,7 @@
           <a class="brand" href="#top">
             <img src="./assets/icon.png" alt="Idle Music Box Logo" />
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.4.0</span>
+            <span class="brand-version" id="nav-version">v1.4.1</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -72,7 +72,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.4.0 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.4.1 · MIT 开源免费</span>
             </a>
 
             <h1 data-i18n-html="hero.title">
@@ -484,13 +484,13 @@
             <div class="changelog-shell reveal">
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.4.0">
-                    v1.4.0 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.4.1">
+                    v1.4.1 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.4.0">v1.4.0</button>
                   <button type="button" class="ver-btn" data-ver="1.3.5">v1.3.5</button>
                   <button type="button" class="ver-btn" data-ver="1.3.4">v1.3.4</button>
                   <button type="button" class="ver-btn" data-ver="1.3.3">v1.3.3</button>
-                  <button type="button" class="ver-btn" data-ver="1.3.2">v1.3.2</button>
                 </div>
                 <a
                   class="nav-github"
@@ -503,8 +503,38 @@
                 </a>
               </div>
 
+              <!-- v1.4.1 -->
+              <div class="changelog-panel active" data-ver-panel="1.4.1">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v141c1Title">QQ 音乐微信扫码登录</h4>
+                    <ul>
+                      <li data-i18n="cl.v141c1i1">纯 Rust 零新增依赖接入微信开放平台 OAuth2 扫码，后端直接抓取二维码转 Data URL，零额外 CSP 暴露。</li>
+                      <li data-i18n="cl.v141c1i2">账号中心 QQ 音乐 Tab 新增「手机 QQ 扫码 | 微信扫码」切换胶囊，支持 4s 有界长轮询与代际防竞态取消。</li>
+                      <li data-i18n="cl.v141c1i3">会话持久化区分 login_type 并 100% 兼容老版 v1.4.0 加密会话无感升级。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v141c2Title">完整 5-Tab 搜索 & QQ 歌手主页</h4>
+                    <ul>
+                      <li data-i18n="cl.v141c2i1">QQ 模式搜索补齐「艺人」与「专辑」标签，全面开放综合/单曲/艺人/专辑/歌单 5-Tab 对称体验。</li>
+                      <li data-i18n="cl.v141c2i2">新增三合一批量接口拉取 QQ 歌手详情、热门单曲与全部专辑，全站歌手名（含底栏与歌词页）可点击直达。</li>
+                      <li data-i18n="cl.v141c2i3">搜索与歌手解析拆入独立模块 qq/artists.rs，保持全仓 Rust 源文件严格控制在千行以内。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v141c3Title">右键菜单 & 72h 会话过期护栏</h4>
+                    <ul>
+                      <li data-i18n="cl.v141c3i1">TrackContextMenu 全面适配 QQ 曲目，支持右键立即播放、下一首插播、加入队尾及前往歌手/专辑。</li>
+                      <li data-i18n="cl.v141c3i2">纯本地零联网检测 musickey 有效期，临期（< 6h）或已过期给出优雅提示与一键重新扫码入口。</li>
+                      <li data-i18n="cl.v141c3i3">全仓自动化单测扩充至 98 项（66 Rust + 32 Vitest），并同步加固跨平台 Windows CI。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.4.0 -->
-              <div class="changelog-panel active" data-ver-panel="1.4.0">
+              <div class="changelog-panel" data-ver-panel="1.4.0">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v140c1Title">纯 Rust QQ 音乐引擎</h4>

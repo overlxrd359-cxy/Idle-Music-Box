@@ -76,11 +76,23 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 90 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 98 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v141c1Title": "QQ 音乐微信扫码登录",
+      "cl.v141c1i1": "纯 Rust 零新增依赖接入微信开放平台 OAuth2 扫码，后端直接抓取二维码转 Data URL，零额外 CSP 暴露。",
+      "cl.v141c1i2": "账号中心 QQ 音乐 Tab 新增「手机 QQ 扫码 | 微信扫码」切换胶囊，支持 4s 有界长轮询与代际防竞态取消。",
+      "cl.v141c1i3": "会话持久化区分 login_type 并 100% 兼容老版 v1.4.0 加密会话无感升级。",
+      "cl.v141c2Title": "完整 5-Tab 搜索 & QQ 歌手主页",
+      "cl.v141c2i1": "QQ 模式搜索补齐「艺人」与「专辑」标签，全面开放综合/单曲/艺人/专辑/歌单 5-Tab 对称体验。",
+      "cl.v141c2i2": "新增三合一批量接口拉取 QQ 歌手详情、热门单曲与全部专辑，全站歌手名（含底栏与歌词页）可点击直达。",
+      "cl.v141c2i3": "搜索与歌手解析拆入独立模块 qq/artists.rs，保持全仓 Rust 源文件严格控制在千行以内。",
+      "cl.v141c3Title": "右键菜单 & 72h 会话过期护栏",
+      "cl.v141c3i1": "TrackContextMenu 全面适配 QQ 曲目，支持右键立即播放、下一首插播、加入队尾及前往歌手/专辑。",
+      "cl.v141c3i2": "纯本地零联网检测 musickey 有效期，临期（< 6h）或已过期给出优雅提示与一键重新扫码入口。",
+      "cl.v141c3i3": "全仓自动化单测扩充至 98 项（66 Rust + 32 Vitest），并同步加固跨平台 Windows CI。",
       "cl.v140c1Title": "纯 Rust QQ 音乐引擎",
       "cl.v140c1i1": "零新增依赖纯 Rust 实现 zzc 签名与手机 QQ 扫码 OAuth 登录，独立加密落盘至 qq_session.enc。",
       "cl.v140c1i2": "支持单曲/歌单搜索、个人我喜欢、自建与收藏歌单、收藏专辑与专辑详情、双语歌词及合规未加密音频流（FLAC/HQ/STD 回退）。",
@@ -277,11 +289,23 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 90 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 98 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v141c1Title": "WeChat QR Login for QQ Music",
+      "cl.v141c1i1": "Zero-dependency pure-Rust WeChat Open Platform OAuth2 QR login with backend Data-URL QR fetching and zero CSP relaxation.",
+      "cl.v141c1i2": "Added Mobile QQ | WeChat switcher inside the Account Center with bounded 4s long-polling and race-safe cancellation.",
+      "cl.v141c1i3": "Persists login_type with 100% seamless backward compatibility for existing v1.4.0 encrypted sessions.",
+      "cl.v141c2Title": "5-Tab QQ Search & Artist Pages",
+      "cl.v141c2i1": "Unlocked Artists and Albums tabs in QQ Search for full 5-tab parity (All / Songs / Artists / Albums / Playlists).",
+      "cl.v141c2i2": "Added batched QQ artist detail fetching (bio, hot songs, albums) with clickable QQ artist links across Search, Playlists, Albums, PlayerBar, and Lyrics Stage.",
+      "cl.v141c2i3": "Extracted qq/artists.rs to keep all Rust source modules lean and under 1000 lines.",
+      "cl.v141c3Title": "Context Menu & Session Expiry Guard",
+      "cl.v141c3i1": "Extended TrackContextMenu to support QQ tracks (Play Now, Play Next, Enqueue, Go to Artist / Album).",
+      "cl.v141c3i2": "Added zero-network local musickey expiry checks with gentle expiring-soon (<6h) and expired re-scan prompts.",
+      "cl.v141c3i3": "Expanded automated test coverage to 98 tests (66 Rust + 32 Vitest) alongside Windows CI CRLF/Clippy hardening.",
       "cl.v140c1Title": "Pure-Rust QQ Music Engine",
       "cl.v140c1i1": "Zero-dependency pure-Rust zzc signing and mobile QQ QR OAuth login stored in isolated encrypted qq_session.enc.",
       "cl.v140c1i2": "Supports song/playlist search, Liked Songs, created/collected playlists, subscribed albums & album details, bilingual lyrics, and authorized unencrypted audio streaming (FLAC/HQ/STD fallback).",
@@ -406,7 +430,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.4.0", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.4.1", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

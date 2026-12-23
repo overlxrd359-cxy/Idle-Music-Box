@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.4.1] - 2026-12-23
+
+- 完整说明：[`docs/release-notes-v1.4.1.md`](docs/release-notes-v1.4.1.md)
+- 核心变化：QQ 音乐接入纯 Rust 微信扫码登录（与手机 QQ 扫码双入口自由切换，加密落盘且兼容 `v1.4.0` 会话）、QQ 完整 5-Tab 搜索（补齐艺人/专辑）与纯 Rust QQ 歌手主页（全站歌手名可点击直达）、QQ 曲目统一右键菜单与纯本地零联网 `musickey` 临期/过期优雅护栏，全仓自动化单测扩充至 98 项（66 Rust + 32 Vitest）。
+
 ## [v1.4.0] - 2026-12-22
 
 - 完整说明：[`docs/release-notes-v1.4.0.md`](docs/release-notes-v1.4.0.md)
