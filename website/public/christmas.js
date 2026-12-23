@@ -20,18 +20,50 @@
     [0.91, 0.6, "rgba(251, 113, 133, 0.85)"],
   ];
 
-  const GREETINGS_ZH = [
-    "🎄 圣诞快乐！愿极光与好音乐陪你度过每一个温暖冬夜。",
-    "❄️ 潜行 12 MB + 0% GPU，圣诞夜打游戏照样丝滑听无损 FLAC！",
-    "🛷 圣诞老人与红鼻鲁道夫刚乘着 3D 雪橇划过官网极光夜空～",
-    "⛄ 提灯小雪人和姜饼人祝你排位连胜、新年万事顺意！",
-  ];
-  const GREETINGS_EN = [
-    "🎄 Merry Christmas! May Arctic Aurora & lossless music warm your winter nights.",
-    "❄️ 12 MB RAM & 0% GPU in Stealth Mode—smooth holiday gaming with FLAC!",
-    "🛷 Santa & Rudolph just glided across the aurora sky!",
-    "⛄ Lantern Snowman & Gingerbread wish you GGWP and happy holidays!",
-  ];
+  const GREETINGS = {
+    tree: {
+      zh: [
+        "🎄 Merry Christmas！愿极光与无损音乐温暖你的每一个冬夜。",
+        "✨ 圣诞树已点亮！潜行 12 MB + 0% GPU，圣诞夜开黑照样满帧听 FLAC！",
+        "🌟 冬日限定彩蛋：点亮树顶星辰，祝你新的一年歌单永远好听！",
+      ],
+      en: [
+        "🎄 Merry Christmas! May Arctic Aurora & lossless music warm your winter nights.",
+        "✨ Tree illuminated! 12 MB RAM & 0% GPU in Stealth Mode for smooth holiday gaming.",
+        "🌟 Starlight wish granted—may your playlists always hit the right mood!",
+      ],
+    },
+    snowman: {
+      zh: [
+        "⛄ 提灯小雪人：提一盏暖黄油灯，陪你听完这首冬日单曲～",
+        "⛄ 小雪人挥手祝你排位连胜、圣诞快乐！",
+      ],
+      en: [
+        "⛄ Lantern Snowman lights up your cozy lossless listening session!",
+        "⛄ Snowman wishes you GGWP and a magical Christmas!",
+      ],
+    },
+    ginger: {
+      zh: [
+        "🍪 姜饼人跳出来啦！刚出炉的肉桂香气配无损音乐刚刚好～",
+        "🍪 姜饼人祝你圣诞夜甜蜜满分、Bug 退散！",
+      ],
+      en: [
+        "🍪 Freshly baked Gingerbread Man wishes you a sweet, cozy holiday!",
+        "🍪 Gingerbread Man says: zero bloat, pure Rust cheer!",
+      ],
+    },
+    candy: {
+      zh: [
+        "🍬 薄荷拐杖糖：送你一份清甜的圣诞节惊喜！",
+        "🍬 拐杖糖摇一摇～愿你的圣诞夜像极光一样闪耀！",
+      ],
+      en: [
+        "🍬 Peppermint Candy Cane: a sweet holiday surprise just for you!",
+        "🍬 Wishing you a bright, minty-fresh Merry Christmas!",
+      ],
+    },
+  };
 
   function isSeasonNow() {
     const d = new Date();
@@ -53,8 +85,12 @@
 
   let enabled = readInitialEnabled();
   const toggleBtn = document.getElementById("xmas-toggle");
-  const treeBtn = document.getElementById("web-xmas-tree-btn");
   const toastEl = document.getElementById("xmas-toast");
+
+  const tiltHeroEl = document.querySelector("[data-xmas-tilt='hero']");
+  const scroll3dCards = Array.from(document.querySelectorAll("[data-xmas-3d]"));
+  const floatProps = Array.from(document.querySelectorAll("[data-xmas-prop]"));
+  const clickableProps = Array.from(document.querySelectorAll("[data-xmas-click]"));
 
   function currentLang() {
     return document.documentElement.lang === "en" ? "en" : "zh";
@@ -70,8 +106,22 @@
     }, 3400);
   }
 
+  function clear3dInlineStyles() {
+    if (tiltHeroEl) tiltHeroEl.style.transform = "";
+    for (const el of scroll3dCards) {
+      el.style.transform = "";
+    }
+    for (const el of floatProps) {
+      el.style.transform = "";
+      el.style.opacity = "";
+    }
+  }
+
   function syncBodyClass() {
     document.body.classList.toggle("xmas-active", enabled);
+    if (!enabled) {
+      clear3dInlineStyles();
+    }
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-pressed", String(enabled));
       toggleBtn.classList.toggle("active", enabled);
@@ -102,7 +152,7 @@
         enabled
           ? isEn
             ? "🎄 Nordic Aurora Christmas Edition enabled!"
-            : "🎄 已开启官网圣诞极光特别版！"
+            : "🎄 已开启官网 3D 圣诞极光特别版！"
           : isEn
             ? "Switched to Classic Aurora mode"
             : "已切换回经典极光纯净模式",
@@ -110,15 +160,43 @@
     });
   }
 
-  let greetIdx = 0;
-  if (treeBtn) {
-    treeBtn.addEventListener("click", () => {
-      treeBtn.classList.remove("xmas-tree-pop");
-      void treeBtn.offsetWidth;
-      treeBtn.classList.add("xmas-tree-pop");
-      const list = currentLang() === "en" ? GREETINGS_EN : GREETINGS_ZH;
-      showToast(list[greetIdx % list.length]);
-      greetIdx += 1;
+  // Click bursts stored in viewport coordinates for #xmas-sky rendering
+  const clickBursts = [];
+  const greetCounters = { tree: 0, snowman: 0, ginger: 0, candy: 0 };
+
+  function spawnClickBurst(clientX, clientY) {
+    const colors = ["#fef3c7", "#fde047", "#99f6e4", "#fda4af", "#ffffff"];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const spd = 46 + Math.random() * 88;
+      clickBursts.push({
+        x: clientX,
+        y: clientY,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 24,
+        size: 3 + Math.random() * 3.8,
+        life: 1,
+        color: colors[i % colors.length],
+      });
+    }
+  }
+
+  for (const el of clickableProps) {
+    el.addEventListener("click", (e) => {
+      if (!enabled) return;
+      const kind = el.getAttribute("data-xmas-click") || "tree";
+      el.classList.remove("xmas-tree-pop");
+      void el.offsetWidth;
+      el.classList.add("xmas-tree-pop");
+      const rect = el.getBoundingClientRect();
+      const cx = e.clientX || rect.left + rect.width * 0.5;
+      const cy = e.clientY || rect.top + rect.height * 0.4;
+      spawnClickBurst(cx, cy);
+      const bank = GREETINGS[kind] || GREETINGS.tree;
+      const list = bank[currentLang()] || bank.zh;
+      const idx = greetCounters[kind] || 0;
+      showToast(list[idx % list.length]);
+      greetCounters[kind] = idx + 1;
     });
   }
 
@@ -152,17 +230,34 @@
   let w = window.innerWidth;
   let h = window.innerHeight;
   let flakes = [];
-  let mouseWind = 0;
+  let mouseNX = 0; // normalized -1..1
+  let mouseNY = 0;
+  let smoothMouseX = 0;
+  let smoothMouseY = 0;
   let paused = document.hidden;
+
+  // Smooth scroll state for 3D depth parallax & scroll-reactive snow
+  let targetScrollY = window.scrollY || 0;
+  let smoothScrollY = targetScrollY;
+  let lastSmoothScrollY = targetScrollY;
+
+  window.addEventListener(
+    "scroll",
+    () => {
+      targetScrollY = window.scrollY || 0;
+    },
+    { passive: true },
+  );
 
   function buildFlakes(count) {
     flakes = [];
     for (let i = 0; i < count; i++) {
       const isCrystal = i % 3 === 0;
-      const depth = isCrystal ? 0.6 + Math.random() * 0.55 : 0.3 + Math.random() * 0.7;
+      const depth = isCrystal ? 0.65 + Math.random() * 0.55 : 0.28 + Math.random() * 0.68;
       flakes.push({
         x: Math.random() * w,
         y: Math.random() * h,
+        depth,
         size: isCrystal ? 9 + depth * 11 : 1.4 + depth * 2.5,
         vy: 16 + depth * 32,
         vx: -5 + Math.random() * 12,
@@ -197,7 +292,7 @@
     }
 
     if (flakes.length === 0 || Math.abs(w - prevW) > 80) {
-      buildFlakes(w < 700 ? 48 : 92);
+      buildFlakes(w < 700 ? 48 : 96);
     }
   }
 
@@ -207,10 +302,12 @@
     paused = document.hidden;
   });
   window.addEventListener("mousemove", (e) => {
-    mouseWind = (e.clientX / Math.max(1, w) - 0.5) * 44;
+    mouseNX = (e.clientX / Math.max(1, w) - 0.5) * 2;
+    mouseNY = (e.clientY / Math.max(1, h) - 0.5) * 2;
   });
   window.addEventListener("mouseleave", () => {
-    mouseWind = 0;
+    mouseNX = 0;
+    mouseNY = 0;
   });
 
   function drawFourPointStar(ctx, x, y, size, alpha, color) {
@@ -240,10 +337,80 @@
     };
   }
 
+  // Update scroll-driven 3D perspective stage & parallax Christmas props
+  function updateScroll3d(t) {
+    if (w < 640) {
+      clear3dInlineStyles();
+      return;
+    }
+
+    // 1. Hero "Merry Christmas" subtle 3D mouse + scroll perspective tilt
+    if (tiltHeroEl) {
+      const scrollRatio = Math.min(1, Math.max(0, smoothScrollY / 380));
+      const rx = -smoothMouseY * 5.5 + scrollRatio * 10;
+      const ry = smoothMouseX * 7.5;
+      const ty = -scrollRatio * 22;
+      const scale = 1 - scrollRatio * 0.04;
+      tiltHeroEl.style.transform = `perspective(1100px) translate3d(0, ${ty.toFixed(1)}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+    }
+
+    // 2. Scroll-linked 3D perspective entrance on showcase/benchmark/changelog/CTA cards
+    const vh = Math.max(1, h);
+    for (const card of scroll3dCards) {
+      if (card.classList.contains("reveal") && !card.classList.contains("visible")) {
+        continue;
+      }
+      const rect = card.getBoundingClientRect();
+      // Skip far offscreen cards for zero wasted layout/paint work
+      if (rect.bottom < -220 || rect.top > vh + 220) {
+        if (card.style.transform) card.style.transform = "";
+        continue;
+      }
+      // Signed offset from viewport center (-1 at top, 0 centered, +1 at bottom)
+      const centerNorm = (rect.top + rect.height * 0.5 - vh * 0.52) / (vh * 0.65);
+      const clamped = Math.max(-1.15, Math.min(1.15, centerNorm));
+      // Gentle deadzone around center so reading text stays razor sharp!
+      const curved = Math.sign(clamped) * Math.max(0, Math.abs(clamped) - 0.14);
+      const isStage = card.getAttribute("data-xmas-3d") === "stage";
+      const rx = curved * (isStage ? 8.5 : 6.2);
+      const ry = isStage ? smoothMouseX * 2.4 : 0;
+      const ty = curved * (isStage ? 18 : 12);
+      const scale = 1 - Math.abs(curved) * (isStage ? 0.036 : 0.026);
+      card.style.transform = `perspective(1200px) translate3d(0, ${ty.toFixed(1)}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+    }
+
+    // 3. Multi-depth 3D floating Christmas props gliding & bobbing with scroll
+    for (let i = 0; i < floatProps.length; i++) {
+      const prop = floatProps[i];
+      if (prop.offsetParent === null) continue;
+      const rect = prop.getBoundingClientRect();
+      if (rect.bottom < -260 || rect.top > vh + 260) continue;
+
+      const depth = parseFloat(prop.getAttribute("data-depth") || "0.32");
+      const baseRot = parseFloat(prop.getAttribute("data-base-rot") || "0");
+      const flip = prop.getAttribute("data-flip") === "1" ? -1 : 1;
+
+      const centerNorm = (rect.top + rect.height * 0.5 - vh * 0.5) / (vh * 0.55);
+      const clamped = Math.max(-1.25, Math.min(1.25, centerNorm));
+
+      // Parallax travel + subtle 3D swing + gentle floating breathe
+      const parallaxY = clamped * depth * 92;
+      const floatY = Math.sin(t * 1.6 + i * 1.45) * 5.5;
+      const rotZ = baseRot + clamped * depth * 18 * flip + Math.sin(t * 1.15 + i * 1.1) * 2.4;
+      const rotY = smoothMouseX * 14 * depth + clamped * 16 * flip;
+      const rotX = -clamped * 10 * depth;
+      const popScale = 1 - Math.min(0.18, Math.abs(clamped) * 0.14);
+      const vis = Math.max(0.2, Math.min(1, 1.28 - Math.abs(clamped) * 0.72));
+
+      prop.style.opacity = vis.toFixed(3);
+      prop.style.transform = `perspective(900px) translate3d(0, ${(parallaxY + floatY).toFixed(1)}px, 0) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scaleX(${(flip * popScale).toFixed(3)}) scaleY(${popScale.toFixed(3)})`;
+    }
+  }
+
   const sleigh = {
     active: false,
     p: -0.25,
-    nextAt: 3.5,
+    nextAt: 3.0,
     ribbon: [],
     glints: [],
   };
@@ -256,20 +423,34 @@
     lastTs = now;
     const t = (now - startTs) / 1000;
 
-    if (!paused && enabled) {
-      skyCtx.clearRect(0, 0, w, h);
-      const wind = Math.sin(t * 0.38) * 12 + mouseWind;
+    // Smoothly interpolate scroll & pointer for buttery 60fps 3D feel
+    const lerp = Math.min(1, dt * 8.5);
+    smoothScrollY += (targetScrollY - smoothScrollY) * lerp;
+    const scrollDelta = smoothScrollY - lastSmoothScrollY;
+    lastSmoothScrollY = smoothScrollY;
 
-      // 1. Real 6-sided macro ice crystals + depth snow
+    smoothMouseX += (mouseNX - smoothMouseX) * Math.min(1, dt * 6);
+    smoothMouseY += (mouseNY - smoothMouseY) * Math.min(1, dt * 6);
+
+    if (!paused && enabled) {
+      updateScroll3d(t);
+
+      skyCtx.clearRect(0, 0, w, h);
+      const wind = Math.sin(t * 0.38) * 12 + smoothMouseX * 22;
+
+      // 1. Real 6-sided macro ice crystals + scroll-velocity 3D depth parallax snow
       for (const f of flakes) {
         f.phase += dt * 1.2;
         f.rot += f.rotSpd * dt;
-        f.y += f.vy * dt;
+        f.y += f.vy * dt - scrollDelta * (0.14 + f.depth * 0.32);
         f.x += (f.vx + wind + Math.sin(f.phase) * 12) * dt;
         if (f.x > w + 20) f.x = -18;
         else if (f.x < -20) f.x = w + 18;
-        if (f.y > h + 20) {
-          f.y = -18 - Math.random() * 32;
+        if (f.y > h + 24) {
+          f.y = -18 - Math.random() * 24;
+          f.x = Math.random() * w;
+        } else if (f.y < -32) {
+          f.y = h + 16;
           f.x = Math.random() * w;
         }
 
@@ -291,6 +472,25 @@
           skyCtx.arc(f.x, f.y, f.size * 1.8, 0, Math.PI * 2);
           skyCtx.fill();
         }
+      }
+
+      // 1b. Click starlight diamond bursts
+      if (clickBursts.length > 0) {
+        skyCtx.save();
+        skyCtx.globalCompositeOperation = "screen";
+        for (let i = clickBursts.length - 1; i >= 0; i--) {
+          const b = clickBursts[i];
+          b.life -= dt * 1.35;
+          if (b.life <= 0) {
+            clickBursts.splice(i, 1);
+            continue;
+          }
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.vy += 95 * dt;
+          drawFourPointStar(skyCtx, b.x, b.y, b.size * b.life, b.life * 0.95, b.color);
+        }
+        skyCtx.restore();
       }
 
       // 2. Articulated 4-piece 3D Santa sleigh across upper Hero sky (desktop/tablet)

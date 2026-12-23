@@ -133,6 +133,7 @@ canvas#sky {
 .page-shell {
   position: relative;
   z-index: 2;
+  overflow-x: clip;
 }
 
 .container {
@@ -177,11 +178,12 @@ canvas#sky {
   flex-shrink: 0;
 }
 
-.brand img {
+.brand .brand-icon {
   width: 30px;
   height: 30px;
   border-radius: 8px;
   box-shadow: 0 4px 14px rgba(94, 234, 212, 0.25);
+  display: block;
 }
 
 .brand-version {
@@ -1417,7 +1419,9 @@ footer a:hover {
   }
   .xmas-lantern-aura,
   .xmas-tree-aura,
-  .xmas-tree-pop {
+  .xmas-tree-pop,
+  .xmas-merry-title,
+  .xmas-star-glint {
     animation: none !important;
   }
 }
@@ -1449,24 +1453,141 @@ body.xmas-active canvas#xmas-sky {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .xmas-brand-hat {
   position: absolute;
-  top: -11px;
-  left: -10px;
-  width: 26px;
+  top: -10px;
+  left: -9px;
+  width: 23px;
   height: auto;
+  border-radius: 0;
+  box-shadow: none;
   pointer-events: none;
   transform: rotate(-28deg);
   transform-origin: 55% 75%;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
+  z-index: 2;
   opacity: 0;
   transition: opacity 0.3s ease;
 }
 
 body.xmas-active .xmas-brand-hat {
   opacity: 1;
+}
+
+/* ---------- 3D Metallic Gold Merry Christmas Hero Display ---------- */
+
+.xmas-merry-stage {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3vw, 34px);
+  margin: 18px auto 14px;
+  perspective: 1100px;
+  transform-style: preserve-3d;
+  position: relative;
+  z-index: 4;
+}
+
+body.xmas-active .xmas-merry-stage {
+  display: flex;
+}
+
+.xmas-merry-core {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform-style: preserve-3d;
+}
+
+.xmas-merry-title {
+  position: relative;
+  font-family: "Snell Roundhand", "Apple Chancery", "Georgia", "Palatino Linotype", "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(42px, 7.2vw, 84px);
+  line-height: 1.08;
+  letter-spacing: 0.015em;
+  padding: 2px 14px 6px;
+  background: linear-gradient(
+    112deg,
+    #fef9c3 0%,
+    #fde047 18%,
+    #fffbeb 32%,
+    #f59e0b 48%,
+    #fef3c7 64%,
+    #5eead4 82%,
+    #fef9c3 100%
+  );
+  background-size: 230% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter:
+    drop-shadow(0 2px 0 rgba(120, 53, 15, 0.92))
+    drop-shadow(0 4px 0 rgba(88, 28, 12, 0.82))
+    drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65))
+    drop-shadow(0 0 28px rgba(253, 224, 71, 0.34));
+  animation: xmasGoldShimmer 6.5s ease-in-out infinite;
+  user-select: none;
+}
+
+.xmas-merry-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #fef3c7;
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.28), rgba(6, 78, 59, 0.34));
+  border: 1px solid rgba(253, 224, 71, 0.34);
+  box-shadow: 0 8px 24px -10px rgba(251, 191, 36, 0.45);
+}
+
+.xmas-star-glint {
+  position: absolute;
+  color: #fef9c3;
+  font-size: 16px;
+  text-shadow: 0 0 12px rgba(253, 224, 71, 0.95), 0 0 24px rgba(94, 234, 212, 0.7);
+  pointer-events: none;
+  animation: xmasStarTwinkle 2.8s ease-in-out infinite;
+}
+
+.xmas-star-glint.g1 { top: -4px; left: 4%; animation-delay: 0s; }
+.xmas-star-glint.g2 { top: 8px; right: 2%; font-size: 13px; color: #99f6e4; animation-delay: 0.9s; }
+.xmas-star-glint.g3 { bottom: 26px; left: 52%; font-size: 11px; animation-delay: 1.7s; }
+
+.xmas-merry-cane {
+  height: clamp(66px, 8.2vw, 102px);
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.58));
+  will-change: transform;
+}
+
+.xmas-merry-cane-left {
+  transform: scaleX(-1) rotate(-14deg);
+}
+
+.xmas-merry-cane-right {
+  transform: rotate(14deg);
+}
+
+@keyframes xmasGoldShimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes xmasStarTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.75) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.22) rotate(22deg); }
 }
 
 .xmas-toggle-btn {
@@ -1544,12 +1665,27 @@ body.xmas-active .hero-badge .pulse-dot {
 }
 
 .stat-strip,
-.cta-banner {
+.cta-banner,
+.xmas-stage-anchor {
   position: relative;
 }
 
+body.xmas-active [data-xmas-3d] {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+body.xmas-active [data-xmas-3d].reveal.visible {
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, background 0.25s ease;
+}
+
 body.xmas-active .stat-strip {
-  margin-top: 72px;
+  margin-top: 86px;
+}
+
+body.xmas-active .cta-banner {
+  margin-top: 76px;
+  padding-top: 46px;
 }
 
 .xmas-card-snowbank {
@@ -1566,25 +1702,57 @@ body.xmas-active .stat-strip {
   display: none;
 }
 
+.xmas-stage-snow {
+  top: -18px;
+  height: 34px;
+  z-index: 12;
+}
+
 body.xmas-active .xmas-card-snowbank {
   display: block;
 }
 
-.xmas-stat-snowman {
+.xmas-clickable {
+  cursor: pointer;
+  pointer-events: auto;
+  transition: filter 0.2s ease;
+}
+
+.xmas-clickable:hover {
+  filter: brightness(1.09) drop-shadow(0 12px 22px rgba(253, 224, 71, 0.25));
+}
+
+.xmas-stat-left {
   position: absolute;
-  left: 18px;
+  left: 16px;
   bottom: calc(100% - 4px);
+  display: none;
+  align-items: flex-end;
+  gap: 2px;
   pointer-events: none;
   z-index: 6;
-  display: none;
+}
+
+.xmas-stat-snowman {
+  position: relative;
 }
 
 .xmas-stat-snowman img {
   position: relative;
-  height: 78px;
+  height: 84px;
   width: auto;
   display: block;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.58));
+}
+
+.xmas-stat-cane {
+  height: 60px;
+  width: auto;
+  display: block;
+  transform: rotate(16deg);
+  margin-left: -6px;
+  margin-bottom: 2px;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
 }
 
 .xmas-stat-right {
@@ -1593,24 +1761,25 @@ body.xmas-active .xmas-card-snowbank {
   bottom: calc(100% - 4px);
   display: none;
   align-items: flex-end;
-  gap: 4px;
+  gap: 6px;
   pointer-events: none;
   z-index: 6;
 }
 
-body.xmas-active .xmas-stat-snowman,
+body.xmas-active .xmas-stat-left,
 body.xmas-active .xmas-stat-right {
   display: flex;
 }
 
 .xmas-stat-ginger {
-  height: 54px;
+  height: 58px;
   width: auto;
   display: block;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
 }
 
-.xmas-stat-tree-btn {
+.xmas-stat-tree-btn,
+.xmas-cta-tree-btn {
   position: relative;
   border: 0;
   background: transparent;
@@ -1620,16 +1789,173 @@ body.xmas-active .xmas-stat-right {
   transition: transform 0.2s ease;
 }
 
-.xmas-stat-tree-btn:hover {
-  transform: scale(1.04);
+.xmas-stat-tree-btn:hover,
+.xmas-cta-tree-btn:hover {
+  transform: scale(1.05);
 }
 
 .xmas-stat-tree-btn img {
   position: relative;
-  height: 122px;
+  height: 132px;
   width: auto;
   display: block;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.65));
+}
+
+/* ---------- Scroll-Driven 3D Floating Section Props ---------- */
+
+.xmas-float-prop {
+  position: absolute;
+  display: none;
+  z-index: 14;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.65));
+}
+
+body.xmas-active .xmas-float-prop {
+  display: block;
+}
+
+.xmas-float-prop img {
+  display: block;
+  width: auto;
+  height: 100%;
+}
+
+.xmas-float-showcase-left {
+  left: -64px;
+  top: 26%;
+  height: 112px;
+}
+
+.xmas-float-showcase-right {
+  right: -56px;
+  bottom: 14%;
+  height: 92px;
+}
+
+.xmas-float-bench-left {
+  left: -74px;
+  bottom: -14px;
+  height: 112px;
+}
+
+.xmas-float-bench-right {
+  right: -46px;
+  top: -34px;
+  height: 92px;
+}
+
+.xmas-float-feat-left {
+  left: -94px;
+  top: 18%;
+  height: 158px;
+}
+
+.xmas-float-feat-right-top {
+  right: -62px;
+  top: 8%;
+  height: 104px;
+}
+
+.xmas-float-feat-right-bot {
+  right: -68px;
+  bottom: 10%;
+  height: 92px;
+}
+
+.xmas-float-cl-right {
+  right: -50px;
+  top: -28px;
+  height: 90px;
+}
+
+.xmas-changelog-hat {
+  position: absolute;
+  top: -30px;
+  left: -18px;
+  width: 58px;
+  height: auto;
+  transform: rotate(-24deg);
+  pointer-events: none;
+  z-index: 14;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6));
+  display: none;
+}
+
+body.xmas-active .xmas-changelog-hat {
+  display: block;
+}
+
+/* Closing CTA Winter Wonderland Stage */
+.xmas-cta-merry {
+  display: none;
+  font-family: "Snell Roundhand", "Georgia", serif;
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(20px, 2.8vw, 30px);
+  margin-bottom: 10px;
+  background: linear-gradient(90deg, #fef08a 0%, #fffbeb 50%, #5eead4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 12px rgba(253, 224, 71, 0.35));
+}
+
+body.xmas-active .xmas-cta-merry {
+  display: block;
+}
+
+.xmas-cta-left,
+.xmas-cta-right {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  display: none;
+  align-items: flex-end;
+  gap: 4px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.xmas-cta-left { left: 24px; }
+.xmas-cta-right { right: 24px; }
+
+body.xmas-active .xmas-cta-left,
+body.xmas-active .xmas-cta-right {
+  display: flex;
+}
+
+.xmas-cta-snowman {
+  position: relative;
+}
+
+.xmas-cta-snowman img {
+  height: 88px;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.6));
+}
+
+.xmas-cta-cane {
+  height: 68px;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.58));
+}
+
+.xmas-cta-ginger {
+  height: 62px;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.58));
+}
+
+.xmas-cta-tree-btn img {
+  position: relative;
+  height: 132px;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.65));
 }
 
 .xmas-lantern-aura {
@@ -1695,16 +2021,31 @@ body.xmas-active .xmas-stat-right {
   transform: translate(-50%, 0);
 }
 
-@media (max-width: 768px) {
-  .xmas-toggle-label,
-  .xmas-stat-snowman,
-  .xmas-stat-ginger {
+@media (max-width: 1260px) {
+  .xmas-float-prop {
     display: none !important;
   }
-  .xmas-stat-tree-btn img {
-    height: 86px;
+}
+
+@media (max-width: 768px) {
+  .xmas-toggle-label,
+  .xmas-stat-left,
+  .xmas-stat-ginger,
+  .xmas-cta-left,
+  .xmas-cta-ginger,
+  .xmas-merry-cane {
+    display: none !important;
+  }
+  .xmas-stat-tree-btn img,
+  .xmas-cta-tree-btn img {
+    height: 88px;
   }
   .xmas-nav-garland {
     height: 30px;
+  }
+  .xmas-changelog-hat {
+    width: 42px;
+    top: -22px;
+    left: -10px;
   }
 }
