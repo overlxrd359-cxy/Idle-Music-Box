@@ -34,7 +34,7 @@
           <a class="brand" href="#top">
             <img src="./assets/icon.png" alt="Idle Music Box Logo" />
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.4.2</span>
+            <span class="brand-version" id="nav-version">v1.4.3</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -72,7 +72,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.4.2 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.4.3 · MIT 开源免费</span>
             </a>
 
             <h1 data-i18n-html="hero.title">
@@ -463,7 +463,7 @@
                 </div>
                 <h3 data-i18n="feat.c7Title">严格隐私与 MIT 开源</h3>
                 <p data-i18n="feat.c7Desc">
-                  零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 90 项前后端自动化单测与双平台 CI 门禁。
+                  零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 107 项前后端自动化单测与双平台 CI 门禁。
                 </p>
               </article>
             </div>
@@ -484,13 +484,13 @@
             <div class="changelog-shell reveal">
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.4.2">
-                    v1.4.2 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.4.3">
+                    v1.4.3 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.4.2">v1.4.2</button>
                   <button type="button" class="ver-btn" data-ver="1.4.1">v1.4.1</button>
                   <button type="button" class="ver-btn" data-ver="1.4.0">v1.4.0</button>
                   <button type="button" class="ver-btn" data-ver="1.3.5">v1.3.5</button>
-                  <button type="button" class="ver-btn" data-ver="1.3.4">v1.3.4</button>
                 </div>
                 <a
                   class="nav-github"
@@ -503,8 +503,38 @@
                 </a>
               </div>
 
+              <!-- v1.4.3 -->
+              <div class="changelog-panel active" data-ver-panel="1.4.3">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v143c1Title">一起听具名状态机收口</h4>
+                    <ul>
+                      <li data-i18n="cl.v143c1i1">SyncFsmState 升级为具名枚举（Idle / Active），编译期杜绝非法状态组合。</li>
+                      <li data-i18n="cl.v143c1i2">进退房与跨代际循环校验全部交由 FSM 驱动，旧房间异步回调不再误伤新房间。</li>
+                      <li data-i18n="cl.v143c1i3">补齐关键网络错误日志，并收拢 lib.rs 中重复的一起听本地广播样板。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v143c2Title">音频与备份式安全替换</h4>
+                    <ul>
+                      <li data-i18n="cl.v143c2i1">新增共享 replace_file_safely（Windows 覆盖前先建 .bak 备份，失败自动回滚不丢文件）。</li>
+                      <li data-i18n="cl.v143c2i2">移除 StereoResampler::prev_frame 死字段，AudioEngine::send 通道断开记录明确告警。</li>
+                      <li data-i18n="cl.v143c2i3">敏感会话与主密钥改用显式目录校验 resolve_app_data_dir，绝不静默落盘至临时目录。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v143c3Title">标准 HMAC-SHA256 会话加密</h4>
+                    <ul>
+                      <li data-i18n="cl.v143c3i1">纯 Rust 零新增依赖实现标准 RFC 2104 HMAC-SHA256，本地加密会话升级至 IMB_FK_V2。</li>
+                      <li data-i18n="cl.v143c3i2">读取 100% 向后兼容旧版 IMB_FK_V1 密文，老用户升级零强制重登并自动平滑迁移。</li>
+                      <li data-i18n="cl.v143c3i3">通过 RFC 4231 官方测试向量验证，全仓自动化单测扩充至 107 项（73 Rust + 34 Vitest）。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.4.2 -->
-              <div class="changelog-panel active" data-ver-panel="1.4.2">
+              <div class="changelog-panel" data-ver-panel="1.4.2">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v142c1Title">QQ 官方巅峰排行榜</h4>

@@ -76,11 +76,23 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 103 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 107 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v143c1Title": "一起听具名状态机收口",
+      "cl.v143c1i1": "SyncFsmState 升级为具名枚举（Idle / Active），编译期杜绝非法状态组合。",
+      "cl.v143c1i2": "进退房与跨代际循环校验全部交由 FSM 驱动，旧房间异步回调不再误伤新房间。",
+      "cl.v143c1i3": "补齐关键网络错误日志，并收拢 lib.rs 中重复的一起听本地广播样板。",
+      "cl.v143c2Title": "音频与备份式安全替换",
+      "cl.v143c2i1": "新增共享 replace_file_safely（Windows 覆盖前先建 .bak 备份，失败自动回滚不丢文件）。",
+      "cl.v143c2i2": "移除 StereoResampler::prev_frame 死字段，AudioEngine::send 通道断开记录明确告警。",
+      "cl.v143c2i3": "敏感会话与主密钥改用显式目录校验 resolve_app_data_dir，绝不静默落盘至临时目录。",
+      "cl.v143c3Title": "标准 HMAC-SHA256 会话加密",
+      "cl.v143c3i1": "纯 Rust 零新增依赖实现标准 RFC 2104 HMAC-SHA256，本地加密会话升级至 IMB_FK_V2。",
+      "cl.v143c3i2": "读取 100% 向后兼容旧版 IMB_FK_V1 密文，老用户升级零强制重登并自动平滑迁移。",
+      "cl.v143c3i3": "通过 RFC 4231 官方测试向量验证，全仓自动化单测扩充至 107 项（73 Rust + 34 Vitest）。",
       "cl.v142c1Title": "QQ 官方巅峰排行榜",
       "cl.v142c1i1": "新增纯 Rust 只读模块 qq/toplists.rs，直连 QQ 音乐官方巅峰榜（飙升榜、热歌榜、新歌榜等）。",
       "cl.v142c1i2": "发现页 QQ 模式顶部新增 6 榜精选专区，支持悬浮一键整榜播放，未登录亦可畅听免费榜曲。",
@@ -301,11 +313,23 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 103 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 107 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v143c1Title": "Named-Enum Listen Together FSM",
+      "cl.v143c1i1": "Refactored SyncFsmState into a named enum (Idle / Active) so illegal states are unrepresentable at compile time.",
+      "cl.v143c1i2": "Routed room enter/leave and loop generation checks through the runtime-owned FSM so stale loops never clobber new rooms.",
+      "cl.v143c1i3": "Added explicit network error logs and consolidated duplicated Listen Together broadcast helpers in lib.rs.",
+      "cl.v143c2Title": "Audio & Safe Backup Replacement",
+      "cl.v143c2i1": "Added shared replace_file_safely with .bak staging & rollback recovery on Windows overwrites.",
+      "cl.v143c2i2": "Removed dead StereoResampler::prev_frame and logged mixer channel disconnects in AudioEngine::send.",
+      "cl.v143c2i3": "Added explicit resolve_app_data_dir() so encrypted sessions never silently fall back to temp_dir.",
+      "cl.v143c3Title": "RFC 2104 HMAC-SHA256 Sessions",
+      "cl.v143c3i1": "Implemented zero-dependency pure-Rust HMAC-SHA256 for encrypted local sessions (IMB_FK_V2).",
+      "cl.v143c3i2": "Preserved 100% seamless decryption of legacy IMB_FK_V1 blobs with zero forced re-login on upgrade.",
+      "cl.v143c3i3": "Verified against official RFC 4231 vectors; expanded test suite to 107 tests (73 Rust + 34 Vitest).",
       "cl.v142c1Title": "Official QQ Music Toplists",
       "cl.v142c1i1": "Added pure-Rust read-only qq/toplists.rs fetching official QQ Music peak charts (Rising, Hot, New Songs, etc.).",
       "cl.v142c1i2": "Added a 6-chart featured strip at the top of QQ Explore with one-click full-chart playback, available even while logged out.",
@@ -454,7 +478,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.4.2", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.4.3", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

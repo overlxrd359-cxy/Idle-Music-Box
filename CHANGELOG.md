@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.4.3] - 2026-12-23
+
+- 完整说明：[`docs/release-notes-v1.4.3.md`](docs/release-notes-v1.4.3.md)
+- 核心变化：一起听全生命周期移交具名枚举 FSM（`Idle | Active` 杜绝非法状态、跨代际循环保护与 `lib.rs` 广播样板收拢）、加固音频与存储健壮性（移除 `prev_frame` 死字段、`AudioEngine::send` 通道告警、Windows 备份回滚式安全替换 `replace_file_safely`、敏感会话数据目录显式校验）、本地加密会话升级至标准 RFC 2104 HMAC-SHA256（`IMB_FK_V2`，100% 向后兼容 `IMB_FK_V1`），全仓自动化单测扩充至 107 项（73 Rust + 34 Vitest）。
+
 ## [v1.4.2] - 2026-12-23
 
 - 完整说明：[`docs/release-notes-v1.4.2.md`](docs/release-notes-v1.4.2.md)

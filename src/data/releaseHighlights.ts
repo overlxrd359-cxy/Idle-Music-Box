@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.4.3": {
+    version: "1.4.3",
+    headline: "一起听具名状态机收口、安全原子替换与标准 HMAC-SHA256 会话加密",
+    subtitle:
+      "纯 Rust 后端工程质量加固：零新增依赖消除非法状态与文件覆盖丢数据风险，本地加密会话平滑升级至标准 RFC 2104 HMAC-SHA256。",
+    items: [
+      {
+        tag: "状态机收口",
+        title: "一起听全生命周期移交具名枚举 FSM & 广播样板收拢",
+        description:
+          "将 SyncFsmState 升级为编译期杜绝非法状态的具名枚举（Idle / Active），进房、退房与跨代际循环校验全部交由状态机驱动，旧房间异步回调不再误伤新房间。",
+      },
+      {
+        tag: "音频与存储",
+        title: "备份式安全原子替换、通道告警与敏感目录显式校验",
+        description:
+          "新增共享 replace_file_safely（Windows 覆盖前先建 .bak 备份、失败自动回滚恢复），清理重采样器死字段、补齐音频通道关闭日志，并确保敏感会话与主密钥绝不静默回退至临时目录。",
+      },
+      {
+        tag: "会话安全",
+        title: "本地加密会话升级至标准 RFC 2104 HMAC-SHA256（IMB_FK_V2）",
+        description:
+          "基于现有 sha2 纯 Rust 实现标准 HMAC-SHA256 并通过 RFC 4231 官方测试向量验证，写入统一采用 IMB_FK_V2，读取 100% 向后兼容旧版 IMB_FK_V1，老用户升级无需重新登录。",
+      },
+    ],
+  },
   "1.4.2": {
     version: "1.4.2",
     headline: "QQ 官方巅峰排行榜、红心云端同步与双平台收藏歌单",
@@ -262,10 +288,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.4.2",
-      headline: `已更新至 v${clean || "1.4.2"}`,
+      version: clean || "1.4.3",
+      headline: `已更新至 v${clean || "1.4.3"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.4.2"].items,
+      items: RELEASE_HIGHLIGHTS["1.4.3"].items,
     }
   );
 }
