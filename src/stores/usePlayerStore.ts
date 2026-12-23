@@ -42,6 +42,7 @@ interface PlayerStore {
   seek: (seconds: number) => Promise<void>;
   setVolume: (volume: number) => Promise<void>;
   setCrossfade: (seconds: number) => Promise<void>;
+  setPlayMode: (mode: PlayMode) => Promise<void>;
   cyclePlayMode: () => Promise<void>;
   toggleLike: (trackId: string) => Promise<void>;
   clearQueue: () => Promise<void>;
@@ -361,11 +362,24 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       }
     },
 
+    setPlayMode: async (mode) => {
+      if (get().snapshot.playMode === mode) return;
+      if (!isTauriEnv()) {
+        set((s) => ({ snapshot: { ...s.snapshot, playMode: mode } }));
+        return;
+      }
+      try {
+        const snap = await playerApi.setPlayMode(mode);
+        applySnapshot(snap);
+      } catch (err) {
+        useToastStore.getState().showToast(parseAppError(err).message, "error", 3600);
+      }
+    },
+
     cyclePlayMode: async () => {
       const cur = get().snapshot.playMode;
       const next = MODE_ORDER[(MODE_ORDER.indexOf(cur) + 1) % MODE_ORDER.length];
-      const snap = await playerApi.setPlayMode(next);
-      applySnapshot(snap);
+      await get().setPlayMode(next);
     },
 
     toggleLike: async (trackId) => {

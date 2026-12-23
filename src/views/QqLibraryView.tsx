@@ -8,13 +8,15 @@ import {
   Play,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { LikedSongsHeroCard } from "@/components/LikedSongsHeroCard";
 import { SourceBadge } from "@/components/SourceBadge";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
+import { type LikedCardTrack, pickRandomStartIndex } from "@/lib/likedCard";
 import { evaluateQqSessionHealth } from "@/lib/qqSession";
 import { qqApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
@@ -28,6 +30,11 @@ const DEFAULT_PALETTE = {
   secondary: "#2dd4bf",
   accent: "#38bdf8",
 };
+const QQ_FALLBACK_LINES: [string, string, string] = [
+  "Emerald aurora drifting through the quiet night",
+  "Pure Rust streaming with zero friction",
+  "Your QQ Music favorites, always ready",
+];
 
 type QqLibraryTab = "playlists" | "collectedAlbums" | "albums" | "local";
 
@@ -41,10 +48,12 @@ export function QqLibraryView() {
   const qqPlaylists = useQqStore((s) => s.userPlaylists);
   const qqAlbums = useQqStore((s) => s.subscribedAlbums);
   const qqLikedTracks = useQqStore((s) => s.likedTracks);
+  const qqLyricsCache = useQqStore((s) => s.lyricsCache);
+  const qqLoadLyric = useQqStore((s) => s.loadLyric);
   const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
   const notifySessionHealthIfNeeded = useQqStore((s) => s.notifySessionHealthIfNeeded);
 
-  const { rustQueue, playRustIndex, playQqTracks, pickLocalFiles, currentTrack } =
+  const { rustQueue, playRustIndex, playQqTracks, setPlayMode, pickLocalFiles, currentTrack } =
     useUnifiedPlayback();
 
   const [tab, setTab] = useState<QqLibraryTab>("playlists");
@@ -63,11 +72,15 @@ export function QqLibraryView() {
     setLoginModalOpen(true);
   };
 
-  const playQqPlaylist = async (dissid: number) => {
+  const playQqPlaylist = async (dissid: number, shuffle = false) => {
     try {
       const detail = await qqApi.getPlaylistDetail(dissid);
       if (detail.tracks.length > 0) {
-        playQqTracks(detail.tracks, 0);
+        if (shuffle) {
+          await setPlayMode("shuffle");
+        }
+        const startIndex = shuffle ? pickRandomStartIndex(detail.tracks.length) : 0;
+        playQqTracks(detail.tracks, startIndex);
       } else {
         showToast("该 QQ 音乐歌单暂无可播放曲目", "info");
       }
@@ -75,6 +88,39 @@ export function QqLibraryView() {
       showToast(parseAppError(err).message, "error", 3600);
     }
   };
+
+  const qqLikedTrackMap = useMemo(
+    () => new Map(qqLikedTracks.map((tr) => [`qq-${tr.songMid}`, tr])),
+    [qqLikedTracks],
+  );
+
+  const qqLikedCandidates = useMemo<LikedCardTrack[]>(
+    () =>
+      qqLikedTracks.slice(0, 30).map((tr) => ({
+        key: `qq-${tr.songMid}`,
+        title: tr.title,
+        artist: tr.artist,
+        coverUrl: tr.coverUrl,
+      })),
+    [qqLikedTracks],
+  );
+
+  const getQqCachedLyrics = useCallback(
+    (track: LikedCardTrack) => {
+      const found = qqLikedTrackMap.get(track.key);
+      return found ? qqLyricsCache[found.songMid] : undefined;
+    },
+    [qqLikedTrackMap, qqLyricsCache],
+  );
+
+  const loadQqTrackLyric = useCallback(
+    async (track: LikedCardTrack) => {
+      const found = qqLikedTrackMap.get(track.key);
+      if (!found) return [];
+      return qqLoadLyric(found.songId, found.songMid, found.title);
+    },
+    [qqLikedTrackMap, qqLoadLyric],
+  );
 
   const playQqAlbum = async (albumMid: string) => {
     try {
@@ -160,8 +206,21 @@ export function QqLibraryView() {
 
       {/* Top Section: QQ Liked Songs Hero + Quick 2x4 Track Grid */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div
-          onClick={() => {
+        <LikedSongsHeroCard
+          provider="qq"
+          connected={Boolean(qqUser)}
+          eyebrow="QQ LIKED SONGS"
+          subtitle={
+            qqUser
+              ? `${likedPlaylist?.trackCount || qqLikedTracks.length} 首歌 · 已连接 QQ 音乐`
+              : "扫码登录 QQ 音乐后同步你的我喜欢收藏"
+          }
+          fallbackLines={QQ_FALLBACK_LINES}
+          fallbackCoverUrl={likedPlaylist?.coverUrl}
+          candidates={qqLikedCandidates}
+          getCachedLyrics={getQqCachedLyrics}
+          loadLyric={loadQqTrackLyric}
+          onOpen={() => {
             if (likedPlaylist) {
               navigate({
                 name: "playlist",
@@ -172,57 +231,27 @@ export function QqLibraryView() {
               openQqLogin();
             }
           }}
-          className="glass-hero group relative flex min-h-56 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-6 transition hover:brightness-110 lg:col-span-5"
-          style={{
-            background:
-              "linear-gradient(140deg, rgba(16, 94, 72, 0.48) 0%, rgba(18, 56, 78, 0.42) 55%, rgba(8, 12, 24, 0.62) 100%)",
+          onPlay={() => {
+            if (qqLikedTracks.length > 0) {
+              playQqTracks(qqLikedTracks, 0);
+            } else if (likedPlaylist) {
+              void playQqPlaylist(likedPlaylist.id, false);
+            } else {
+              openQqLogin();
+            }
           }}
-        >
-          <div className="space-y-1.5 text-sm leading-relaxed text-white/75">
-            <p className="truncate font-medium">
-              {qqLikedTracks[0]
-                ? `${qqLikedTracks[0].title} — ${qqLikedTracks[0].artist}`
-                : "Emerald aurora drifting through the quiet night"}
-            </p>
-            <p className="truncate font-medium">
-              {qqLikedTracks[1]
-                ? `${qqLikedTracks[1].title} — ${qqLikedTracks[1].artist}`
-                : "Pure Rust streaming with zero friction"}
-            </p>
-            <p className="truncate font-medium">
-              {qqLikedTracks[2]
-                ? `${qqLikedTracks[2].title} — ${qqLikedTracks[2].artist}`
-                : "Your QQ Music favorites, always ready"}
-            </p>
-          </div>
-
-          <div className="mt-6 flex items-end justify-between">
-            <div>
-              <h3 className="text-2xl font-extrabold tracking-tight text-white">我喜欢的音乐</h3>
-              <p className="mt-1 text-xs font-medium text-emerald-200/75">
-                {qqUser
-                  ? `${likedPlaylist?.trackCount || qqLikedTracks.length} 首歌 · 已连接 QQ 音乐`
-                  : "扫码登录 QQ 音乐后同步你的我喜欢收藏"}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (qqLikedTracks.length > 0) {
-                  playQqTracks(qqLikedTracks, 0);
-                } else if (likedPlaylist) {
-                  void playQqPlaylist(likedPlaylist.id);
-                } else {
-                  openQqLogin();
-                }
-              }}
-              className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 shadow-lg transition group-hover:scale-105"
-            >
-              <Play className="ml-0.5 h-5 w-5 fill-current" />
-            </button>
-          </div>
-        </div>
+          onShufflePlay={() => {
+            if (qqLikedTracks.length > 0) {
+              void setPlayMode("shuffle").then(() => {
+                playQqTracks(qqLikedTracks, pickRandomStartIndex(qqLikedTracks.length));
+              });
+            } else if (likedPlaylist) {
+              void playQqPlaylist(likedPlaylist.id, true);
+            } else {
+              openQqLogin();
+            }
+          }}
+        />
 
         {/* Right: Quick 2x4 QQ Liked Track Grid */}
         <div className="grid grid-cols-1 content-start gap-1.5 sm:grid-cols-2 lg:col-span-7">

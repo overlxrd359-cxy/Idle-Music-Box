@@ -21,6 +21,7 @@ export function useUnifiedPlayback() {
   const rustSeek = usePlayerStore((s) => s.seek);
   const rustSetVolume = usePlayerStore((s) => s.setVolume);
   const rustSetCrossfade = usePlayerStore((s) => s.setCrossfade);
+  const rustSetPlayMode = usePlayerStore((s) => s.setPlayMode);
   const rustCycleMode = usePlayerStore((s) => s.cyclePlayMode);
   const rustPlayIndex = usePlayerStore((s) => s.playIndex);
   const rustPlayNeteaseQueue = usePlayerStore((s) => s.playNeteaseQueue);
@@ -250,6 +251,7 @@ export function useUnifiedPlayback() {
     },
     setVolume: rustSetVolume,
     setCrossfade: rustSetCrossfade,
+    setPlayMode: rustSetPlayMode,
     cyclePlayMode: rustCycleMode,
     toggleCurrentLike,
     pickLocalFiles: rustPickFiles,

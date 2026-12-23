@@ -1,10 +1,12 @@
 import { Disc3, FolderPlus, Heart, LayoutGrid, LogIn, Play, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { LikedSongsHeroCard } from "@/components/LikedSongsHeroCard";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
-import { neteaseApi } from "@/lib/tauri";
+import { type LikedCardTrack, pickRandomStartIndex } from "@/lib/likedCard";
+import { type NeteaseTrackDto, neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useQqStore } from "@/stores/useQqStore";
@@ -18,6 +20,15 @@ const DEFAULT_PALETTE = {
   secondary: "#38bdf8",
   accent: "#818cf8",
 };
+const NCM_FALLBACK_LINES: [string, string, string] = [
+  "Northern lights drifting above the silent sea",
+  "A silver comet cuts across the midnight blue",
+  "Zero friction, pure arctic stillness",
+];
+
+// Session-scoped cache for NetEase liked playlist fallback preview (avoids repeat fetches)
+const likedPreviewCache = new Map<number, NeteaseTrackDto[]>();
+const likedPreviewAttempted = new Set<number>();
 
 export function LibraryView() {
   const activeProvider = useAppStore((s) => s.activeProvider);
@@ -36,10 +47,13 @@ function NeteaseLibraryView() {
   const ncmLikedIds = useNeteaseStore((s) => s.likedTrackIds);
   const weekRecords = useNeteaseStore((s) => s.weekRecords);
   const dailyTracks = useNeteaseStore((s) => s.dailyTracks);
+  const personalFm = useNeteaseStore((s) => s.personalFm);
+  const lyricsCache = useNeteaseStore((s) => s.lyricsCache);
+  const loadLyric = useNeteaseStore((s) => s.loadLyric);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
   const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
 
-  const { rustQueue, playRustIndex, playNeteaseTracks, pickLocalFiles, currentTrack } =
+  const { rustQueue, playRustIndex, playNeteaseTracks, setPlayMode, pickLocalFiles, currentTrack } =
     useUnifiedPlayback();
 
   const [tab, setTab] = useState<LibraryTab>("playlists");
@@ -47,8 +61,94 @@ function NeteaseLibraryView() {
 
   // First playlist in NetEase user playlists is always "我喜欢的音乐"
   const likedPlaylist = userPlaylists[0];
+  const likedPlaylistId = likedPlaylist?.id ?? null;
   const hasRealPlaylists = userPlaylists.length > 0;
   const quickNcmTracks = weekRecords.length > 0 ? weekRecords : dailyTracks;
+
+  const [fetchedLikedPreview, setFetchedLikedPreview] = useState<NeteaseTrackDto[]>(() =>
+    likedPlaylistId ? (likedPreviewCache.get(likedPlaylistId) ?? []) : [],
+  );
+
+  // Zero-request in-memory liked tracks matched from already-loaded lists
+  const inMemoryLikedTracks = useMemo(() => {
+    if (!user || ncmLikedIds.length === 0) return [];
+    const likedSet = new Set(ncmLikedIds);
+    const seen = new Set<number>();
+    const result: NeteaseTrackDto[] = [];
+    for (const tr of [...weekRecords, ...dailyTracks, ...personalFm]) {
+      if (likedSet.has(tr.id) && !seen.has(tr.id)) {
+        seen.add(tr.id);
+        result.push(tr);
+      }
+    }
+    return result;
+  }, [user, ncmLikedIds, weekRecords, dailyTracks, personalFm]);
+
+  // Only fetch liked playlist preview once per session if in-memory matching found zero tracks
+  useEffect(() => {
+    if (!user || !likedPlaylistId || inMemoryLikedTracks.length > 0) return;
+    const cached = likedPreviewCache.get(likedPlaylistId);
+    if (cached) {
+      setFetchedLikedPreview(cached);
+      return;
+    }
+    if (likedPreviewAttempted.has(likedPlaylistId)) return;
+    likedPreviewAttempted.add(likedPlaylistId);
+
+    let cancelled = false;
+    void neteaseApi
+      .getPlaylistDetail(likedPlaylistId)
+      .then((detail) => {
+        if (cancelled) return;
+        const preview = detail.tracks.slice(0, 24);
+        likedPreviewCache.set(likedPlaylistId, preview);
+        setFetchedLikedPreview(preview);
+      })
+      .catch((err) => {
+        console.warn("Failed to load NetEase liked playlist preview:", parseAppError(err).message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, likedPlaylistId, inMemoryLikedTracks.length]);
+
+  const likedCandidates = useMemo<LikedCardTrack[]>(() => {
+    const source = inMemoryLikedTracks.length > 0 ? inMemoryLikedTracks : fetchedLikedPreview;
+    return source.map((tr) => ({
+      key: `ncm-${tr.id}`,
+      title: tr.title,
+      artist: tr.artist,
+      coverUrl: tr.coverUrl,
+    }));
+  }, [inMemoryLikedTracks, fetchedLikedPreview]);
+
+  const fallbackCoverPool = useMemo<LikedCardTrack[]>(
+    () =>
+      quickNcmTracks.slice(0, 6).map((tr) => ({
+        key: `ncm-quick-${tr.id}`,
+        title: tr.title,
+        artist: tr.artist,
+        coverUrl: tr.coverUrl,
+      })),
+    [quickNcmTracks],
+  );
+
+  const getNcmCachedLyrics = useCallback(
+    (track: LikedCardTrack) => {
+      const id = Number(track.key.replace("ncm-", ""));
+      return Number.isFinite(id) ? lyricsCache[id] : undefined;
+    },
+    [lyricsCache],
+  );
+
+  const loadNcmLyric = useCallback(
+    async (track: LikedCardTrack) => {
+      const id = Number(track.key.replace("ncm-", ""));
+      if (!Number.isFinite(id) || id <= 0) return [];
+      return loadLyric(id);
+    },
+    [loadLyric],
+  );
 
   const tabs: { key: LibraryTab; label: string }[] = [
     {
@@ -65,11 +165,18 @@ function NeteaseLibraryView() {
     setLoginModalOpen(true);
   };
 
-  const playRealPlaylist = async (id: number) => {
+  const playRealPlaylist = async (id: number, shuffle = false) => {
     try {
       const detail = await neteaseApi.getPlaylistDetail(id);
       if (detail.tracks.length > 0) {
-        playNeteaseTracks(detail.tracks, 0, id);
+        if (id === likedPlaylistId) {
+          likedPreviewCache.set(id, detail.tracks.slice(0, 24));
+        }
+        if (shuffle) {
+          await setPlayMode("shuffle");
+        }
+        const startIndex = shuffle ? pickRandomStartIndex(detail.tracks.length) : 0;
+        playNeteaseTracks(detail.tracks, startIndex, id);
       }
     } catch (err) {
       showToast(parseAppError(err).message, "error", 3600);
@@ -115,8 +222,22 @@ function NeteaseLibraryView() {
 
       {/* YesPlayMusic Signature Top Section: Liked Songs Hero + Quick Track Grid */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div
-          onClick={() => {
+        <LikedSongsHeroCard
+          provider="netease"
+          connected={Boolean(user)}
+          eyebrow="LIKED SONGS"
+          subtitle={
+            user
+              ? `${ncmLikedIds.length || likedPlaylist?.trackCount || 0} 首歌 · 已连接网易云`
+              : "扫码登录网易云后同步你的真实红心歌单"
+          }
+          fallbackLines={NCM_FALLBACK_LINES}
+          fallbackCoverUrl={likedPlaylist?.coverUrl}
+          fallbackCoverPool={fallbackCoverPool}
+          candidates={likedCandidates}
+          getCachedLyrics={getNcmCachedLyrics}
+          loadLyric={loadNcmLyric}
+          onOpen={() => {
             if (likedPlaylist) {
               navigate({
                 name: "playlist",
@@ -124,41 +245,24 @@ function NeteaseLibraryView() {
                 neteaseId: likedPlaylist.id,
               });
             } else if (!user) {
-              setLoginModalOpen(true);
+              openNeteaseLogin();
             }
           }}
-          className="glass-hero group relative flex min-h-56 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-6 transition hover:brightness-110 lg:col-span-5"
-          style={{
-            background:
-              "linear-gradient(140deg, rgba(16, 78, 86, 0.45) 0%, rgba(28, 42, 82, 0.42) 55%, rgba(8, 12, 24, 0.6) 100%)",
+          onPlay={() => {
+            if (likedPlaylist) {
+              void playRealPlaylist(likedPlaylist.id, false);
+            } else if (!user) {
+              openNeteaseLogin();
+            }
           }}
-        >
-          <div className="space-y-1.5 text-sm leading-relaxed text-white/75">
-            <p className="truncate font-medium">Northern lights drifting above the silent sea</p>
-            <p className="truncate font-medium">A silver comet cuts across the midnight blue</p>
-            <p className="truncate font-medium">Zero friction, pure arctic stillness</p>
-          </div>
-
-          <div className="mt-6 flex items-end justify-between">
-            <div>
-              <h3 className="text-2xl font-extrabold tracking-tight text-white">我喜欢的音乐</h3>
-              <p className="mt-1 text-xs font-medium text-white/55">
-                {user
-                  ? `${ncmLikedIds.length || likedPlaylist?.trackCount || 0} 首歌 · 已连接网易云`
-                  : "扫码登录网易云后同步你的真实红心歌单"}
-              </p>
-            </div>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (likedPlaylist) void playRealPlaylist(likedPlaylist.id);
-              }}
-              className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 shadow-lg transition group-hover:scale-105"
-            >
-              <Play className="ml-0.5 h-5 w-5 fill-current" />
-            </button>
-          </div>
-        </div>
+          onShufflePlay={() => {
+            if (likedPlaylist) {
+              void playRealPlaylist(likedPlaylist.id, true);
+            } else if (!user) {
+              openNeteaseLogin();
+            }
+          }}
+        />
 
         {/* Right: Quick 2x4 Track Grid (Real Recent/Daily NetEase Tracks or Local Queue) */}
         <div className="grid grid-cols-1 content-start gap-1.5 sm:grid-cols-2 lg:col-span-7">
