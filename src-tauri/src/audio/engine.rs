@@ -141,7 +141,9 @@ impl AudioEngine {
     }
 
     pub fn send(&self, cmd: AudioCommand) {
-        let _ = self.cmd_tx.send(cmd);
+        if let Err(e) = self.cmd_tx.send(cmd) {
+            log::warn!("Failed to deliver audio command to mixer thread (channel closed): {e}");
+        }
     }
 
     /// Synchronously update output volume in lock-free atomics (0ms latency, no stale snapshot race).

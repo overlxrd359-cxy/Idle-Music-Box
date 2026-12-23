@@ -12,6 +12,7 @@ use reqwest::Client;
 use serde::Serialize;
 
 use crate::error::AppError;
+use crate::storage::fs::replace_file_safely;
 
 const MAX_CACHE_BYTES: u64 = 500 * 1024 * 1024; // 500 MB true LRU disk cache cap
 const MAX_SINGLE_FILE_BYTES: u64 = 250 * 1024 * 1024; // 250 MB safety cap per Hi-Res track
@@ -136,7 +137,10 @@ pub fn sweep_stale_part_files_in(dir: &Path) -> usize {
 }
 
 pub fn cache_dir() -> PathBuf {
-    let base = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
+    let base = dirs::cache_dir().unwrap_or_else(|| {
+        log::warn!("OS cache directory unavailable; falling back to temp_dir for audio cache");
+        std::env::temp_dir()
+    });
     let dir = base.join("idle-music-box").join("audio_cache");
     if let Err(e) = fs::create_dir_all(&dir) {
         log::warn!("Failed to create audio cache directory: {e}");
@@ -276,19 +280,7 @@ pub async fn ensure_cached_audio_namespaced(
         return Err(err);
     }
 
-    if let Err(err) = fs::rename(&tmp, &target) {
-        #[cfg(windows)]
-        {
-            if target.exists() {
-                let _ = fs::remove_file(&target);
-                if fs::rename(&tmp, &target).is_ok() {
-                    return finalize_cache_write(dir, target);
-                }
-            }
-        }
-        let _ = fs::remove_file(&tmp);
-        return Err(err.into());
-    }
+    replace_file_safely(&tmp, &target)?;
 
     finalize_cache_write(dir, target)
 }
@@ -354,7 +346,7 @@ where
 
     match res {
         Ok(_) => {
-            fs::rename(&tmp, &target)?;
+            replace_file_safely(&tmp, &target)?;
             Ok(target)
         }
         Err(e) => {

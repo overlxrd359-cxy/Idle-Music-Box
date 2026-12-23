@@ -1,6 +1,6 @@
 pub mod fsm;
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -22,6 +22,8 @@ use fsm::{
 };
 
 struct RoomRuntime {
+    fsm: SyncFsmState,
+    next_generation: u64,
     state: ListenTogetherState,
     client_seq: u64,
     playlist_version: u64,
@@ -34,7 +36,6 @@ pub struct ListenTogetherManager {
     netease: Arc<NeteaseClient>,
     app: AppHandle,
     runtime: Mutex<RoomRuntime>,
-    generation: AtomicU64,
     applying_remote: AtomicBool,
     stop_notify: Notify,
 }
@@ -45,6 +46,8 @@ impl ListenTogetherManager {
             netease,
             app,
             runtime: Mutex::new(RoomRuntime {
+                fsm: SyncFsmState::Idle,
+                next_generation: 0,
                 state: ListenTogetherState::default(),
                 client_seq: 0,
                 playlist_version: 1,
@@ -52,7 +55,6 @@ impl ListenTogetherManager {
                 last_local_cmd_at: None,
                 last_remote_song_id: None,
             }),
-            generation: AtomicU64::new(0),
             applying_remote: AtomicBool::new(false),
             stop_notify: Notify::new(),
         })
@@ -63,13 +65,83 @@ impl ListenTogetherManager {
     }
 
     pub fn is_active(&self) -> bool {
-        self.runtime.lock().state.in_room
+        self.runtime.lock().fsm.is_active()
     }
 
     /// Cooperatively stop any active sync loop when the application exits.
     pub fn shutdown(&self) {
-        self.generation.fetch_add(1, Ordering::SeqCst);
+        let _ = self.leave_room_state(None);
+    }
+
+    fn enter_room_state(
+        &self,
+        user_id: i64,
+        last_local_cmd_at: Option<Instant>,
+        last_remote_song_id: Option<i64>,
+        mut state: ListenTogetherState,
+    ) -> u64 {
+        let generation = {
+            let mut rt = self.runtime.lock();
+            rt.next_generation = rt.next_generation.saturating_add(1);
+            let generation = rt.next_generation;
+            let (next_fsm, _) = transition_sync(rt.fsm, SyncEvent::EnterRoom { generation });
+            rt.fsm = next_fsm;
+            rt.my_user_id = user_id;
+            rt.client_seq = 1;
+            rt.playlist_version = 1;
+            rt.last_local_cmd_at = last_local_cmd_at;
+            rt.last_remote_song_id = last_remote_song_id;
+            state.in_room = next_fsm.is_active();
+            rt.state = state;
+            generation
+        };
         self.stop_notify.notify_waiters();
+        generation
+    }
+
+    fn leave_room_state(&self, last_error: Option<String>) -> Option<String> {
+        let room_id = {
+            let mut rt = self.runtime.lock();
+            let (next_fsm, _) = transition_sync(rt.fsm, SyncEvent::LeaveRoom);
+            rt.fsm = next_fsm;
+            let rid = rt.state.room_id.take();
+            rt.state = ListenTogetherState {
+                in_room: next_fsm.is_active(),
+                last_error,
+                ..ListenTogetherState::default()
+            };
+            rt.last_local_cmd_at = None;
+            rt.last_remote_song_id = None;
+            rid
+        };
+        self.stop_notify.notify_waiters();
+        room_id
+    }
+
+    fn drive_fsm(&self, event: SyncEvent) -> SyncEffect {
+        let effect = {
+            let mut rt = self.runtime.lock();
+            let (next_fsm, effect) = transition_sync(rt.fsm, event);
+            rt.fsm = next_fsm;
+            if let SyncEffect::Disconnect(reason) = effect {
+                rt.state = ListenTogetherState {
+                    in_room: next_fsm.is_active(),
+                    last_error: Some(reason.to_string()),
+                    ..ListenTogetherState::default()
+                };
+                rt.last_local_cmd_at = None;
+                rt.last_remote_song_id = None;
+            }
+            effect
+        };
+
+        if let SyncEffect::Disconnect(reason) = effect {
+            self.stop_notify.notify_waiters();
+            self.emit_state();
+            self.emit_notice(reason);
+        }
+
+        effect
     }
 
     fn emit_state(&self) {
@@ -137,18 +209,15 @@ impl ListenTogetherManager {
 
         let share_url = build_share_url(&room_id, account.user_id, cur_song_id);
 
-        {
-            let mut rt = self.runtime.lock();
-            rt.my_user_id = account.user_id;
-            rt.client_seq = 1;
-            rt.playlist_version = 1;
-            rt.last_local_cmd_at = Some(Instant::now());
-            rt.last_remote_song_id = if cur_song_id > 0 {
+        let generation = self.enter_room_state(
+            account.user_id,
+            Some(Instant::now()),
+            if cur_song_id > 0 {
                 Some(cur_song_id)
             } else {
                 None
-            };
-            rt.state = ListenTogetherState {
+            },
+            ListenTogetherState {
                 in_room: true,
                 room_id: Some(room_id.clone()),
                 creator_id: Some(creator_id),
@@ -162,14 +231,14 @@ impl ListenTogetherManager {
                 members,
                 last_sync_at_ms: Some(now_ms()),
                 last_error: None,
-            };
-        }
+            },
+        );
 
         // Best-effort initial playlist & current track sync to the new room
         self.push_queue_snapshot(&ctrl).await;
         if cur_song_id > 0 {
             let status_str = if snap.is_playing { "PLAY" } else { "PAUSE" };
-            let _ = self
+            if let Err(e) = self
                 .send_play_command(
                     status_str,
                     cur_song_id,
@@ -177,10 +246,13 @@ impl ListenTogetherManager {
                     (snap.position_secs * 1000.0).round() as i64,
                     status_str,
                 )
-                .await;
+                .await
+            {
+                log::warn!("ListenTogether initial play command sync failed: {e}");
+            }
         }
 
-        self.start_sync_loop(ctrl);
+        self.start_sync_loop(ctrl, generation);
         self.emit_state();
         Ok(self.snapshot())
     }
@@ -275,14 +347,11 @@ impl ListenTogetherManager {
             .unwrap_or("CONNECTED")
             .to_string();
 
-        {
-            let mut rt = self.runtime.lock();
-            rt.my_user_id = account.user_id;
-            rt.client_seq = 1;
-            rt.playlist_version = 1;
-            rt.last_local_cmd_at = None;
-            rt.last_remote_song_id = None;
-            rt.state = ListenTogetherState {
+        let generation = self.enter_room_state(
+            account.user_id,
+            None,
+            None,
+            ListenTogetherState {
                 in_room: true,
                 room_id: Some(room_id.clone()),
                 creator_id: Some(creator_id),
@@ -296,13 +365,15 @@ impl ListenTogetherManager {
                 members,
                 last_sync_at_ms: Some(now_ms()),
                 last_error: None,
-            };
-        }
+            },
+        );
 
         // 4. Hydrate shared playlist from the room if available
-        let _ = self.pull_room_playlist(&room_id, &ctrl).await;
+        if let Err(e) = self.pull_room_playlist(&room_id, &ctrl).await {
+            log::warn!("ListenTogether failed to pull shared playlist on join: {e}");
+        }
 
-        self.start_sync_loop(ctrl);
+        self.start_sync_loop(ctrl, generation);
         self.emit_state();
         Ok(self.snapshot())
     }
@@ -355,13 +426,11 @@ impl ListenTogetherManager {
             .unwrap_or("CONNECTED")
             .to_string();
 
-        {
-            let mut rt = self.runtime.lock();
-            rt.my_user_id = account.user_id;
-            rt.client_seq = 1;
-            rt.playlist_version = 1;
-            rt.last_local_cmd_at = None;
-            rt.state = ListenTogetherState {
+        let generation = self.enter_room_state(
+            account.user_id,
+            None,
+            None,
+            ListenTogetherState {
                 in_room: true,
                 room_id: Some(room_id.clone()),
                 creator_id: Some(creator_id),
@@ -371,35 +440,29 @@ impl ListenTogetherManager {
                 members,
                 last_sync_at_ms: Some(now_ms()),
                 last_error: None,
-            };
-        }
+            },
+        );
 
-        let _ = self.pull_room_playlist(&room_id, &ctrl).await;
-        self.start_sync_loop(ctrl);
+        if let Err(e) = self.pull_room_playlist(&room_id, &ctrl).await {
+            log::warn!("ListenTogether failed to pull shared playlist on attach: {e}");
+        }
+        self.start_sync_loop(ctrl, generation);
         self.emit_state();
         Ok(self.snapshot())
     }
 
     /// Leave the active Listen Together room, stop all background polling, and notify NetEase.
     pub async fn leave_room(self: &Arc<Self>) -> ListenTogetherState {
-        let room_id = {
-            let mut rt = self.runtime.lock();
-            let rid = rt.state.room_id.clone();
-            rt.state = ListenTogetherState::default();
-            rt.last_local_cmd_at = None;
-            rt.last_remote_song_id = None;
-            rid
-        };
-
-        // Immediately stop any active sync loop
-        self.generation.fetch_add(1, Ordering::AcqRel);
-        self.stop_notify.notify_waiters();
+        let room_id = self.leave_room_state(None);
 
         if let Some(rid) = room_id {
-            let _ = self
+            if let Err(e) = self
                 .netease
                 .eapi_post("/api/listen/together/end/v2", json!({ "roomId": rid }))
-                .await;
+                .await
+            {
+                log::warn!("ListenTogether end/v2 failed on leave: {e}");
+            }
         }
 
         self.emit_state();
@@ -408,21 +471,17 @@ impl ListenTogetherManager {
 
     /// Synchronous best-effort stop on app quit.
     pub fn shutdown_sync(&self) {
-        let room_id = {
-            let mut rt = self.runtime.lock();
-            let rid = rt.state.room_id.take();
-            rt.state = ListenTogetherState::default();
-            rid
-        };
-        self.generation.fetch_add(1, Ordering::AcqRel);
-        self.stop_notify.notify_waiters();
+        let room_id = self.leave_room_state(None);
 
         if let Some(rid) = room_id {
             let netease = Arc::clone(&self.netease);
             tauri::async_runtime::spawn(async move {
-                let _ = netease
+                if let Err(e) = netease
                     .eapi_post("/api/listen/together/end/v2", json!({ "roomId": rid }))
-                    .await;
+                    .await
+                {
+                    log::warn!("ListenTogether end/v2 failed on shutdown: {e}");
+                }
             });
         }
     }
@@ -452,7 +511,7 @@ impl ListenTogetherManager {
 
         let mgr = Arc::clone(self);
         tauri::async_runtime::spawn(async move {
-            let _ = mgr
+            if let Err(e) = mgr
                 .send_play_command(
                     command_type,
                     song_id,
@@ -460,7 +519,10 @@ impl ListenTogetherManager {
                     progress_ms,
                     play_status,
                 )
-                .await;
+                .await
+            {
+                log::warn!("ListenTogether play command report ({command_type}) failed: {e}");
+            }
         });
     }
 
@@ -552,7 +614,7 @@ impl ListenTogetherManager {
         });
 
         if let Ok(param_str) = serde_json::to_string(&playlist_param) {
-            let _ = self
+            if let Err(e) = self
                 .netease
                 .eapi_post(
                     "/api/listen/together/sync/list/command/report",
@@ -561,7 +623,10 @@ impl ListenTogetherManager {
                         "playlistParam": param_str,
                     }),
                 )
-                .await;
+                .await
+            {
+                log::warn!("ListenTogether sync playlist report failed: {e}");
+            }
         }
     }
 
@@ -609,36 +674,37 @@ impl ListenTogetherManager {
         Ok(())
     }
 
-    fn start_sync_loop(self: &Arc<Self>, ctrl: Arc<PlayerController>) {
-        let my_gen = self.generation.fetch_add(1, Ordering::AcqRel) + 1;
-        self.stop_notify.notify_waiters();
-
+    fn start_sync_loop(self: &Arc<Self>, ctrl: Arc<PlayerController>, my_gen: u64) {
         let mgr = Arc::clone(self);
         tauri::async_runtime::spawn(async move {
-            let mut fsm_state = SyncFsmState {
-                in_room: true,
-                consecutive_errors: 0,
-            };
-
             loop {
                 tokio::select! {
                     _ = tokio::time::sleep(Duration::from_secs(SYNC_INTERVAL_SECS)) => {}
                     _ = mgr.stop_notify.notified() => {
-                        break;
+                        if mgr.drive_fsm(SyncEvent::GenerationCheck {
+                            loop_generation: my_gen,
+                        }) == SyncEffect::StopSilent
+                        {
+                            break;
+                        }
+                        continue;
                     }
                 }
 
-                if mgr.generation.load(Ordering::Acquire) != my_gen {
-                    let (_, _) = transition_sync(fsm_state, SyncEvent::GenerationExpired);
+                if mgr.drive_fsm(SyncEvent::GenerationCheck {
+                    loop_generation: my_gen,
+                }) == SyncEffect::StopSilent
+                {
                     break;
                 }
 
                 let room_id = {
                     let rt = mgr.runtime.lock();
-                    if !rt.state.in_room {
-                        None
-                    } else {
-                        rt.state.room_id.clone()
+                    match rt.fsm {
+                        SyncFsmState::Active { generation, .. } if generation == my_gen => {
+                            rt.state.room_id.clone()
+                        }
+                        _ => None,
                     }
                 };
 
@@ -655,7 +721,7 @@ impl ListenTogetherManager {
                 let local_status = if snap.is_playing { "PLAY" } else { "PAUSE" };
                 let local_progress_ms = (snap.position_secs * 1000.0).round() as i64;
 
-                // 1. Heartbeat keep-alive driven by explicit FSM
+                // 1. Heartbeat keep-alive driven by the runtime-owned FSM
                 let hb = mgr
                     .netease
                     .eapi_post(
@@ -672,49 +738,50 @@ impl ListenTogetherManager {
                 let hb_event = match hb {
                     Ok(val) => {
                         let code = val.get("code").and_then(|v| v.as_i64()).unwrap_or(200);
-                        SyncEvent::HeartbeatCode(code)
+                        SyncEvent::HeartbeatCode {
+                            loop_generation: my_gen,
+                            code,
+                        }
                     }
                     Err(e) => {
                         log::warn!("ListenTogether heartbeat failed: {e}");
-                        SyncEvent::HeartbeatTransportError
+                        SyncEvent::HeartbeatTransportError {
+                            loop_generation: my_gen,
+                        }
                     }
                 };
 
-                let (next_state, hb_effect) = transition_sync(fsm_state, hb_event);
-                fsm_state = next_state;
-                match hb_effect {
-                    SyncEffect::Disconnect(reason) => {
-                        mgr.force_disconnect(reason);
-                        break;
-                    }
-                    SyncEffect::StopSilent => break,
+                match mgr.drive_fsm(hb_event) {
+                    SyncEffect::Disconnect(_) | SyncEffect::StopSilent => break,
                     SyncEffect::Continue | SyncEffect::ApplyStatus => {}
                 }
 
                 // 2. Fetch latest room status (members & remote playback snapshot)
-                if let Ok(st_val) = mgr
+                match mgr
                     .netease
                     .eapi_post("/api/listen/together/status/get", json!({}))
                     .await
                 {
-                    let code = st_val.get("code").and_then(|v| v.as_i64()).unwrap_or(0);
-                    let in_room = st_val
-                        .pointer("/data/inRoom")
-                        .and_then(|v| v.as_bool())
-                        .unwrap_or(true);
-                    let (next_state, st_effect) =
-                        transition_sync(fsm_state, SyncEvent::StatusReply { code, in_room });
-                    fsm_state = next_state;
-                    match st_effect {
-                        SyncEffect::Disconnect(reason) => {
-                            mgr.force_disconnect(reason);
-                            break;
+                    Ok(st_val) => {
+                        let code = st_val.get("code").and_then(|v| v.as_i64()).unwrap_or(0);
+                        let in_room = st_val
+                            .pointer("/data/inRoom")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(true);
+                        match mgr.drive_fsm(SyncEvent::StatusReply {
+                            loop_generation: my_gen,
+                            code,
+                            in_room,
+                        }) {
+                            SyncEffect::Disconnect(_) | SyncEffect::StopSilent => break,
+                            SyncEffect::ApplyStatus => {
+                                mgr.apply_status_snapshot(&st_val, &ctrl).await;
+                            }
+                            SyncEffect::Continue => {}
                         }
-                        SyncEffect::StopSilent => break,
-                        SyncEffect::ApplyStatus => {
-                            mgr.apply_status_snapshot(&st_val, &ctrl).await;
-                        }
-                        SyncEffect::Continue => {}
+                    }
+                    Err(e) => {
+                        log::warn!("ListenTogether status/get failed: {e}");
                     }
                 }
             }
@@ -858,22 +925,6 @@ impl ListenTogetherManager {
         }
 
         self.applying_remote.store(false, Ordering::Release);
-    }
-
-    fn force_disconnect(&self, reason: &str) {
-        {
-            let mut rt = self.runtime.lock();
-            rt.state = ListenTogetherState {
-                last_error: Some(reason.to_string()),
-                ..ListenTogetherState::default()
-            };
-            rt.last_local_cmd_at = None;
-            rt.last_remote_song_id = None;
-        }
-        self.generation.fetch_add(1, Ordering::AcqRel);
-        self.stop_notify.notify_waiters();
-        self.emit_state();
-        self.emit_notice(reason);
     }
 }
 

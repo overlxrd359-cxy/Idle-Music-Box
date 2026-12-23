@@ -10,8 +10,6 @@ pub struct StereoResampler {
     input: Vec<f32>,
     /// Current read frame index in `input`
     read_frame: usize,
-    /// Last output frame for smooth continuity across chunks
-    prev_frame: [f32; 2],
 }
 
 impl StereoResampler {
@@ -28,7 +26,6 @@ impl StereoResampler {
             frac: 0.0,
             input: Vec::with_capacity(8192),
             read_frame: 0,
-            prev_frame: [0.0, 0.0],
         }
     }
 
@@ -36,7 +33,6 @@ impl StereoResampler {
         self.input.clear();
         self.read_frame = 0;
         self.frac = 0.0;
-        self.prev_frame = [0.0, 0.0];
     }
 
     /// Push interleaved stereo samples into the resampler.
@@ -68,9 +64,6 @@ impl StereoResampler {
             let start = self.read_frame * 2;
             let end = start + to_copy * 2;
             out[..to_copy * 2].copy_from_slice(&self.input[start..end]);
-            if to_copy > 0 {
-                self.prev_frame = [out[(to_copy - 1) * 2], out[(to_copy - 1) * 2 + 1]];
-            }
             self.read_frame += to_copy;
             return to_copy;
         }
@@ -105,7 +98,6 @@ impl StereoResampler {
 
             out[written * 2] = l;
             out[written * 2 + 1] = r;
-            self.prev_frame = [l, r];
             written += 1;
 
             self.frac += self.step;

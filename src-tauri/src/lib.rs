@@ -53,10 +53,33 @@ fn broadcast_lt_action(
     }
 }
 
-fn broadcast_lt_queue_replaced(lt: &Arc<ListenTogetherManager>, ctrl: &Arc<PlayerController>) {
+fn with_lt_goto<F>(
+    ctrl: &Arc<PlayerController>,
+    lt: &Arc<ListenTogetherManager>,
+    op: F,
+) -> PlayerSnapshot
+where
+    F: FnOnce(&Arc<PlayerController>) -> PlayerSnapshot,
+{
+    let former_id = current_netease_id(ctrl);
+    let snap = op(ctrl);
+    broadcast_lt_action(lt, ctrl, "GOTO", former_id);
+    snap
+}
+
+fn with_lt_queue_replaced<F>(
+    ctrl: &Arc<PlayerController>,
+    lt: &Arc<ListenTogetherManager>,
+    op: F,
+) -> PlayerSnapshot
+where
+    F: FnOnce(&Arc<PlayerController>) -> PlayerSnapshot,
+{
+    let snap = op(ctrl);
     if lt.is_active() {
         lt.notify_local_queue_replaced(ctrl);
     }
+    snap
 }
 
 // ---------- Core Player Commands ----------
@@ -79,11 +102,9 @@ fn play_netease_queue(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
-    let snap = ctrl
-        .inner()
-        .play_netease_queue(tracks, start_index, source_id);
-    broadcast_lt_queue_replaced(lt.inner(), ctrl.inner());
-    snap
+    with_lt_queue_replaced(ctrl.inner(), lt.inner(), |c| {
+        c.play_netease_queue(tracks, start_index, source_id)
+    })
 }
 
 #[tauri::command]
@@ -139,10 +160,7 @@ fn play_index(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
-    let former_id = current_netease_id(ctrl.inner());
-    let snap = ctrl.inner().play_index(index, true);
-    broadcast_lt_action(lt.inner(), ctrl.inner(), "GOTO", former_id);
-    snap
+    with_lt_goto(ctrl.inner(), lt.inner(), |c| c.play_index(index, true))
 }
 
 #[tauri::command]
@@ -161,10 +179,7 @@ fn next_track(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
-    let former_id = current_netease_id(ctrl.inner());
-    let snap = ctrl.inner().next_track();
-    broadcast_lt_action(lt.inner(), ctrl.inner(), "GOTO", former_id);
-    snap
+    with_lt_goto(ctrl.inner(), lt.inner(), |c| c.next_track())
 }
 
 #[tauri::command]
@@ -172,10 +187,7 @@ fn prev_track(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
-    let former_id = current_netease_id(ctrl.inner());
-    let snap = ctrl.inner().prev_track();
-    broadcast_lt_action(lt.inner(), ctrl.inner(), "GOTO", former_id);
-    snap
+    with_lt_goto(ctrl.inner(), lt.inner(), |c| c.prev_track())
 }
 
 #[tauri::command]
@@ -228,9 +240,9 @@ fn play_personal_fm(
     ctrl: State<'_, Arc<PlayerController>>,
     lt: State<'_, Arc<ListenTogetherManager>>,
 ) -> PlayerSnapshot {
-    let snap = ctrl.inner().play_personal_fm(tracks, start_index);
-    broadcast_lt_queue_replaced(lt.inner(), ctrl.inner());
-    snap
+    with_lt_queue_replaced(ctrl.inner(), lt.inner(), |c| {
+        c.play_personal_fm(tracks, start_index)
+    })
 }
 
 #[tauri::command]

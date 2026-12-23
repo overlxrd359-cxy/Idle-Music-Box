@@ -46,19 +46,46 @@ impl Default for ListenTogetherState {
     }
 }
 
-/// Pure, explicit state machine governing the Listen Together sync loop.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SyncFsmState {
-    pub in_room: bool,
-    pub consecutive_errors: u32,
+/// Pure, explicit state machine governing the Listen Together sync lifecycle.
+/// Using a named enum eliminates illegal states such as `in_room == false` with
+/// non-zero `consecutive_errors` at compile time.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SyncFsmState {
+    #[default]
+    Idle,
+    Active {
+        generation: u64,
+        consecutive_errors: u32,
+    },
+}
+
+impl SyncFsmState {
+    pub const fn is_active(&self) -> bool {
+        matches!(self, Self::Active { .. })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncEvent {
-    GenerationExpired,
-    HeartbeatCode(i64),
-    HeartbeatTransportError,
-    StatusReply { code: i64, in_room: bool },
+    EnterRoom {
+        generation: u64,
+    },
+    LeaveRoom,
+    GenerationCheck {
+        loop_generation: u64,
+    },
+    HeartbeatCode {
+        loop_generation: u64,
+        code: i64,
+    },
+    HeartbeatTransportError {
+        loop_generation: u64,
+    },
+    StatusReply {
+        loop_generation: u64,
+        code: i64,
+        in_room: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,58 +96,105 @@ pub enum SyncEffect {
     Disconnect(&'static str),
 }
 
-pub fn transition_sync(mut state: SyncFsmState, event: SyncEvent) -> (SyncFsmState, SyncEffect) {
-    if !state.in_room {
-        return (state, SyncEffect::StopSilent);
-    }
-
+pub fn transition_sync(state: SyncFsmState, event: SyncEvent) -> (SyncFsmState, SyncEffect) {
     match event {
-        SyncEvent::GenerationExpired => {
-            state.in_room = false;
-            (state, SyncEffect::StopSilent)
-        }
-        SyncEvent::HeartbeatCode(code) => {
-            if code == 488 || code == 404 {
-                state.in_room = false;
-                (state, SyncEffect::Disconnect("一起听房间已结束"))
-            } else if code == 200 {
-                state.consecutive_errors = 0;
+        SyncEvent::EnterRoom { generation } => (
+            SyncFsmState::Active {
+                generation,
+                consecutive_errors: 0,
+            },
+            SyncEffect::Continue,
+        ),
+        SyncEvent::LeaveRoom => (SyncFsmState::Idle, SyncEffect::StopSilent),
+        SyncEvent::GenerationCheck { loop_generation } => match state {
+            SyncFsmState::Active { generation, .. } if generation == loop_generation => {
                 (state, SyncEffect::Continue)
-            } else {
-                state.consecutive_errors = state.consecutive_errors.saturating_add(1);
-                if state.consecutive_errors >= MAX_CONSECUTIVE_SYNC_ERRORS {
-                    state.in_room = false;
+            }
+            _ => (state, SyncEffect::StopSilent),
+        },
+        SyncEvent::HeartbeatCode {
+            loop_generation,
+            code,
+        } => match state {
+            SyncFsmState::Active {
+                generation,
+                consecutive_errors,
+            } if generation == loop_generation => {
+                if code == 488 || code == 404 {
                     (
-                        state,
+                        SyncFsmState::Idle,
+                        SyncEffect::Disconnect("一起听房间已结束"),
+                    )
+                } else if code == 200 {
+                    (
+                        SyncFsmState::Active {
+                            generation,
+                            consecutive_errors: 0,
+                        },
+                        SyncEffect::Continue,
+                    )
+                } else {
+                    let next_errors = consecutive_errors.saturating_add(1);
+                    if next_errors >= MAX_CONSECUTIVE_SYNC_ERRORS {
+                        (
+                            SyncFsmState::Idle,
+                            SyncEffect::Disconnect("一起听连接连续异常，已自动断开以保护账号安全"),
+                        )
+                    } else {
+                        (
+                            SyncFsmState::Active {
+                                generation,
+                                consecutive_errors: next_errors,
+                            },
+                            SyncEffect::Continue,
+                        )
+                    }
+                }
+            }
+            _ => (state, SyncEffect::StopSilent),
+        },
+        SyncEvent::HeartbeatTransportError { loop_generation } => match state {
+            SyncFsmState::Active {
+                generation,
+                consecutive_errors,
+            } if generation == loop_generation => {
+                let next_errors = consecutive_errors.saturating_add(1);
+                if next_errors >= MAX_CONSECUTIVE_SYNC_ERRORS {
+                    (
+                        SyncFsmState::Idle,
                         SyncEffect::Disconnect("一起听连接连续异常，已自动断开以保护账号安全"),
                     )
+                } else {
+                    (
+                        SyncFsmState::Active {
+                            generation,
+                            consecutive_errors: next_errors,
+                        },
+                        SyncEffect::Continue,
+                    )
+                }
+            }
+            _ => (state, SyncEffect::StopSilent),
+        },
+        SyncEvent::StatusReply {
+            loop_generation,
+            code,
+            in_room,
+        } => match state {
+            SyncFsmState::Active { generation, .. } if generation == loop_generation => {
+                if code == 488 || !in_room {
+                    (
+                        SyncFsmState::Idle,
+                        SyncEffect::Disconnect("一起听房间已结束"),
+                    )
+                } else if code == 200 {
+                    (state, SyncEffect::ApplyStatus)
                 } else {
                     (state, SyncEffect::Continue)
                 }
             }
-        }
-        SyncEvent::HeartbeatTransportError => {
-            state.consecutive_errors = state.consecutive_errors.saturating_add(1);
-            if state.consecutive_errors >= MAX_CONSECUTIVE_SYNC_ERRORS {
-                state.in_room = false;
-                (
-                    state,
-                    SyncEffect::Disconnect("一起听连接连续异常，已自动断开以保护账号安全"),
-                )
-            } else {
-                (state, SyncEffect::Continue)
-            }
-        }
-        SyncEvent::StatusReply { code, in_room } => {
-            if code == 488 || !in_room {
-                state.in_room = false;
-                (state, SyncEffect::Disconnect("一起听房间已结束"))
-            } else if code == 200 {
-                (state, SyncEffect::ApplyStatus)
-            } else {
-                (state, SyncEffect::Continue)
-            }
-        }
+            _ => (state, SyncEffect::StopSilent),
+        },
     }
 }
 
@@ -310,134 +384,210 @@ mod tests {
 
     #[test]
     fn sync_fsm_table_driven_transitions() {
-        let active = |consecutive_errors: u32| SyncFsmState {
-            in_room: true,
+        let active = |generation: u64, consecutive_errors: u32| SyncFsmState::Active {
+            generation,
             consecutive_errors,
         };
-        let inactive = |consecutive_errors: u32| SyncFsmState {
-            in_room: false,
-            consecutive_errors,
-        };
+        let idle = SyncFsmState::Idle;
 
         let cases: &[(&str, SyncFsmState, SyncEvent, SyncFsmState, SyncEffect)] = &[
             (
+                "enter_room_from_idle_starts_active_gen_1",
+                idle,
+                SyncEvent::EnterRoom { generation: 1 },
+                active(1, 0),
+                SyncEffect::Continue,
+            ),
+            (
+                "reenter_room_replaces_generation_and_clears_errors",
+                active(1, 2),
+                SyncEvent::EnterRoom { generation: 2 },
+                active(2, 0),
+                SyncEffect::Continue,
+            ),
+            (
+                "leave_room_from_active_returns_idle",
+                active(2, 1),
+                SyncEvent::LeaveRoom,
+                idle,
+                SyncEffect::StopSilent,
+            ),
+            (
+                "generation_check_matching_continues",
+                active(2, 0),
+                SyncEvent::GenerationCheck { loop_generation: 2 },
+                active(2, 0),
+                SyncEffect::Continue,
+            ),
+            (
+                "generation_check_stale_stops_silently_without_clobbering_active",
+                active(2, 1),
+                SyncEvent::GenerationCheck { loop_generation: 1 },
+                active(2, 1),
+                SyncEffect::StopSilent,
+            ),
+            (
+                "stale_loop_heartbeat_488_cannot_disconnect_newer_room",
+                active(2, 0),
+                SyncEvent::HeartbeatCode {
+                    loop_generation: 1,
+                    code: 488,
+                },
+                active(2, 0),
+                SyncEffect::StopSilent,
+            ),
+            (
+                "stale_loop_transport_error_cannot_increment_newer_room",
+                active(2, 0),
+                SyncEvent::HeartbeatTransportError { loop_generation: 1 },
+                active(2, 0),
+                SyncEffect::StopSilent,
+            ),
+            (
+                "stale_loop_status_reply_cannot_disconnect_newer_room",
+                active(2, 0),
+                SyncEvent::StatusReply {
+                    loop_generation: 1,
+                    code: 200,
+                    in_room: false,
+                },
+                active(2, 0),
+                SyncEffect::StopSilent,
+            ),
+            (
                 "transport_error_1_increments_counter",
-                active(0),
-                SyncEvent::HeartbeatTransportError,
-                active(1),
+                active(1, 0),
+                SyncEvent::HeartbeatTransportError { loop_generation: 1 },
+                active(1, 1),
                 SyncEffect::Continue,
             ),
             (
                 "heartbeat_non_200_error_2_increments_counter",
-                active(1),
-                SyncEvent::HeartbeatCode(500),
-                active(2),
+                active(1, 1),
+                SyncEvent::HeartbeatCode {
+                    loop_generation: 1,
+                    code: 500,
+                },
+                active(1, 2),
                 SyncEffect::Continue,
             ),
             (
                 "heartbeat_200_resets_consecutive_errors",
-                active(2),
-                SyncEvent::HeartbeatCode(200),
-                active(0),
+                active(1, 2),
+                SyncEvent::HeartbeatCode {
+                    loop_generation: 1,
+                    code: 200,
+                },
+                active(1, 0),
                 SyncEffect::Continue,
             ),
             (
                 "transport_error_3_trips_circuit_breaker",
-                active(2),
-                SyncEvent::HeartbeatTransportError,
-                inactive(3),
+                active(1, 2),
+                SyncEvent::HeartbeatTransportError { loop_generation: 1 },
+                idle,
                 SyncEffect::Disconnect("一起听连接连续异常，已自动断开以保护账号安全"),
             ),
             (
                 "heartbeat_code_error_3_trips_circuit_breaker",
-                active(2),
-                SyncEvent::HeartbeatCode(502),
-                inactive(3),
+                active(1, 2),
+                SyncEvent::HeartbeatCode {
+                    loop_generation: 1,
+                    code: 502,
+                },
+                idle,
                 SyncEffect::Disconnect("一起听连接连续异常，已自动断开以保护账号安全"),
             ),
             (
                 "heartbeat_488_disconnects_immediately",
-                active(0),
-                SyncEvent::HeartbeatCode(488),
-                inactive(0),
+                active(1, 0),
+                SyncEvent::HeartbeatCode {
+                    loop_generation: 1,
+                    code: 488,
+                },
+                idle,
                 SyncEffect::Disconnect("一起听房间已结束"),
             ),
             (
                 "heartbeat_404_disconnects_immediately",
-                active(1),
-                SyncEvent::HeartbeatCode(404),
-                inactive(1),
+                active(1, 1),
+                SyncEvent::HeartbeatCode {
+                    loop_generation: 1,
+                    code: 404,
+                },
+                idle,
                 SyncEffect::Disconnect("一起听房间已结束"),
             ),
             (
                 "status_reply_not_in_room_disconnects",
-                active(0),
+                active(1, 0),
                 SyncEvent::StatusReply {
+                    loop_generation: 1,
                     code: 200,
                     in_room: false,
                 },
-                inactive(0),
+                idle,
                 SyncEffect::Disconnect("一起听房间已结束"),
             ),
             (
                 "status_reply_488_even_if_in_room_true_disconnects",
-                active(0),
+                active(1, 0),
                 SyncEvent::StatusReply {
+                    loop_generation: 1,
                     code: 488,
                     in_room: true,
                 },
-                inactive(0),
+                idle,
                 SyncEffect::Disconnect("一起听房间已结束"),
             ),
             (
                 "status_reply_other_error_code_continues",
-                active(0),
+                active(1, 0),
                 SyncEvent::StatusReply {
+                    loop_generation: 1,
                     code: 500,
                     in_room: true,
                 },
-                active(0),
+                active(1, 0),
                 SyncEffect::Continue,
             ),
             (
                 "status_reply_200_in_room_applies_status",
-                active(0),
+                active(1, 0),
                 SyncEvent::StatusReply {
+                    loop_generation: 1,
                     code: 200,
                     in_room: true,
                 },
-                active(0),
+                active(1, 0),
                 SyncEffect::ApplyStatus,
             ),
             (
-                "generation_expired_stops_silently",
-                active(0),
-                SyncEvent::GenerationExpired,
-                inactive(0),
-                SyncEffect::StopSilent,
-            ),
-            (
                 "dead_state_invariant_ignores_heartbeat_200",
-                inactive(0),
-                SyncEvent::HeartbeatCode(200),
-                inactive(0),
+                idle,
+                SyncEvent::HeartbeatCode {
+                    loop_generation: 1,
+                    code: 200,
+                },
+                idle,
                 SyncEffect::StopSilent,
             ),
             (
                 "dead_state_invariant_ignores_status_reply",
-                inactive(2),
+                idle,
                 SyncEvent::StatusReply {
+                    loop_generation: 1,
                     code: 200,
                     in_room: true,
                 },
-                inactive(2),
+                idle,
                 SyncEffect::StopSilent,
             ),
             (
                 "dead_state_invariant_ignores_transport_error",
-                inactive(1),
-                SyncEvent::HeartbeatTransportError,
-                inactive(1),
+                idle,
+                SyncEvent::HeartbeatTransportError { loop_generation: 1 },
+                idle,
                 SyncEffect::StopSilent,
             ),
         ];

@@ -10,15 +10,11 @@
 
 ---
 
-## 即将推进：学长工程化建议收口（`v1.4.3` – `v1.4.4` Patch 小版本池，每版严格 2–3 项）
+## 下一补丁：`v1.4.4` 学长工程化建议收口 Part 2（Patch，严格 3 项）
 
-- **`listen_together` 生命周期全权移交 FSM**：将进房/退房与 `generation` 失效纳入 FSM Event，移除 `mod.rs` 中直接覆写 `rt.state` 与仪式性 `let (_, _) = transition_sync(...)` 调用，将 `SyncFsmState` 改为具名枚举。
-- **收口 `state` / `audio` / `storage` 工程边界与健壮性**：
-  - 清理或实现 `StereoResampler::prev_frame`、`AudioEngine::send` 通道关闭记日志、`touch_mtime` 失败记日志、Windows `audio_cache.rs` rename 回退先移备份再覆盖。
-  - 统一 `lib.rs` 中重复的一起听本地广播样板；数据目录解析失败显式报错而非静默回退 `temp_dir`；`session.rs` MAC 升级为标准 HMAC-SHA256（兼容现有密文迁移）。
-- **状态/前端与 CI/文档口径收口**：
-  - `prev_track` 抽纯函数补测试、清理或消费 `usePlayerStore.error` 死字段、快照双入口按单调序号/时间戳丢弃旧包。
-  - 修正双语 README 细节措辞（"64 KB 流式缓冲"、"5 套主题"、macOS `WKWebView`、scrobble `[25, 60]s` 阈值、103+ 项单测与 QQ 音乐双平台说明对齐）、对齐双平台 `bench-stealth` CPU 测量方法论。
+- **状态与前端健壮性收口**：`prev_track` 抽纯函数补测试、清理或消费 `usePlayerStore.error` 死字段、`PlayerSnapshot` 增加单调 `revision` 序号防止 invoke 与事件竞态回退。
+- **双语 README 细节口径对齐**：修正 `"64 KB 流式缓冲"`、`"5 套主题"`、macOS `WKWebView`、scrobble `[25, 60]s` 阈值、双平台 QQ+网易云说明与最新单测数量。
+- **双平台潜行基准脚本口径对齐**：对齐 `scripts/bench-stealth.ps1` 与 `scripts/bench-stealth.sh` 的 CPU 与 RSS 测量方法论，为 `v1.5.0` 大版本发版前基准采样铺路。
 
 ---
 
@@ -29,3 +25,12 @@
   2. **播放栏与全站精致挂饰**：底栏顶部半透明磨砂积雪轮廓、迷你多层矢量圣诞树（点击触发星屑与随机圣诞音乐祝福彩蛋）、小雪人/姜饼人挂件、封面迷你圣诞帽、首页卡片冬青/铃铛角标与全屏歌词舞台慢雪。
   3. **可持久化节日预设控制**：顶栏快捷 🎄 开关 + 设置页「外观与主题」持久化模式（`自动应季 12.20–1.3 / 常驻开启 / 关闭` + 独立雪花粒子开关），零联网、过节后随时可重温。
   4. **大版本专属交付**：生成圣诞限定更新说明图 `docs/promo-v1.5.0.png`，跑双端潜行基准采样并同步节日版 `WhatsNewModal` 与官网。
+
+---
+
+## 可选锦上添花池（低优先级，不阻塞主线）
+
+- **QQ 音乐可选增强**：
+  - **QQ 每日 30 首推荐**：先跑 PoC 确认 `music.recommend.DailyRecommend` 或首页推荐模块接口稳定性后再决定接入。
+  - **从本人自建 QQ 歌单移出单曲 UI**：前端歌单详情页复用后端已就绪的 `DelSonglist` 写接口，为自建歌单行补充「从歌单移出」操作。
+  - **收藏 / 取消收藏他人 QQ 歌单与专辑**：探索对应写接口（需先做低风险 PoC 验证，避免风控码）。

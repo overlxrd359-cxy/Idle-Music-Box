@@ -22,7 +22,7 @@ use serde::{de::DeserializeOwned, Serialize};
 #[cfg(any(unix, test))]
 use sha2::{Digest, Sha256};
 
-use super::fs::{app_data_dir, write_atomic_private};
+use super::fs::{resolve_app_data_dir, write_atomic_private};
 
 #[cfg(any(unix, test))]
 type Aes256CbcEnc = cbc::Encryptor<Aes256>;
@@ -33,6 +33,8 @@ type Aes256CbcDec = cbc::Decryptor<Aes256>;
 const MASTER_KEY_FILENAME: &str = "session_master.key";
 #[cfg(any(unix, test))]
 const MAGIC_FILEKEY_V1: &[u8; 9] = b"IMB_FK_V1";
+#[cfg(any(unix, test))]
+const MAGIC_FILEKEY_V2: &[u8; 9] = b"IMB_FK_V2";
 const LEGACY_MAGIC_KC_V1: &[u8; 9] = b"IMB_KC_V1";
 #[cfg(any(windows, test))]
 const MAGIC_DPAPI_V1: &[u8; 12] = b"IMB_DPAPI_V1";
@@ -55,40 +57,40 @@ pub enum SessionLoadOutcome<T> {
     LegacyKeychainCleared,
 }
 
-/// Load a named encrypted session from the default app data directory.
+/// Load a named encrypted session from the per-user app data directory.
 /// - `encrypted_filename`: e.g. `"netease_session.enc"` or `"qq_session.enc"`.
 /// - `legacy_plaintext_filename`: optional fallback/migration plaintext file (e.g. `"netease_session.json"`).
 pub fn load_named_session<T: DeserializeOwned + Serialize>(
     encrypted_filename: &str,
     legacy_plaintext_filename: Option<&str>,
 ) -> Result<SessionLoadOutcome<T>> {
-    load_named_session_from_dir(
-        &app_data_dir(),
-        encrypted_filename,
-        legacy_plaintext_filename,
-    )
+    let dir = resolve_app_data_dir()?;
+    load_named_session_from_dir(&dir, encrypted_filename, legacy_plaintext_filename)
 }
 
 /// Save a named session into encrypted local storage:
 /// - Windows: native silent DPAPI (`IMB_DPAPI_V1`).
-/// - macOS / Unix: `0o600` per-user `OsRng` master key + AES-256-CBC Encrypt-then-MAC (`IMB_FK_V1`),
-///   cached in process memory for zero OS keychain password popups.
+/// - macOS / Unix: `0o600` per-user `OsRng` master key + AES-256-CBC Encrypt-then-HMAC-SHA256
+///   (`IMB_FK_V2`, backward-compatible with `IMB_FK_V1`), cached in process memory for zero OS
+///   keychain password popups.
 pub fn save_named_session<T: Serialize>(
     encrypted_filename: &str,
     legacy_plaintext_filename: Option<&str>,
     session: &T,
 ) -> Result<SessionStorageMode> {
-    save_named_session_to_dir(
-        &app_data_dir(),
-        encrypted_filename,
-        legacy_plaintext_filename,
-        session,
-    )
+    let dir = resolve_app_data_dir()?;
+    save_named_session_to_dir(&dir, encrypted_filename, legacy_plaintext_filename, session)
 }
 
 /// Remove a named session file (and optional fallback file) on explicit logout.
 pub fn remove_named_session(encrypted_filename: &str, legacy_plaintext_filename: Option<&str>) {
-    let dir = app_data_dir();
+    let dir = match resolve_app_data_dir() {
+        Ok(dir) => dir,
+        Err(e) => {
+            log::warn!("Cannot remove session files because app data dir is unavailable: {e}");
+            return;
+        }
+    };
     let enc_path = dir.join(encrypted_filename);
     if enc_path.exists() {
         if let Err(e) = fs::remove_file(&enc_path) {
@@ -196,7 +198,7 @@ fn save_named_session_to_dir<T: Serialize>(
     }
 }
 
-// ---------- Encrypt-then-MAC (AES-256-CBC + SHA-256 MAC) ----------
+// ---------- Encrypt-then-MAC (AES-256-CBC + RFC 2104 HMAC-SHA256) ----------
 
 #[cfg(any(unix, test))]
 fn derive_subkeys(master_key: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
@@ -213,8 +215,46 @@ fn derive_subkeys(master_key: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
     (enc_key, mac_key)
 }
 
+/// Pure-Rust RFC 2104 HMAC-SHA256 using existing `sha2::Sha256` (zero extra dependencies).
 #[cfg(any(unix, test))]
-fn compute_mac(mac_key: &[u8; 32], iv: &[u8; 16], ciphertext: &[u8]) -> [u8; 32] {
+fn hmac_sha256(key: &[u8], chunks: &[&[u8]]) -> [u8; 32] {
+    const BLOCK_SIZE: usize = 64;
+    let mut block_key = [0u8; BLOCK_SIZE];
+    if key.len() > BLOCK_SIZE {
+        let digest = Sha256::digest(key);
+        block_key[..32].copy_from_slice(&digest);
+    } else {
+        block_key[..key.len()].copy_from_slice(key);
+    }
+
+    let mut ipad = [0x36u8; BLOCK_SIZE];
+    let mut opad = [0x5cu8; BLOCK_SIZE];
+    for i in 0..BLOCK_SIZE {
+        ipad[i] ^= block_key[i];
+        opad[i] ^= block_key[i];
+    }
+
+    let mut inner = Sha256::new();
+    inner.update(ipad);
+    for chunk in chunks {
+        inner.update(chunk);
+    }
+    let inner_digest = inner.finalize();
+
+    let mut outer = Sha256::new();
+    outer.update(opad);
+    outer.update(inner_digest);
+    outer.finalize().into()
+}
+
+#[cfg(any(unix, test))]
+fn compute_mac_v2(mac_key: &[u8; 32], iv: &[u8; 16], ciphertext: &[u8]) -> [u8; 32] {
+    hmac_sha256(mac_key, &[MAGIC_FILEKEY_V2, iv, ciphertext])
+}
+
+/// Legacy v1.3.4–v1.4.2 MAC kept exclusively for seamless read-only backward compatibility.
+#[cfg(any(unix, test))]
+fn compute_legacy_mac_v1(mac_key: &[u8; 32], iv: &[u8; 16], ciphertext: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(mac_key);
     hasher.update(MAGIC_FILEKEY_V1);
@@ -243,10 +283,10 @@ pub fn encrypt_with_key(plaintext: &[u8], master_key: &[u8; 32]) -> Vec<u8> {
 
     let ciphertext =
         Aes256CbcEnc::new(&enc_key.into(), &iv.into()).encrypt_padded_vec_mut::<Pkcs7>(plaintext);
-    let tag = compute_mac(&mac_key, &iv, &ciphertext);
+    let tag = compute_mac_v2(&mac_key, &iv, &ciphertext);
 
-    let mut out = Vec::with_capacity(MAGIC_FILEKEY_V1.len() + 16 + 32 + ciphertext.len());
-    out.extend_from_slice(MAGIC_FILEKEY_V1);
+    let mut out = Vec::with_capacity(MAGIC_FILEKEY_V2.len() + 16 + 32 + ciphertext.len());
+    out.extend_from_slice(MAGIC_FILEKEY_V2);
     out.extend_from_slice(&iv);
     out.extend_from_slice(&tag);
     out.extend_from_slice(&ciphertext);
@@ -255,12 +295,22 @@ pub fn encrypt_with_key(plaintext: &[u8], master_key: &[u8; 32]) -> Vec<u8> {
 
 #[cfg(any(unix, test))]
 pub fn decrypt_with_key(blob: &[u8], master_key: &[u8; 32]) -> Result<Vec<u8>> {
-    let header_len = MAGIC_FILEKEY_V1.len() + 16 + 32;
-    if blob.len() < header_len || &blob[..MAGIC_FILEKEY_V1.len()] != MAGIC_FILEKEY_V1 {
+    const MAGIC_LEN: usize = 9;
+    let header_len = MAGIC_LEN + 16 + 32;
+    if blob.len() < header_len {
         return Err(anyhow!("Invalid encrypted session header"));
     }
 
-    let iv_start = MAGIC_FILEKEY_V1.len();
+    let magic = &blob[..MAGIC_LEN];
+    let is_v2 = if magic == MAGIC_FILEKEY_V2 {
+        true
+    } else if magic == MAGIC_FILEKEY_V1 {
+        false
+    } else {
+        return Err(anyhow!("Invalid encrypted session header"));
+    };
+
+    let iv_start = MAGIC_LEN;
     let tag_start = iv_start + 16;
     let ct_start = tag_start + 32;
 
@@ -270,7 +320,11 @@ pub fn decrypt_with_key(blob: &[u8], master_key: &[u8; 32]) -> Result<Vec<u8>> {
     let ciphertext = &blob[ct_start..];
 
     let (enc_key, mac_key) = derive_subkeys(master_key);
-    let expected_tag = compute_mac(&mac_key, &iv, ciphertext);
+    let expected_tag = if is_v2 {
+        compute_mac_v2(&mac_key, &iv, ciphertext)
+    } else {
+        compute_legacy_mac_v1(&mac_key, &iv, ciphertext)
+    };
     if !constant_time_eq(tag, &expected_tag) {
         return Err(anyhow!("Session integrity verification failed"));
     }
@@ -452,6 +506,7 @@ mod tests {
         let enc2 = encrypt_with_key(payload, &key);
 
         assert_ne!(enc1, enc2);
+        assert!(enc1.starts_with(MAGIC_FILEKEY_V2));
         assert_eq!(decrypt_with_key(&enc1, &key).unwrap(), payload);
         assert_eq!(decrypt_with_key(&enc2, &key).unwrap(), payload);
 
@@ -463,6 +518,68 @@ mod tests {
         let mut wrong_key = key;
         wrong_key[0] ^= 0xFF;
         assert!(decrypt_with_key(&enc1, &wrong_key).is_err());
+    }
+
+    #[test]
+    fn hmac_sha256_matches_rfc4231_official_test_vectors() {
+        // RFC 4231 Test Case 1
+        let tc1 = hmac_sha256(&[0x0b; 20], &[b"Hi There"]);
+        assert_eq!(
+            hex::encode(tc1),
+            "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+        );
+
+        // RFC 4231 Test Case 2 (also exercises multi-chunk streaming input)
+        let tc2 = hmac_sha256(b"Jefe", &[b"what do ya want ", b"for nothing?"]);
+        assert_eq!(
+            hex::encode(tc2),
+            "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+        );
+
+        // RFC 4231 Test Case 3
+        let tc3 = hmac_sha256(&[0xaa; 20], &[&[0xdd; 50]]);
+        assert_eq!(
+            hex::encode(tc3),
+            "773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe"
+        );
+
+        // RFC 4231 Test Case 6 (key longer than 64-byte SHA-256 block size)
+        let tc6 = hmac_sha256(
+            &[0xaa; 131],
+            &[b"Test Using Larger Than Block-Size Key - Hash Key First"],
+        );
+        assert_eq!(
+            hex::encode(tc6),
+            "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"
+        );
+    }
+
+    #[test]
+    fn decrypt_with_key_remains_backward_compatible_with_legacy_v1_blobs() {
+        let mut key = [0u8; 32];
+        for (i, b) in key.iter_mut().enumerate() {
+            *b = (i as u8).wrapping_mul(11).wrapping_add(5);
+        }
+        let payload = br#"{"cookies":{"MUSIC_U":"legacy-v1-token"}}"#;
+
+        let (enc_key, mac_key) = derive_subkeys(&key);
+        let iv = [0x42u8; 16];
+        let ciphertext =
+            Aes256CbcEnc::new(&enc_key.into(), &iv.into()).encrypt_padded_vec_mut::<Pkcs7>(payload);
+        let legacy_tag = compute_legacy_mac_v1(&mac_key, &iv, &ciphertext);
+
+        let mut v1_blob = Vec::with_capacity(MAGIC_FILEKEY_V1.len() + 16 + 32 + ciphertext.len());
+        v1_blob.extend_from_slice(MAGIC_FILEKEY_V1);
+        v1_blob.extend_from_slice(&iv);
+        v1_blob.extend_from_slice(&legacy_tag);
+        v1_blob.extend_from_slice(&ciphertext);
+
+        assert_eq!(decrypt_with_key(&v1_blob, &key).unwrap(), payload);
+
+        let mut tampered_v1 = v1_blob.clone();
+        let last = tampered_v1.len() - 1;
+        tampered_v1[last] ^= 0x80;
+        assert!(decrypt_with_key(&tampered_v1, &key).is_err());
     }
 
     #[test]
