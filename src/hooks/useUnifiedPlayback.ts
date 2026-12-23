@@ -46,6 +46,8 @@ export function useUnifiedPlayback() {
   const ncmLyricsCache = useNeteaseStore((s) => s.lyricsCache);
   const ncmLoadLyric = useNeteaseStore((s) => s.loadLyric);
 
+  const qqLikedMids = useQqStore((s) => s.likedSongMids);
+  const qqToggleLike = useQqStore((s) => s.toggleLikeQq);
   const qqLyricsCache = useQqStore((s) => s.lyricsCache);
   const qqLoadLyric = useQqStore((s) => s.loadLyric);
 
@@ -137,7 +139,9 @@ export function useUnifiedPlayback() {
   const isLiked = currentTrack
     ? currentTrack.neteaseId
       ? ncmLikedIds.includes(currentTrack.neteaseId)
-      : Boolean(rustSnap.currentTrack?.liked)
+      : currentTrack.qqMid
+        ? qqLikedMids.includes(currentTrack.qqMid)
+        : Boolean(rustSnap.currentTrack?.liked)
     : false;
 
   const playNeteaseTracks = (
@@ -183,6 +187,12 @@ export function useUnifiedPlayback() {
     if (!currentTrack) return;
     if (currentTrack.neteaseId) {
       void ncmToggleLike(currentTrack.neteaseId);
+    } else if (currentTrack.qqMid) {
+      void qqToggleLike({
+        songId: currentTrack.qqSongId ?? 0,
+        songMid: currentTrack.qqMid,
+        title: currentTrack.title,
+      });
     } else {
       void rustToggleLike(currentTrack.id);
     }

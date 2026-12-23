@@ -714,15 +714,18 @@ impl QqClient {
             tracks.len() as i64
         };
 
+        let dir_id = json_to_i64(dirinfo.and_then(|d| d.get("dirid").or_else(|| d.get("dirId"))));
         Ok(QqPlaylistDetail {
             playlist: QqPlaylist {
                 id: dissid,
+                dir_id,
                 title,
                 subtitle,
                 creator,
                 cover_url,
                 track_count,
-                is_liked: false,
+                is_liked: dir_id == 201,
+                is_user_created: false,
             },
             tracks,
         })

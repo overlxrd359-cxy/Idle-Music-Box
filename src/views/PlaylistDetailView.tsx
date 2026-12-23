@@ -4,6 +4,7 @@ import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
+import { qqTrackToMusicTrack } from "@/lib/qqSession";
 import {
   isTauriEnv,
   type NeteasePlaylistDetailDto,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useQqStore } from "@/stores/useQqStore";
 import { useToastStore } from "@/stores/useToastStore";
 
 const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
@@ -38,6 +40,8 @@ export function PlaylistDetailView({
 
   const ncmLikedIds = useNeteaseStore((s) => s.likedTrackIds);
   const ncmToggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
+  const qqLikedMids = useQqStore((s) => s.likedSongMids);
+  const qqToggleLike = useQqStore((s) => s.toggleLikeQq);
 
   const { currentTrack, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
     useUnifiedPlayback();
@@ -268,6 +272,35 @@ export function PlaylistDetailView({
                 </button>
 
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void qqToggleLike(
+                        { songId: tr.songId, songMid: tr.songMid, title: tr.title },
+                        tr,
+                      );
+                    }}
+                    title={qqLikedMids.includes(tr.songMid) ? "取消喜欢" : "添加到我喜欢"}
+                    className="cursor-pointer rounded-lg p-1.5 text-white/45 transition hover:bg-white/10 hover:text-rose-400"
+                  >
+                    <Heart
+                      className={`h-4 w-4 ${
+                        qqLikedMids.includes(tr.songMid) ? "fill-rose-500 text-rose-500" : ""
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openAddToPlaylist(qqTrackToMusicTrack(tr));
+                    }}
+                    title="收藏到 QQ 歌单"
+                    className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/10 hover:text-white"
+                  >
+                    <ListPlus className="h-4 w-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={(e) => {

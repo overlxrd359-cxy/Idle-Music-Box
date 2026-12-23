@@ -1,13 +1,16 @@
-import { LogIn, Plus, X } from "lucide-react";
+import { Heart, LogIn, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { parseAppError } from "@/lib/errors";
+import { evaluateQqSessionHealth } from "@/lib/qqSession";
 import { isTauriEnv, neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useQqStore } from "@/stores/useQqStore";
 import { useToastStore } from "@/stores/useToastStore";
 
 const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
+const QQ_FALLBACK_GRAD = "linear-gradient(145deg, #0f2928 0%, #164e4a 55%, #0a1420 100%)";
 
 export function AddToPlaylistModal() {
   const track = useAppStore((s) => s.addToPlaylistTrack);
@@ -17,12 +20,28 @@ export function AddToPlaylistModal() {
   const userPlaylists = useNeteaseStore((s) => s.userPlaylists);
   const refreshUserLibrary = useNeteaseStore((s) => s.refreshUserLibrary);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
+
+  const qqUser = useQqStore((s) => s.user);
+  const qqPlaylists = useQqStore((s) => s.userPlaylists);
+  const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
+  const addTrackToQqPlaylist = useQqStore((s) => s.addTrackToQqPlaylist);
+
   const showToast = useToastStore((s) => s.showToast);
 
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
 
   if (!track) return null;
+
+  const isQqTrack = track.source === "qq" || Boolean(track.qqMid);
+  const isNeteaseTrack = !isQqTrack && Boolean(track.neteaseId);
+
+  const qqHealth = evaluateQqSessionHealth(qqUser);
+  const qqSessionValid = Boolean(qqUser && qqHealth.status !== "expired");
+  const writableQqPlaylists = qqPlaylists.filter((pl) => {
+    const dirId = pl.dirId ?? (pl.isLiked ? 201 : 0);
+    return (pl.isUserCreated || pl.isLiked) && dirId > 0;
+  });
 
   const canSyncNetease = Boolean(track.neteaseId && user && isTauriEnv());
   const myCreatedNcmPlaylists = userPlaylists.filter((p) => p.isUserCreated);
@@ -58,7 +77,9 @@ export function AddToPlaylistModal() {
       >
         <div className="mb-4 flex items-center justify-between">
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-white">收藏到歌单</h3>
+            <h3 className="text-base font-bold text-white">
+              {isQqTrack ? "收藏到 QQ 音乐歌单" : "收藏到歌单"}
+            </h3>
             <p className="truncate text-xs text-white/50">
               {track.title} — {track.artist}
             </p>
@@ -71,7 +92,99 @@ export function AddToPlaylistModal() {
           </button>
         </div>
 
-        {!user ? (
+        {isQqTrack ? (
+          !qqSessionValid ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <p className="text-xs text-white/65">
+                {qqUser?.isExpired
+                  ? "QQ 音乐登录态已过期，请重新扫码后再收藏到歌单"
+                  : "登录 QQ 音乐账号（支持手机 QQ / 微信扫码）后，即可将歌曲收藏到你的 QQ 歌单"}
+              </p>
+              <button
+                onClick={() => {
+                  openAddToPlaylist(null);
+                  setPreferredLoginTab("qq");
+                  setLoginModalOpen(true);
+                }}
+                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-300"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                {qqUser?.isExpired ? "重新扫码续签" : "扫码登录 QQ 音乐"}
+              </button>
+            </div>
+          ) : !track.qqSongId ? (
+            <div className="py-8 text-center text-xs text-white/55">
+              该 QQ 曲目缺少数字歌曲 ID，暂无法写入在线歌单
+            </div>
+          ) : writableQqPlaylists.length === 0 ? (
+            <div className="space-y-3 py-8 text-center">
+              <p className="text-xs text-white/65">暂未检测到可写入的自建 QQ 音乐歌单</p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (!track.qqSongId || busy) return;
+                  setBusy(true);
+                  const ok = await addTrackToQqPlaylist(201, track.qqSongId, "我喜欢", track.qqMid);
+                  setBusy(false);
+                  if (ok) openAddToPlaylist(null);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-300 disabled:opacity-50"
+              >
+                <Heart className="h-3.5 w-3.5 fill-current" />
+                直接收藏到「我喜欢」
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                {writableQqPlaylists.map((pl) => {
+                  const targetDirId = pl.dirId ?? (pl.isLiked ? 201 : 0);
+                  return (
+                    <li
+                      key={pl.id}
+                      onClick={async () => {
+                        if (!track.qqSongId || targetDirId <= 0 || busy) return;
+                        setBusy(true);
+                        const ok = await addTrackToQqPlaylist(
+                          targetDirId,
+                          track.qqSongId,
+                          pl.title,
+                          track.qqMid,
+                        );
+                        setBusy(false);
+                        if (ok) openAddToPlaylist(null);
+                      }}
+                      className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition hover:bg-white/10"
+                    >
+                      <CoverArt
+                        gradient={QQ_FALLBACK_GRAD}
+                        coverUrl={pl.coverUrl}
+                        title={pl.title}
+                        size="xs"
+                        className="h-10 w-10 shrink-0"
+                        rounded="rounded-lg"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-white">
+                          {pl.isLiked ? `♥ ${pl.title}` : pl.title}
+                        </p>
+                        <p className="text-xs text-white/45">{pl.trackCount} 首</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-center text-[11px] text-white/40">
+                仅展示本人自建歌单与「我喜欢」；新歌单可在手机 QQ 音乐创建后自动同步。
+              </p>
+            </div>
+          )
+        ) : !isNeteaseTrack ? (
+          <div className="py-8 text-center text-xs text-white/55">
+            本地音频文件暂不支持收藏到在线平台歌单
+          </div>
+        ) : !user ? (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
             <p className="text-xs text-white/65">
               登录网易云音乐账号后，即可将歌曲收藏到你的自建歌单
@@ -79,6 +192,7 @@ export function AddToPlaylistModal() {
             <button
               onClick={() => {
                 openAddToPlaylist(null);
+                setPreferredLoginTab("netease");
                 setLoginModalOpen(true);
               }}
               className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-white/90"
@@ -86,10 +200,6 @@ export function AddToPlaylistModal() {
               <LogIn className="h-3.5 w-3.5" />
               扫码登录网易云
             </button>
-          </div>
-        ) : !track.neteaseId ? (
-          <div className="py-8 text-center text-xs text-white/55">
-            本地音频文件暂不支持收藏到网易云在线歌单
           </div>
         ) : (
           <>

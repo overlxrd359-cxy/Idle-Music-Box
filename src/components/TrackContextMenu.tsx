@@ -1,8 +1,10 @@
 import { Disc3, Heart, ListEnd, ListPlus, ListStart, Play, User } from "lucide-react";
 import { useEffect } from "react";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { qqTrackToMusicTrack } from "@/lib/qqSession";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
+import { useQqStore } from "@/stores/useQqStore";
 import { useToastStore } from "@/stores/useToastStore";
 
 const FALLBACK_GRAD = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)";
@@ -15,6 +17,8 @@ export function TrackContextMenu() {
 
   const likedIds = useNeteaseStore((s) => s.likedTrackIds);
   const toggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
+  const qqLikedMids = useQqStore((s) => s.likedSongMids);
+  const toggleLikeQq = useQqStore((s) => s.toggleLikeQq);
   const showToast = useToastStore((s) => s.showToast);
 
   const {
@@ -46,6 +50,7 @@ export function TrackContextMenu() {
   if (menu.provider === "qq") {
     const { track, queue, index } = menu;
     const primarySinger = track.singers?.find((s) => Boolean(s.singerMid));
+    const qqLiked = qqLikedMids.includes(track.songMid);
 
     return (
       <div
@@ -96,6 +101,33 @@ export function TrackContextMenu() {
           >
             <ListEnd className="h-3.5 w-3.5 text-white/70" />
             加入队尾
+          </button>
+
+          <button
+            onClick={() => {
+              void toggleLikeQq(
+                { songId: track.songId, songMid: track.songMid, title: track.title },
+                track,
+              );
+              openContextMenu(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+          >
+            <Heart
+              className={`h-3.5 w-3.5 ${qqLiked ? "fill-rose-500 text-rose-500" : "text-white/70"}`}
+            />
+            {qqLiked ? "取消喜欢" : "添加到我喜欢"}
+          </button>
+
+          <button
+            onClick={() => {
+              openAddToPlaylist(qqTrackToMusicTrack(track));
+              openContextMenu(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+          >
+            <ListPlus className="h-3.5 w-3.5 text-white/70" />
+            收藏到 QQ 歌单
           </button>
 
           {primarySinger && (

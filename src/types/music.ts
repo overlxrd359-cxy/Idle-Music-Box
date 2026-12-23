@@ -15,6 +15,7 @@ export type AppRoute =
   | { name: "playlist"; id: string; neteaseId?: number; qqDissId?: number }
   | { name: "album"; albumId?: number; qqAlbumMid?: string }
   | { name: "artist"; artistId?: number; qqSingerMid?: string }
+  | { name: "toplist"; topId: number; period?: string }
   | { name: "daily" }
   | { name: "search"; query: string };
 

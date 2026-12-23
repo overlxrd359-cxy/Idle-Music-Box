@@ -136,9 +136,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
             (curRoute.name === "artist" && Boolean(curRoute.artistId) && !curRoute.qqSingerMid))) ||
         (provider === "netease" &&
           curRoute &&
-          curRoute.name === "artist" &&
-          Boolean(curRoute.qqSingerMid) &&
-          !curRoute.artistId);
+          (curRoute.name === "toplist" ||
+            (curRoute.name === "artist" && Boolean(curRoute.qqSingerMid) && !curRoute.artistId)));
       if (!shouldRedirectHome) {
         return {
           activeProvider: provider,

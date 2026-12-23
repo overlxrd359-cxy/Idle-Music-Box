@@ -25,7 +25,7 @@ use netease::{
 };
 use qq::{
     QqAlbumCard, QqAlbumDetail, QqArtistDetail, QqClient, QqPlaylist, QqPlaylistDetail,
-    QqQrCheckStatus, QqQrInit, QqSearchAll, QqTrack, QqUser,
+    QqQrCheckStatus, QqQrInit, QqSearchAll, QqToplistCard, QqToplistDetail, QqTrack, QqUser,
 };
 use shutdown::ShutdownSignal;
 use state::{PlayMode, PlayerController, PlayerSnapshot, SleepTimerMode};
@@ -609,6 +609,41 @@ async fn qq_lyric(
     Ok(qq.get_lyric(song_id, &song_mid, &title).await?)
 }
 
+#[tauri::command]
+async fn qq_toplists(qq: State<'_, Arc<QqClient>>) -> Result<Vec<QqToplistCard>, AppError> {
+    Ok(qq.get_toplists().await?)
+}
+
+#[tauri::command]
+async fn qq_toplist_detail(
+    top_id: i64,
+    period: Option<String>,
+    limit: Option<i64>,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<QqToplistDetail, AppError> {
+    Ok(qq
+        .get_toplist_detail(top_id, period.as_deref(), limit.unwrap_or(100))
+        .await?)
+}
+
+#[tauri::command]
+async fn qq_like_track(
+    song_id: i64,
+    like: bool,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<bool, AppError> {
+    Ok(qq.like_track(song_id, like).await?)
+}
+
+#[tauri::command]
+async fn qq_playlist_add_track(
+    dir_id: i64,
+    song_id: i64,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<bool, AppError> {
+    Ok(qq.modify_playlist_song(dir_id, song_id, true).await?)
+}
+
 // ---------- NetEase Listen Together (一起听) Commands ----------
 
 #[tauri::command]
@@ -825,6 +860,10 @@ pub fn run() {
             qq_artist_detail,
             qq_search_all,
             qq_lyric,
+            qq_toplists,
+            qq_toplist_detail,
+            qq_like_track,
+            qq_playlist_add_track,
             listen_together_state,
             listen_together_create,
             listen_together_join,

@@ -57,12 +57,16 @@ pub struct QqTrack {
 #[serde(rename_all = "camelCase")]
 pub struct QqPlaylist {
     pub id: i64,
+    #[serde(default)]
+    pub dir_id: i64,
     pub title: String,
     pub subtitle: String,
     pub creator: String,
     pub cover_url: String,
     pub track_count: i64,
     pub is_liked: bool,
+    #[serde(default)]
+    pub is_user_created: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -123,6 +127,27 @@ pub struct QqSearchAll {
     pub artists: Vec<QqArtistCard>,
     pub albums: Vec<QqAlbumCard>,
     pub playlists: Vec<QqPlaylist>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QqToplistCard {
+    pub top_id: i64,
+    pub title: String,
+    pub period: String,
+    pub update_tips: String,
+    pub cover_url: String,
+    pub group_name: String,
+    pub listen_num: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QqToplistDetail {
+    pub toplist: QqToplistCard,
+    pub description: String,
+    pub total_num: i64,
+    pub tracks: Vec<QqTrack>,
 }
 
 #[derive(Debug, Clone)]

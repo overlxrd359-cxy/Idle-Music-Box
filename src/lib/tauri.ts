@@ -153,12 +153,14 @@ export interface QqTrackDto {
 
 export interface QqPlaylistDto {
   id: number;
+  dirId?: number;
   title: string;
   subtitle: string;
   creator: string;
   coverUrl: string;
   trackCount: number;
   isLiked: boolean;
+  isUserCreated?: boolean;
 }
 
 export interface QqPlaylistDetailDto {
@@ -206,6 +208,23 @@ export interface QqSearchAllDto {
   artists: QqArtistCardDto[];
   albums: QqAlbumCardDto[];
   playlists: QqPlaylistDto[];
+}
+
+export interface QqToplistCardDto {
+  topId: number;
+  title: string;
+  period: string;
+  updateTips: string;
+  coverUrl: string;
+  groupName: string;
+  listenNum: number;
+}
+
+export interface QqToplistDetailDto {
+  toplist: QqToplistCardDto;
+  description: string;
+  totalNum: number;
+  tracks: QqTrackDto[];
 }
 
 export interface AppSettingsDto {
@@ -408,6 +427,16 @@ export const qqApi = {
     invoke<QqSearchAllDto>("qq_search_all", { keywords, limit }),
   getLyric: (songId: number, songMid: string, title: string) =>
     invoke<LyricLineDto[]>("qq_lyric", { songId, songMid, title }),
+  getToplists: () => invoke<QqToplistCardDto[]>("qq_toplists"),
+  getToplistDetail: (topId: number, period?: string, limit = 100) =>
+    invoke<QqToplistDetailDto>("qq_toplist_detail", {
+      topId,
+      period: period ?? null,
+      limit,
+    }),
+  likeTrack: (songId: number, like: boolean) => invoke<boolean>("qq_like_track", { songId, like }),
+  playlistAddTrack: (dirId: number, songId: number) =>
+    invoke<boolean>("qq_playlist_add_track", { dirId, songId }),
 };
 
 export const settingsApi = {

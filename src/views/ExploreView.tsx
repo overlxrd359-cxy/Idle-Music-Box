@@ -1,4 +1,4 @@
-import { Play, RefreshCw } from "lucide-react";
+import { Play, RefreshCw, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
@@ -11,6 +11,7 @@ import {
   qqApi,
 } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
+import { useQqStore } from "@/stores/useQqStore";
 import { useToastStore } from "@/stores/useToastStore";
 
 const EXPLORE_CATS = [
@@ -31,6 +32,8 @@ export function ExploreView() {
   const navigate = useAppStore((s) => s.navigate);
   const activeProvider = useAppStore((s) => s.activeProvider);
   const showToast = useToastStore((s) => s.showToast);
+  const qqToplists = useQqStore((s) => s.toplists);
+  const loadQqToplists = useQqStore((s) => s.loadToplists);
   const { playNeteaseTracks, playQqTracks } = useUnifiedPlayback();
 
   const [selectedCat, setSelectedCat] = useState("全部");
@@ -38,6 +41,12 @@ export function ExploreView() {
   const [qqPlaylists, setQqPlaylists] = useState<QqPlaylistDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
+
+  useEffect(() => {
+    if (activeProvider === "qq") {
+      void loadQqToplists();
+    }
+  }, [activeProvider, loadQqToplists]);
 
   useEffect(() => {
     if (!isTauriEnv()) return;
@@ -101,11 +110,77 @@ export function ExploreView() {
     }
   };
 
+  const playQqToplist = async (topId: number, period?: string) => {
+    try {
+      const detail = await qqApi.getToplistDetail(topId, period, 100);
+      if (detail.tracks.length > 0) {
+        playQqTracks(detail.tracks, 0);
+      } else {
+        showToast("该排行榜暂无可播放曲目", "info");
+      }
+    } catch (err) {
+      showToast(parseAppError(err).message, "error", 3600);
+    }
+  };
+
   const isQq = activeProvider === "qq";
   const isEmpty = isQq ? qqPlaylists.length === 0 : ncmPlaylists.length === 0;
+  const featuredToplists = qqToplists.slice(0, 6);
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-8 pb-14">
+    <div className="mx-auto max-w-[1200px] space-y-10 pb-14">
+      {isQq && featuredToplists.length > 0 && (
+        <section>
+          <div className="mb-4 flex items-center gap-2.5">
+            <Trophy className="h-5 w-5 text-emerald-300" />
+            <h3 className="text-[22px] font-extrabold tracking-tight text-white">
+              QQ 音乐官方巅峰榜
+            </h3>
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
+              每日更新
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
+            {featuredToplists.map((top) => (
+              <div
+                key={top.topId}
+                onClick={() =>
+                  navigate({ name: "toplist", topId: top.topId, period: top.period || undefined })
+                }
+                className="group cursor-pointer"
+              >
+                <div className="relative aspect-square transition duration-300 group-hover:-translate-y-1">
+                  <CoverArt
+                    gradient={FALLBACK_GRAD}
+                    coverUrl={top.coverUrl}
+                    title={top.title}
+                    size="md"
+                    rounded="rounded-xl"
+                    ambientShadow
+                    className="h-full w-full"
+                  />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void playQqToplist(top.topId, top.period || undefined);
+                    }}
+                    aria-label={`播放${top.title}`}
+                    className="absolute right-2 bottom-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-emerald-400 text-slate-950 opacity-0 shadow-lg transition group-hover:opacity-100 hover:scale-105"
+                  >
+                    <Play className="ml-0.5 h-4 w-4 fill-current" />
+                  </button>
+                </div>
+                <p className="mt-2.5 truncate text-sm font-semibold text-white/95">{top.title}</p>
+                <p className="mt-0.5 truncate text-[11px] text-white/45">
+                  {top.updateTips || top.period || top.groupName}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div>
         <div className="flex items-center gap-3">
           <h2 className="text-[32px] font-extrabold tracking-tight text-white">发现</h2>

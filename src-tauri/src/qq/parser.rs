@@ -188,12 +188,14 @@ pub fn parse_qq_search_playlist(item: &Value) -> Option<QqPlaylist> {
 
     Some(QqPlaylist {
         id,
+        dir_id: 0,
         title,
         subtitle,
         creator,
         cover_url,
         track_count,
         is_liked: false,
+        is_user_created: false,
     })
 }
 
@@ -230,14 +232,23 @@ pub fn parse_profile_playlists(json: &Value, default_creator: &str) -> Vec<QqPla
                 .unwrap_or_default();
             let is_liked =
                 entry.get("type").and_then(|v| v.as_i64()) == Some(1) || title.contains("喜欢");
+            let dir_id = json_to_i64(entry.get("dirid").or_else(|| entry.get("dirId")));
             out.push(QqPlaylist {
                 id,
+                dir_id: if dir_id > 0 {
+                    dir_id
+                } else if is_liked {
+                    201
+                } else {
+                    0
+                },
                 title,
                 subtitle: format!("{track_count} 首歌曲"),
                 creator: creator.clone(),
                 cover_url,
                 track_count,
                 is_liked,
+                is_user_created: true,
             });
         }
     }
@@ -268,8 +279,10 @@ pub fn parse_profile_playlists(json: &Value, default_creator: &str) -> Vec<QqPla
                 .and_then(|v| v.as_str())
                 .map(ensure_https)
                 .unwrap_or_default();
+            let dir_id = json_to_i64(entry.get("dirid").or_else(|| entry.get("dirId")));
             out.push(QqPlaylist {
                 id,
+                dir_id,
                 title,
                 subtitle: if subtitle.is_empty() {
                     format!("{track_count} 首歌曲")
@@ -280,6 +293,7 @@ pub fn parse_profile_playlists(json: &Value, default_creator: &str) -> Vec<QqPla
                 cover_url,
                 track_count,
                 is_liked: false,
+                is_user_created: true,
             });
         }
     }
@@ -340,12 +354,14 @@ pub fn parse_playlist_base_read(json: &Value, default_creator: &str) -> Vec<QqPl
 
         out.push(QqPlaylist {
             id,
+            dir_id,
             title,
             subtitle: format!("{track_count} 首歌曲"),
             creator: default_creator.to_string(),
             cover_url,
             track_count,
             is_liked,
+            is_user_created: true,
         });
     }
 
@@ -494,12 +510,14 @@ pub fn parse_qq_collected_playlists(json: &Value) -> Vec<QqPlaylist> {
             let track_count = json_to_i64(entry.get("songnum").or_else(|| entry.get("song_cnt")));
             Some(QqPlaylist {
                 id,
+                dir_id: 0,
                 title,
                 subtitle: format!("{track_count} 首歌曲"),
                 creator,
                 cover_url,
                 track_count,
                 is_liked: false,
+                is_user_created: false,
             })
         })
         .collect()
@@ -695,6 +713,10 @@ mod tests {
         assert_eq!(base_list.len(), 2);
         assert!(base_list[0].is_liked, "Liked playlist should sort first");
         assert_eq!(base_list[0].id, 999_999);
+        assert_eq!(base_list[0].dir_id, 201);
+        assert!(base_list[0].is_user_created);
+        assert_eq!(base_list[1].dir_id, 2);
+        assert!(base_list[1].is_user_created);
     }
 
     #[test]

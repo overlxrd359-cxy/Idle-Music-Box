@@ -33,6 +33,7 @@ import { ExploreView } from "@/views/ExploreView";
 import { HomeView } from "@/views/HomeView";
 import { LibraryView } from "@/views/LibraryView";
 import { PlaylistDetailView } from "@/views/PlaylistDetailView";
+import { QqToplistDetailView } from "@/views/QqToplistDetailView";
 import { SearchView } from "@/views/SearchView";
 
 export function App() {
@@ -293,6 +294,9 @@ export function App() {
         )}
         {route.name === "artist" && (
           <ArtistDetailView artistId={route.artistId} qqSingerMid={route.qqSingerMid} />
+        )}
+        {route.name === "toplist" && (
+          <QqToplistDetailView topId={route.topId} period={route.period} />
         )}
         {route.name === "daily" && <DailyTracksView />}
         {route.name === "library" && <LibraryView />}

@@ -8,6 +8,9 @@ const { mockQqApi } = vi.hoisted(() => ({
     getSubscribedAlbums: vi.fn(),
     getPlaylistDetail: vi.fn(),
     getFeaturedPlaylists: vi.fn(),
+    getToplists: vi.fn(),
+    likeTrack: vi.fn(),
+    playlistAddTrack: vi.fn(),
     logout: vi.fn(),
     getLyric: vi.fn(),
   },
@@ -52,7 +55,10 @@ describe("useQqStore", () => {
       userPlaylists: [],
       subscribedAlbums: [],
       likedTracks: [],
+      likedSongMids: [],
+      likePendingMids: {},
       featuredPlaylists: [],
+      toplists: [],
       lyricsCache: {},
       loading: false,
       initialized: false,
@@ -163,5 +169,56 @@ describe("useQqStore", () => {
     // Calling notifySessionHealthIfNeeded again for the same expired session should NOT spam
     useQqStore.getState().notifySessionHealthIfNeeded();
     expect(useToastStore.getState().toasts).toHaveLength(1);
+  });
+
+  it("optimistically toggles QQ like, rolls back on write failure, and deduplicates concurrent clicks", async () => {
+    useQqStore.setState({
+      user: SAMPLE_USER,
+      userPlaylists: [{ ...SAMPLE_PLAYLIST, dirId: 201, isUserCreated: true }],
+      likedSongMids: [],
+    });
+
+    let resolveFirst!: (val: boolean) => void;
+    mockQqApi.likeTrack.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+
+    const p1 = useQqStore
+      .getState()
+      .toggleLikeQq({ songId: 97773, songMid: "0039MnYb0qxYhV", title: "晴天" });
+    // Immediate optimistic update + second concurrent click ignored
+    expect(useQqStore.getState().likedSongMids).toContain("0039MnYb0qxYhV");
+    const p2 = useQqStore
+      .getState()
+      .toggleLikeQq({ songId: 97773, songMid: "0039MnYb0qxYhV", title: "晴天" });
+    expect(mockQqApi.likeTrack).toHaveBeenCalledTimes(1);
+
+    resolveFirst(true);
+    await Promise.all([p1, p2]);
+    expect(useQqStore.getState().likedSongMids).toContain("0039MnYb0qxYhV");
+    expect(useQqStore.getState().userPlaylists[0].trackCount).toBe(13);
+
+    // Failed unlike rolls back to liked state
+    mockQqApi.likeTrack.mockRejectedValueOnce({ kind: "network", message: "write failed" });
+    await useQqStore
+      .getState()
+      .toggleLikeQq({ songId: 97773, songMid: "0039MnYb0qxYhV", title: "晴天" });
+    expect(useQqStore.getState().likedSongMids).toContain("0039MnYb0qxYhV");
+  });
+
+  it("adds QQ track to playlist and updates likedSongMids when target is dirId 201", async () => {
+    useQqStore.setState({ user: SAMPLE_USER, likedSongMids: [] });
+    mockQqApi.playlistAddTrack.mockResolvedValueOnce(true);
+    mockQqApi.getUserPlaylists.mockResolvedValueOnce([SAMPLE_PLAYLIST]);
+
+    const ok = await useQqStore
+      .getState()
+      .addTrackToQqPlaylist(201, 97773, "我喜欢", "0039MnYb0qxYhV");
+    expect(ok).toBe(true);
+    expect(mockQqApi.playlistAddTrack).toHaveBeenCalledWith(201, 97773);
+    expect(useQqStore.getState().likedSongMids).toContain("0039MnYb0qxYhV");
   });
 });
