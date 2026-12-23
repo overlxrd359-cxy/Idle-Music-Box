@@ -12,6 +12,26 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.5.2": {
+    version: "1.5.2",
+    headline: "👻 小uu 气泡智能避让顶栏 & 双平台「我喜欢」质感 Hero 卡片",
+    subtitle:
+      "针对实机体验的两项精准打磨：小uu 拖到顶栏附近不再被遮挡，网易云与 QQ 音乐库「我喜欢的音乐」卡片焕新为封面叠层 + 真实歌词摘录 + 一键随机播放。",
+    items: [
+      {
+        tag: "小uu 避让",
+        title: "小uu 对话气泡与播控胶囊智能避让顶栏及窗口边缘",
+        description:
+          "拖到偏上位置时自动将气泡与快捷播控移至小uu 右侧（右上角自动切左侧，窄窗退至下方），彻底避免被顶栏红绿灯遮挡，同时修复贴边窄条与 7 键胶囊限宽溢出问题。",
+      },
+      {
+        tag: "我喜欢焕新",
+        title: "双平台音乐库「我喜欢的音乐」Hero 卡片与一键随机播放",
+        description:
+          "网易云与 QQ 音乐库顶部卡片同步升级：模糊封面氛围底纹（极简模式自动降级）、3 层扇形去重封面叠层、单首懒加载真实红心歌词摘录与「换一句」切换，并新增一键「随机播放」入口。",
+      },
+    ],
+  },
   "1.5.1": {
     version: "1.5.1",
     headline: "💎 北欧冰晶钻石彩灯、电影感 Merry Christmas 欢迎语与「小uu」音乐桌宠",

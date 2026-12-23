@@ -38,7 +38,7 @@
               <img class="brand-icon" src="./assets/icon.png" alt="Idle Music Box Logo" />
             </span>
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.5.1</span>
+            <span class="brand-version" id="nav-version">v1.5.2</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -92,7 +92,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.5.1 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.5.2 · MIT 开源免费</span>
             </a>
 
             <!-- Festive 3D Metallic Gold Merry Christmas Hero Display (xmas-active only) -->
@@ -682,12 +682,12 @@
               </div>
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.5.1">
-                    v1.5.1 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.5.2">
+                    v1.5.2 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.5.1">v1.5.1</button>
                   <button type="button" class="ver-btn" data-ver="1.5.0">v1.5.0</button>
                   <button type="button" class="ver-btn" data-ver="1.4.4">v1.4.4</button>
-                  <button type="button" class="ver-btn" data-ver="1.4.3">v1.4.3</button>
                   <button type="button" class="ver-btn" data-ver="1.4.0">v1.4.0</button>
                 </div>
                 <a
@@ -701,8 +701,35 @@
                 </a>
               </div>
 
+              <!-- v1.5.2 -->
+              <div class="changelog-panel active" data-ver-panel="1.5.2">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v152c1Title">👻 小uu 气泡智能避让顶栏</h4>
+                    <ul>
+                      <li data-i18n="cl.v152c1i1">小uu 拖至窗口偏上位置时，对话气泡与快捷播控胶囊优先自动移至右侧（右上改左侧、窄窗退下方），绝不被顶栏遮挡。</li>
+                      <li data-i18n="cl.v152c1i2">修复贴边气泡压成窄条及 7 键播控胶囊限宽溢出问题，窗口缩放时实时重算避让方向。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v152c2Title">❤️ 双平台「我喜欢」Hero 卡片</h4>
+                    <ul>
+                      <li data-i18n="cl.v152c2i1">网易云与 QQ 音乐库顶部卡片统一焕新：模糊封面环境光底纹（极简模式自动降级）搭配 3 层扇形去重封面叠层。</li>
+                      <li data-i18n="cl.v152c2i2">按单首懒加载真实红心歌词摘录（自动过滤作词/作曲元信息与纯音乐），支持一键「换一句」切换。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v152c3Title">🔀 一键随机播放 & 126 项单测</h4>
+                    <ul>
+                      <li data-i18n="cl.v152c3i1">「我喜欢的音乐」卡片新增一键「随机播放」按钮，经强类型 setPlayMode("shuffle") 直接从随机曲目开播。</li>
+                      <li data-i18n="cl.v152c3i2">新增气泡避让与歌词/封面/随机索引纯函数单测，全仓自动化测试增至 126 项（75 Rust + 51 Vitest）。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.5.1 -->
-              <div class="changelog-panel active" data-ver-panel="1.5.1">
+              <div class="changelog-panel" data-ver-panel="1.5.1">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v151c1Title">💎 北欧冰晶钻石垂坠彩灯</h4>

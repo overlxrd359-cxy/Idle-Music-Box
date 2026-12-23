@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.5.2] - 2026-12-23
+
+- 完整说明：[`docs/release-notes-v1.5.2.md`](docs/release-notes-v1.5.2.md)
+- 核心变化：优化「小uu」桌宠对话框与快捷播控胶囊的智能视口避让（拖到偏上位置时优先自动移至右侧，右上改左侧、窄窗退下方，解决被顶栏遮挡与贴边窄条/胶囊溢出问题）；升级网易云与 QQ 双平台音乐库「我喜欢的音乐」Hero 卡片（模糊封面环境光底纹、3 层扇形封面叠层、单首红心真歌词摘录与「换一句」切换、以及新增一键「随机播放」按钮），全仓自动化单测扩充至 126 项（75 Rust + 51 Vitest）。
+
 ## [v1.5.1] - 2026-12-23
 
 - 完整说明：[`docs/release-notes-v1.5.1.md`](docs/release-notes-v1.5.1.md)

@@ -77,11 +77,20 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 114 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 126 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v152c1Title": "👻 小uu 气泡智能避让顶栏",
+      "cl.v152c1i1": "小uu 拖至窗口偏上位置时，对话气泡与快捷播控胶囊优先自动移至右侧（右上改左侧、窄窗退下方），绝不被顶栏遮挡。",
+      "cl.v152c1i2": "修复贴边气泡压成窄条及 7 键播控胶囊限宽溢出问题，窗口缩放时实时重算避让方向。",
+      "cl.v152c2Title": "❤️ 双平台「我喜欢」Hero 卡片",
+      "cl.v152c2i1": "网易云与 QQ 音乐库顶部卡片统一焕新：模糊封面环境光底纹（极简模式自动降级）搭配 3 层扇形去重封面叠层。",
+      "cl.v152c2i2": "按单首懒加载真实红心歌词摘录（自动过滤作词/作曲元信息与纯音乐），支持一键「换一句」切换。",
+      "cl.v152c3Title": "🔀 一键随机播放 & 126 项单测",
+      "cl.v152c3i1": "「我喜欢的音乐」卡片新增一键「随机播放」按钮，经强类型 setPlayMode(\"shuffle\") 直接从随机曲目开播。",
+      "cl.v152c3i2": "新增气泡避让与歌词/封面/随机索引纯函数单测，全仓自动化测试增至 126 项（75 Rust + 51 Vitest）。",
       "cl.v151c1Title": "💎 北欧冰晶钻石垂坠彩灯",
       "cl.v151c1i1": "顶栏焕新为纤细银金微灯丝 + 多面体冰晶钻石棱镜 + 极光青/香槟金微光露珠，通透克制不挡内容。",
       "cl.v151c1i2": "客户端与官方网站顶栏同步换装，窗口失焦、极简省电或减弱动态自动 0fps 冻结。",
@@ -349,11 +358,20 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 114 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 126 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v152c1Title": "👻 Smart Xiao UU Bubble Avoidance",
+      "cl.v152c1i1": "Automatically shifts Xiao UU's speech bubble and quick controls to the right side when near the topbar (left near top-right, below on narrow windows) so nothing clips behind the navbar.",
+      "cl.v152c1i2": "Fixed edge-squished narrow bubbles and 7-button quick-menu overflow, with live recomputation on window resize.",
+      "cl.v152c2Title": "❤️ Dual-Platform Liked Songs Hero Card",
+      "cl.v152c2i1": "Upgraded both NetEase and QQ Library Liked Songs cards with ambient blurred cover backdrops (disabled in lite mode) and a 3-card fanned cover stack.",
+      "cl.v152c2i2": "Lazily extracts clean 2–3 line real lyric excerpts (filtering credits & instrumentals) with a one-click cycle button.",
+      "cl.v152c3Title": "🔀 One-Click Shuffle & 126 Tests",
+      "cl.v152c3i1": "Added a dedicated Shuffle Play action using typed setPlayMode(\"shuffle\") and safe random starting indices.",
+      "cl.v152c3i2": "Added pure-function unit tests for bubble placement and Liked Card helpers, reaching 126 automated tests (75 Rust + 51 Vitest).",
       "cl.v151c1Title": "💎 Nordic Crystal Prism Lights",
       "cl.v151c1i1": "Replaced dense pine garland with airy silver-gold wire, faceted diamond ice prisms, and arctic-cyan/gold dewdrop LEDs.",
       "cl.v151c1i2": "Synced across both the desktop app and official website with automatic 0fps freeze on blur or lite mode.",
@@ -548,7 +566,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.5.1", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.5.2", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");
