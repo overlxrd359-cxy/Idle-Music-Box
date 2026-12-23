@@ -2,6 +2,31 @@ use rand::Rng;
 
 use super::types::{PlayMode, QueueState};
 
+pub(crate) const PREV_TRACK_RESTART_THRESHOLD_SECS: f64 = 3.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PrevTrackAction {
+    Noop,
+    RestartCurrent,
+    SwitchTo(usize),
+}
+
+pub(crate) fn compute_prev_action(st: &QueueState, position_secs: f64) -> PrevTrackAction {
+    if st.queue.is_empty() {
+        return PrevTrackAction::Noop;
+    }
+    if position_secs > PREV_TRACK_RESTART_THRESHOLD_SECS {
+        return PrevTrackAction::RestartCurrent;
+    }
+    let cur = st.current_index.unwrap_or(0).min(st.queue.len() - 1);
+    let prev = if cur == 0 {
+        st.queue.len() - 1
+    } else {
+        cur - 1
+    };
+    PrevTrackAction::SwitchTo(prev)
+}
+
 pub(crate) fn compute_next_index(st: &QueueState, is_manual: bool) -> Option<usize> {
     if st.queue.is_empty() {
         return None;
@@ -114,5 +139,48 @@ mod tests {
             let next = compute_next_index(&shuf_many, false).expect("non-empty");
             assert!(next < 5 && next != 2);
         }
+    }
+
+    #[test]
+    fn compute_prev_action_handles_empty_restart_threshold_and_wraparound() {
+        let empty = make_queue_state(0, None, PlayMode::RepeatAll);
+        assert_eq!(compute_prev_action(&empty, 0.0), PrevTrackAction::Noop);
+        assert_eq!(compute_prev_action(&empty, 15.0), PrevTrackAction::Noop);
+
+        let mid = make_queue_state(3, Some(1), PlayMode::RepeatAll);
+        // Strictly above 3.0s restarts current track
+        assert_eq!(
+            compute_prev_action(&mid, 3.01),
+            PrevTrackAction::RestartCurrent
+        );
+        // At or below 3.0s switches to previous track
+        assert_eq!(compute_prev_action(&mid, 3.0), PrevTrackAction::SwitchTo(0));
+        assert_eq!(compute_prev_action(&mid, 0.0), PrevTrackAction::SwitchTo(0));
+
+        // Index 0 wraps around to the last track
+        let first = make_queue_state(3, Some(0), PlayMode::Sequence);
+        assert_eq!(
+            compute_prev_action(&first, 1.2),
+            PrevTrackAction::SwitchTo(2)
+        );
+
+        // Single-track queue wraps cleanly to index 0
+        let single = make_queue_state(1, Some(0), PlayMode::RepeatOne);
+        assert_eq!(
+            compute_prev_action(&single, 0.5),
+            PrevTrackAction::SwitchTo(0)
+        );
+
+        // Missing or out-of-bounds current_index degrades safely without panicking
+        let none_idx = make_queue_state(3, None, PlayMode::Shuffle);
+        assert_eq!(
+            compute_prev_action(&none_idx, 0.0),
+            PrevTrackAction::SwitchTo(2)
+        );
+        let oob_idx = make_queue_state(3, Some(99), PlayMode::RepeatAll);
+        assert_eq!(
+            compute_prev_action(&oob_idx, 0.0),
+            PrevTrackAction::SwitchTo(1)
+        );
     }
 }

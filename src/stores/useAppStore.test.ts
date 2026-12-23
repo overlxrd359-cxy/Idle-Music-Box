@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useAppStore } from "@/stores/useAppStore";
-import { usePlayerStore } from "@/stores/usePlayerStore";
+import { shouldAcceptSnapshot, usePlayerStore } from "@/stores/usePlayerStore";
 
 describe("useAppStore", () => {
   beforeEach(() => {
@@ -106,5 +106,30 @@ describe("usePlayerStore optimistic controls", () => {
 
     await usePlayerStore.getState().setCrossfade(99);
     expect(usePlayerStore.getState().snapshot.crossfadeSecs).toBe(8);
+  });
+
+  it("drops stale out-of-order snapshots with lower monotonic revision", () => {
+    const base = usePlayerStore.getState().snapshot;
+    const rev10 = { ...base, revision: 10, currentIndex: 2, isPlaying: true };
+    const rev11 = { ...base, revision: 11, currentIndex: 3, isPlaying: false };
+    const staleRev9 = { ...base, revision: 9, currentIndex: 0, isPlaying: true };
+
+    expect(shouldAcceptSnapshot(rev10, rev11)).toBe(true);
+    expect(shouldAcceptSnapshot(rev11, rev11)).toBe(true);
+    expect(shouldAcceptSnapshot(rev11, staleRev9)).toBe(false);
+
+    usePlayerStore.getState().applySnapshot(rev10);
+    expect(usePlayerStore.getState().snapshot.revision).toBe(10);
+    expect(usePlayerStore.getState().snapshot.currentIndex).toBe(2);
+
+    usePlayerStore.getState().applySnapshot(rev11);
+    expect(usePlayerStore.getState().snapshot.revision).toBe(11);
+    expect(usePlayerStore.getState().snapshot.currentIndex).toBe(3);
+
+    // Late invoke reply with older revision must NOT roll back newer event state
+    usePlayerStore.getState().applySnapshot(staleRev9);
+    expect(usePlayerStore.getState().snapshot.revision).toBe(11);
+    expect(usePlayerStore.getState().snapshot.currentIndex).toBe(3);
+    expect(usePlayerStore.getState().snapshot.isPlaying).toBe(false);
   });
 });

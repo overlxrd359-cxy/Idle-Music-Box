@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.4.3-10B981?style=flat-square" alt="Release v1.4.3" />
+    <img src="https://img.shields.io/badge/Release-v1.4.4-10B981?style=flat-square" alt="Release v1.4.4" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -48,7 +48,7 @@
   <tr>
     <td align="center" width="25%"><strong><code>~10–15 MB</code></strong><br /><sub>潜行模式常驻内存</sub></td>
     <td align="center" width="25%"><strong><code>0% GPU</code></strong><br /><sub>游戏潜行显卡占用</sub></td>
-    <td align="center" width="25%"><strong><code>FLAC / Hi-Res</code></strong><br /><sub>64 KB 流式无损缓存</sub></td>
+    <td align="center" width="25%"><strong><code>FLAC / Hi-Res</code></strong><br /><sub>64 KB 流式缓冲</sub></td>
     <td align="center" width="25%"><strong><code>0 Node.js</code></strong><br /><sub>纯 Rust 直连 · 零静默外联</sub></td>
   </tr>
 </table>
@@ -100,16 +100,16 @@
 
 ## 👻 潜行性能实测对比
 
-主流官方客户端及大多数 Electron 第三方客户端内嵌完整浏览器内核与广告/直播模块，后台常驻 **350–650 MB 内存** 并持续抢占 GPU 导致游戏掉帧。**Idle Music Box** 在切入潜行或游戏模式时直接**销毁 WebView 渲染进程**，只留下极轻的纯 Rust 音频与协议核心：
+主流官方客户端及大多数 Electron 第三方客户端内嵌完整浏览器内核与广告/直播模块，后台常驻 **350–650 MB 内存** 并持续抢占 GPU 导致游戏掉帧。**Idle Music Box** 在切入潜行或游戏模式时直接**销毁 WebView 渲染进程**（Windows `WebView2` / macOS `WKWebView`），只留下极轻的纯 Rust 音频与协议核心：
 
 | 对比维度 | 官方 / Electron 客户端 | Idle Music Box（亮窗交互） | Idle Music Box（潜行 / 游戏模式） |
 | :--- | :--- | :--- | :--- |
-| **后台常驻内存** | ~350–650 MB | ~50–80 MB | **~10–15 MB\***（WebView 彻底销毁） |
+| **后台常驻内存** | ~350–650 MB | ~50–80 MB | **~10–15 MB\***（`WebView2` / `WKWebView` 彻底销毁） |
 | **后台显卡占用** | 2%–10% 持续渲染 | 窗口失焦自动 **0fps 冻结** | **0%**（无任何浏览器进程） |
 | **Node.js 额外进程** | 需要（多占 50+ MB） | **零 Node 进程**（纯 Rust 直连） | **零 Node 进程** |
 | **系统媒体控制 & 听歌同步** | 支持 | 完整支持 | **完整支持**（SMTC / Scrobble / 一起听均常驻） |
 
-<sub>* 潜行销毁 WebView 后播放本地或缓存曲目时的典型常驻区间，实际 RSS 随系统内存分配器与解码格式略有波动；可使用下方仓库自带脚本在本机复现 60 秒采样。</sub>
+<sub>* 潜行销毁 WebView 后播放本地或缓存曲目时的典型常驻区间。双平台基准脚本统一采用「累计进程 CPU 时间差值 / (墙钟耗时 × 逻辑核心数)」输出总机 CPU % 与单核等效 %，并同步记录常驻物理内存（`WorkingSet64` / `RSS`），方便直接横向复现对比。</sub>
 
 <details>
 <summary><strong>📊 在你的电脑上复现 60 秒潜行内存 / CPU 基准采样</strong></summary>
@@ -143,7 +143,7 @@
       <h3>🎧 纯 Rust 双轨音频 & 无损 FLAC</h3>
       <ul>
         <li><strong>自研双轨引擎</strong>：基于 <code>symphonia</code> + <code>cpal</code> + 无锁 <code>ringbuf</code> 与 Catmull-Rom 重采样，支持 0ms Gapless 与等功率 Crossfade（0–8s）。</li>
-        <li><strong>流式无损缓存</strong>：64 KB 分块落盘 + 500 MB 真 LRU 按音质分键缓存，支持标准 / 极高 / 无损 FLAC / Hi-Res 切换与零卡顿 Seek。</li>
+        <li><strong>流式无损缓存</strong>：64 KB 流式缓冲落盘（<code>BufWriter</code>）+ 500 MB 真 LRU 按音质分键缓存与 Windows 备份回滚式安全替换，支持标准 / 极高 / 无损 FLAC / Hi-Res 切换与零卡顿 Seek。</li>
         <li><strong>热切设备 & 本地标签</strong>：自由切换耳机 / 音箱 / 外置声卡并支持拔插自动重连；零新增依赖解析本地 MP3/FLAC/M4A 标签与懒加载内嵌封面。</li>
       </ul>
     </td>
@@ -153,8 +153,8 @@
       <h3>☁️ 原生双平台生态：网易云 + QQ 音乐（零 Node.js）</h3>
       <ul>
         <li><strong>双平台引擎 & 全局视角切换</strong>：零新增依赖纯 Rust 同时直连<strong>网易云音乐</strong>与 <strong>QQ 音乐</strong>（原生 <code>zzc</code> 签名）；顶栏一键切换平台视角不打断播放，本地 + 网易云 + QQ 曲目可自由混排在同一队列无缝 Crossfade。</li>
-        <li><strong>免弹窗隔离加密登录</strong>：双平台账号独立扫码、独立加密落盘（<code>netease_session.enc</code> / <code>qq_session.enc</code>），Windows 使用原生静默 <strong>DPAPI</strong>，macOS 使用 <code>0o600</code> 本地主密钥 + <strong>AES-256-CBC-EtM</strong>，彻底告别钥匙串反复弹窗。</li>
-        <li><strong>双源完整曲库体验</strong>：网易云支持每日推荐、私人 FM（自动续杯+垃圾桶）、一起听 FSM 与潜行 Scrobble；QQ 音乐支持我喜欢、自建/收藏歌单、收藏专辑与专辑详情、歌单广场与双语歌词（仅播合法授权未加密音源，绝不破解 DRM）。</li>
+        <li><strong>免弹窗隔离加密登录</strong>：双平台账号独立扫码（网易云 + 手机 QQ + 微信）、独立加密落盘（<code>netease_session.enc</code> / <code>qq_session.enc</code>），Windows 使用原生静默 <strong>DPAPI</strong>，macOS 使用 <code>0o600</code> 本地主密钥 + <strong>AES-256-CBC + RFC 2104 HMAC-SHA256</strong>（<code>IMB_FK_V2</code>，无缝兼容旧版 <code>IMB_FK_V1</code>），彻底告别钥匙串反复弹窗。</li>
+        <li><strong>双源完整曲库体验</strong>：网易云支持每日推荐、私人 FM（自动续杯+垃圾桶）、一起听具名枚举 FSM 与潜行 Scrobble（<code>[25, 60]s</code> 阈值 + 有限重试）；QQ 音乐支持完整 5-Tab 搜索、歌手主页、官方巅峰排行榜、红心云端双向同步、双平台自建歌单收藏、72h 本地过期护栏与双语歌词（仅播合法授权未加密音源，绝不破解 DRM）。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -182,7 +182,7 @@ flowchart TB
     end
 
     UI <==>|"Tauri IPC (强类型 AppError + 轻量进度 Tick)"| Core
-    NoteStealth["👻 潜行 / 游戏模式：彻底销毁 WebView -> 0% GPU，浏览器内存归零"] -.-> UI
+    NoteStealth["👻 潜行 / 游戏模式：彻底销毁 WebView2 / WKWebView -> 0% GPU，浏览器内存归零"] -.-> UI
 
     subgraph Core["常驻纯 Rust 核心层 · 典型 ~10–15 MB 内存* · CPU < 1%*"]
         direction TB
@@ -205,8 +205,8 @@ flowchart TB
 > [!IMPORTANT]
 > **Idle Music Box** 坚持「极致轻量、隐私透明、工程可验证」三条不可突破的红线：
 > - **零静默外联与零遥测**：不收集任何使用数据、不扫描本地游戏/壁纸目录；更新检查默认关闭（仅在用户手动点击或主动开启后每 24h 最多查询一次公开版本号），升级弹窗 100% 本地比对。
-> - **本机安全防护**：登录态在 Windows 经由静默 DPAPI 加密，在 macOS / Unix 经由 `0o600` `OsRng` 独立主密钥 + AES-256-CBC-EtM 加密（零钥匙串弹窗）；收紧严格 CSP；自定义壁纸自动剥离 EXIF / GPS 元数据；`AudioEngine` 零 `unsafe impl`。
-> - **双平台 CI 自动化门禁**：每次提交均强制通过 Windows + macOS `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked`（61 项 Rust 单测）以及前端 Biome + `tsc` + Vitest（29 项单测）+ 生产构建（合计 **90 项自动化单测**）。
+> - **本机安全防护**：登录态在 Windows 经由静默 DPAPI 加密，在 macOS / Unix 经由 `0o600` `OsRng` 独立主密钥 + AES-256-CBC Encrypt-then-HMAC-SHA256（`IMB_FK_V2`，RFC 2104）加密（零钥匙串弹窗，且绝不静默回退 `temp_dir`）；收紧严格 CSP；自定义壁纸自动剥离 EXIF / GPS 元数据；`AudioEngine` 零 `unsafe impl`。
+> - **双平台 CI 自动化门禁**：每次提交均强制通过 Windows + macOS `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked`（74 项 Rust 单测）以及前端 Biome + `tsc` + Vitest（35 项单测）+ 生产构建（合计 **109 项自动化单测**）。
 
 ---
 
@@ -260,7 +260,11 @@ pnpm tauri build
 <details>
 <summary><strong>📝 近期版本发布记录</strong></summary>
 
-- [**v1.4.0**](./docs/release-notes-v1.4.0.md) — 零新增依赖纯 Rust 接入 **QQ 音乐**（手机 QQ 扫码登录、我喜欢、自建与收藏歌单、收藏专辑与专辑详情、双语歌词、合规 FLAC/HQ/STD 回退）、顶栏全局「网易云 / QQ」视角切换、本地 + 网易云 + QQ 三源同队无缝混排与来源微标、共享存储与多源缓存解耦（**90 项自动化单测**）。
+- [**v1.4.4**](./docs/release-notes-v1.4.4.md) — `prev_track` 抽纯函数补齐单测、`PlayerSnapshot` 引入锁内单调 `revision` 序号杜绝前端旧包竞态覆盖并清理 `usePlayerStore.error` 死字段、双语 README 细节口径全面对齐、统一 Windows/macOS `bench-stealth` CPU/内存测量方法论（**109 项自动化单测**）。
+- [**v1.4.3**](./docs/release-notes-v1.4.3.md) — 一起听全生命周期移交具名枚举 FSM（`Idle | Active`）、音频与存储加固（备份回滚式安全替换 `replace_file_safely` + 显式敏感目录校验）、本地加密会话升级至标准 RFC 2104 HMAC-SHA256（`IMB_FK_V2`，100% 兼容 `IMB_FK_V1`）。
+- [**v1.4.2**](./docs/release-notes-v1.4.2.md) — 新增 QQ 官方巅峰排行榜（发现页专区 + 榜单详情）、全站 QQ 红心「我喜欢」云端双向同步（兼容 QQ/微信登录）、双平台 `AddToPlaylistModal` 收藏自建歌单。
+- [**v1.4.1**](./docs/release-notes-v1.4.1.md) — QQ 音乐纯 Rust 微信扫码登录、完整 5-Tab 搜索与纯 Rust QQ 歌手主页、QQ 曲目统一右键菜单与纯本地 72h `musickey` 过期护栏。
+- [**v1.4.0**](./docs/release-notes-v1.4.0.md) — 零新增依赖纯 Rust 接入 **QQ 音乐**（手机 QQ 扫码登录、我喜欢、自建与收藏歌单、收藏专辑与专辑详情、双语歌词、合规 FLAC/HQ/STD 回退）、顶栏全局「网易云 / QQ」视角切换、本地 + 网易云 + QQ 三源同队无缝混排与来源微标、共享存储与多源缓存解耦。
 - [**v1.3.5**](./docs/release-notes-v1.3.5.md) — 壁纸导入 `canonicalize` 校验、Windows DPAPI 封装跨平台单测、Scrobble 有限重试状态机与 Game Guard 潜行零唤醒升级。
 - [**v1.3.4**](./docs/release-notes-v1.3.4.md) — 根治 macOS 钥匙串反复弹窗（`0o600` 随机主密钥 + AES-256-CBC-EtM，Windows 保持静默 DPAPI）、音频/缓存错误边界修复与 `.part` 自动清扫、拆分超千行 `SettingsModal` 并统一设置水合。
 - [**v1.3.3**](./docs/release-notes-v1.3.3.md) — 收敛前端 Store 静默吞错与歌词负缓存、新增顶层 `ErrorBoundary`、移除无效备用地址死设置、重写 15 组真表驱动 FSM 单测并补齐双平台 Tag 发布门禁。

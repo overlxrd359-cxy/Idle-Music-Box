@@ -77,6 +77,7 @@ impl TrackItem {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerSnapshot {
+    pub revision: u64,
     pub queue: Vec<TrackItem>,
     pub current_index: Option<usize>,
     pub current_track: Option<TrackItem>,

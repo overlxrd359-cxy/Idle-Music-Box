@@ -10,14 +10,6 @@
 
 ---
 
-## 下一补丁：`v1.4.4` 学长工程化建议收口 Part 2（Patch，严格 3 项）
-
-- **状态与前端健壮性收口**：`prev_track` 抽纯函数补测试、清理或消费 `usePlayerStore.error` 死字段、`PlayerSnapshot` 增加单调 `revision` 序号防止 invoke 与事件竞态回退。
-- **双语 README 细节口径对齐**：修正 `"64 KB 流式缓冲"`、`"5 套主题"`、macOS `WKWebView`、scrobble `[25, 60]s` 阈值、双平台 QQ+网易云说明与最新单测数量。
-- **双平台潜行基准脚本口径对齐**：对齐 `scripts/bench-stealth.ps1` 与 `scripts/bench-stealth.sh` 的 CPU 与 RSS 测量方法论，为 `v1.5.0` 大版本发版前基准采样铺路。
-
----
-
 ## 下一个大版本里程碑：`v1.5.0` 圣诞极光限定特别版（Minor 大版本，含 `docs/promo-v1.5.0.png`）
 
 - **方案 C — 北欧极光圣诞限定装扮（零新增依赖、潜行零代价、失焦 0fps 冻结）**：

@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.4.3-10B981?style=flat-square" alt="Release v1.4.3" />
+    <img src="https://img.shields.io/badge/Release-v1.4.4-10B981?style=flat-square" alt="Release v1.4.4" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -48,7 +48,7 @@
   <tr>
     <td align="center" width="25%"><strong><code>~10–15 MB</code></strong><br /><sub>Stealth Mode RAM</sub></td>
     <td align="center" width="25%"><strong><code>0% GPU</code></strong><br /><sub>Background Gaming GPU</sub></td>
-    <td align="center" width="25%"><strong><code>FLAC / Hi-Res</code></strong><br /><sub>64 KB Chunked Streaming</sub></td>
+    <td align="center" width="25%"><strong><code>FLAC / Hi-Res</code></strong><br /><sub>64 KB Buffered Streaming</sub></td>
     <td align="center" width="25%"><strong><code>0 Node.js</code></strong><br /><sub>Pure Rust · Zero Telemetry</sub></td>
   </tr>
 </table>
@@ -100,16 +100,16 @@
 
 ## 👻 Stealth Mode Benchmarks
 
-Mainstream music clients and Electron wrappers keep an entire Chromium browser alive in the background, eating **350–650 MB of RAM** and competing for GPU frames while you play. **Idle Music Box** physically **destroys its WebView process** when entering Stealth or Gaming Mode—leaving only the pure-Rust audio and protocol core running:
+Mainstream music clients and Electron wrappers keep an entire Chromium browser alive in the background, eating **350–650 MB of RAM** and competing for GPU frames while you play. **Idle Music Box** physically **destroys its WebView process** (Windows `WebView2` / macOS `WKWebView`) when entering Stealth or Gaming Mode—leaving only the pure-Rust audio and protocol core running:
 
 | Metric | Official / Electron Clients | Idle Music Box (Interactive) | Idle Music Box (Stealth / Gaming Mode) |
 | :--- | :--- | :--- | :--- |
-| **Background RAM** | ~350–650 MB | ~50–80 MB | **~10–15 MB\*** (WebView destroyed) |
+| **Background RAM** | ~350–650 MB | ~50–80 MB | **~10–15 MB\*** (`WebView2` / `WKWebView` destroyed) |
 | **Background GPU** | 2%–10% continuous | Auto-freezes to **0fps** on blur | **0%** (zero browser processes alive) |
 | **Node.js Sidecar** | Required (~50+ MB extra) | **None** (100% Pure Rust API) | **None** |
 | **OS Media Controls & Scrobble** | Supported | Full support | **Full support** (SMTC / Scrobble / Listen Together stay live) |
 
-<sub>* Typical Stealth Mode footprint measured during cached/local playback after destroying the WebView. Actual RSS varies by OS allocator and codec—reproduce 60s sampling on your own hardware using the scripts below.</sub>
+<sub>* Typical Stealth Mode footprint measured during cached/local playback after destroying the WebView. Both benchmark scripts use the same cumulative CPU-time delta methodology (`cpuDelta / (elapsed × logicalCores)` for total-machine % plus single-core %) alongside resident memory (`WorkingSet64` / `RSS`).</sub>
 
 <details>
 <summary><strong>📊 Reproduce 60-Second Stealth RAM / CPU Benchmarks Locally</strong></summary>
@@ -143,7 +143,7 @@ Mainstream music clients and Electron wrappers keep an entire Chromium browser a
       <h3>🎧 Pure-Rust Dual-Deck Audio & Lossless FLAC</h3>
       <ul>
         <li><strong>Custom Dual-Deck Engine</strong>: Built on <code>symphonia</code> + <code>cpal</code> + lock-free <code>ringbuf</code> with a Catmull-Rom resampler for 0ms Gapless and equal-power Crossfade (0–8s).</li>
-        <li><strong>Streaming Lossless Cache</strong>: 64 KB chunked disk streaming with a 500 MB quality-keyed true LRU cache—supports Standard / ExHigh / Lossless FLAC / Hi-Res with instant seek and zero RAM spikes.</li>
+        <li><strong>Streaming Lossless Cache</strong>: 64 KB buffered disk streaming (<code>BufWriter</code>) with a 500 MB quality-keyed true LRU cache and backup-safe Windows file replacement—supports Standard / ExHigh / Lossless FLAC / Hi-Res with instant seek and zero RAM spikes.</li>
         <li><strong>Device Hot-Switch & Local Tags</strong>: Switch speakers/headsets/DACs live with automatic disconnect recovery; native zero-dep ID3/FLAC/M4A tag parsing and lazy embedded album art thumbnails.</li>
       </ul>
     </td>
@@ -153,8 +153,8 @@ Mainstream music clients and Electron wrappers keep an entire Chromium browser a
       <h3>☁️ Native NetEase & QQ Music (Zero Node.js)</h3>
       <ul>
         <li><strong>Dual-Platform Engine & Global Switcher</strong>: Pure-Rust native clients for both <strong>NetEase Cloud Music</strong> and <strong>QQ Music</strong> (zero extra dependencies, native <code>zzc</code> signing); switch workspaces in one click from the topbar without interrupting playback, and freely mix Local + NetEase + QQ tracks in one Crossfade queue.</li>
-        <li><strong>Zero-Popup Encrypted Sessions</strong>: Independent QR logins saved to isolated encrypted files (<code>netease_session.enc</code> / <code>qq_session.enc</code>) via <strong>Windows DPAPI</strong> or per-user <code>0o600</code> <strong>AES-256-CBC-EtM</strong> on macOS/Unix—zero macOS Keychain prompts.</li>
-        <li><strong>Complete Ecosystems</strong>: NetEase Daily 30, Personal FM (auto-refill + trash), Listen Together FSM & Stealth Scrobble; QQ Music Liked Songs, created/collected playlists, subscribed albums & album details, category discovery, and bilingual lyrics (strictly authorized unencrypted streams, zero DRM cracking).</li>
+        <li><strong>Zero-Popup Encrypted Sessions</strong>: Independent QR logins (NetEase + Mobile QQ + WeChat) saved to isolated encrypted files (<code>netease_session.enc</code> / <code>qq_session.enc</code>) via <strong>Windows DPAPI</strong> or per-user <code>0o600</code> <strong>AES-256-CBC + RFC 2104 HMAC-SHA256</strong> (<code>IMB_FK_V2</code>, backward-compatible with <code>IMB_FK_V1</code>)—zero macOS Keychain prompts.</li>
+        <li><strong>Complete Ecosystems</strong>: NetEase Daily 30, Personal FM (auto-refill + trash), Listen Together named-enum FSM & Stealth Scrobble (<code>[25, 60]s</code> threshold with bounded retry); QQ Music 5-Tab search, Artist pages, Official Toplists, Cloud Red-Heart Sync, Dual-Platform Add-to-Playlist, 72h local expiry guard, and bilingual lyrics (strictly authorized unencrypted streams, zero DRM cracking).</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -182,7 +182,7 @@ flowchart TB
     end
 
     UI <==>|"Tauri IPC (Typed AppError + Lightweight Progress Ticks)"| Core
-    NoteStealth["👻 Stealth / Gaming Mode: WebView destroyed -> 0% GPU, ~0 MB browser RAM"] -.-> UI
+    NoteStealth["👻 Stealth / Gaming Mode: WebView2 / WKWebView destroyed -> 0% GPU, ~0 MB browser RAM"] -.-> UI
 
     subgraph Core["Always-On Pure-Rust Core · Typical ~10–15 MB RAM* · < 1% CPU*"]
         direction TB
@@ -205,8 +205,8 @@ flowchart TB
 > [!IMPORTANT]
 > **Idle Music Box** enforces three non-negotiable engineering redlines:
 > - **Zero Silent Telemetry & Zero Scanning**: Never collects analytics or scans Steam/Wallpaper Engine folders. Startup update checks are strictly opt-in (off by default); the post-update What's New dialog runs 100% offline.
-> - **OS-Grade Security Boundaries**: Credentials are encrypted via Windows DPAPI or a per-user `0o600` `OsRng` key + AES-256-CBC-EtM on macOS/Unix (zero Keychain popups); strict CSP in `tauri.conf.json`; imported wallpapers automatically strip EXIF/GPS metadata; zero `unsafe impl` in `AudioEngine`.
-> - **Dual-Platform CI Gates**: Every commit passes Windows & macOS `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` (61 Rust unit tests), plus TypeScript `tsc`, Biome, Vitest (29 frontend unit tests), and production builds (**90 automated tests total**).
+> - **OS-Grade Security Boundaries**: Credentials are encrypted via Windows DPAPI or a per-user `0o600` `OsRng` key + AES-256-CBC Encrypt-then-HMAC-SHA256 (`IMB_FK_V2`, RFC 2104) on macOS/Unix (zero Keychain popups, never silently falling back to `temp_dir`); strict CSP in `tauri.conf.json`; imported wallpapers automatically strip EXIF/GPS metadata; zero `unsafe impl` in `AudioEngine`.
+> - **Dual-Platform CI Gates**: Every commit passes Windows & macOS `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` (74 Rust unit tests), plus TypeScript `tsc`, Biome, Vitest (35 frontend unit tests), and production builds (**109 automated tests total**).
 
 ---
 
@@ -260,7 +260,11 @@ pnpm tauri build
 <details>
 <summary><strong>📝 Recent Release Highlights</strong></summary>
 
-- [**v1.4.0**](./docs/release-notes-v1.4.0.md) — Zero-dependency pure-Rust **QQ Music** engine (mobile QQ QR login, Liked Songs, created/collected playlists, subscribed albums & album details, bilingual lyrics, authorized FLAC/HQ/STD fallback), topbar global `NetEase / QQ` workspace switcher, hybrid Local + NetEase + QQ mixed queues with `SourceBadge`, and shared multi-source storage/cache decoupling (**90 automated tests**).
+- [**v1.4.4**](./docs/release-notes-v1.4.4.md) — Extracted pure `compute_prev_action` with unit tests, added linearizable monotonic `revision` to `PlayerSnapshot` (dropping stale IPC/event race packets) and removed dead `usePlayerStore.error`, aligned bilingual README technical details, and unified macOS/Windows `bench-stealth` CPU/memory measurement methodology (**109 automated tests**).
+- [**v1.4.3**](./docs/release-notes-v1.4.3.md) — Refactored Listen Together lifecycle into a named-enum FSM (`Idle | Active`), hardened audio/storage with backup-and-restore `replace_file_safely` & explicit `resolve_app_data_dir()`, and upgraded Unix/macOS session MAC to standard RFC 2104 HMAC-SHA256 (`IMB_FK_V2`, 100% compatible with `IMB_FK_V1`).
+- [**v1.4.2**](./docs/release-notes-v1.4.2.md) — Added Official QQ Music Toplists (Explore strip + dedicated detail view), Cloud Red-Heart Like/Unlike sync across QQ & WeChat sessions, and Dual-Platform `AddToPlaylistModal`.
+- [**v1.4.1**](./docs/release-notes-v1.4.1.md) — Added pure-Rust WeChat QR login for QQ Music, full 5-Tab QQ Search & QQ Artist detail pages, unified QQ `TrackContextMenu`, and zero-network 72h `musickey` expiry guard.
+- [**v1.4.0**](./docs/release-notes-v1.4.0.md) — Zero-dependency pure-Rust **QQ Music** engine (mobile QQ QR login, Liked Songs, created/collected playlists, subscribed albums & album details, bilingual lyrics, authorized FLAC/HQ/STD fallback), topbar global `NetEase / QQ` workspace switcher, hybrid Local + NetEase + QQ mixed queues with `SourceBadge`, and shared multi-source storage/cache decoupling.
 - [**v1.3.5**](./docs/release-notes-v1.3.5.md) — Wallpaper `canonicalize` validation, cross-platform DPAPI framing unit tests, bounded 10s-cooldown Scrobble retry state machine, and zero-wakeup Stealth Game Guard.
 - [**v1.3.4**](./docs/release-notes-v1.3.4.md) — Zero-popup macOS local session encryption (`0o600` `OsRng` key + AES-256-CBC-EtM, Windows DPAPI unchanged), audio decode/stream/crossfade & `.part` cache hardening, and `SettingsModal` modular split + unified settings hydration.
 - [**v1.3.3**](./docs/release-notes-v1.3.3.md) — Frontend Store error convergence & lyric retry, top-level `ErrorBoundary`, dead custom API removal, 15-case table-driven Listen Together FSM tests, and dual-OS release verify gate.

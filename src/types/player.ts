@@ -58,6 +58,7 @@ export interface TrackItem {
 }
 
 export interface PlayerSnapshot {
+  revision: number;
   queue: TrackItem[];
   currentIndex: number | null;
   currentTrack: TrackItem | null;

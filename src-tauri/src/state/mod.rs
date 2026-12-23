@@ -7,7 +7,7 @@ pub mod sleep_timer;
 mod types;
 
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -25,7 +25,7 @@ use crate::shutdown::ShutdownSignal;
 use crate::tray;
 
 use persistence::{load_persisted_state, remove_persisted_state, save_persisted_state};
-use queue::compute_next_index;
+use queue::{compute_next_index, compute_prev_action, PrevTrackAction};
 pub use sleep_timer::SleepTimerMode;
 use sleep_timer::SleepTimerState;
 use types::{
@@ -48,6 +48,7 @@ pub struct PlayerController {
     pub(crate) shutdown: ShutdownSignal,
     persist_enabled: AtomicBool,
     persist_dirty: AtomicBool,
+    snapshot_rev: AtomicU64,
 }
 
 impl PlayerController {
@@ -121,6 +122,7 @@ impl PlayerController {
             shutdown,
             persist_enabled: AtomicBool::new(persist_enabled),
             persist_dirty: AtomicBool::new(false),
+            snapshot_rev: AtomicU64::new(0),
         });
 
         // Background listener for AudioEngine events (track transitions / device changes / errors)
@@ -213,6 +215,9 @@ impl PlayerController {
 
     pub fn snapshot(&self) -> PlayerSnapshot {
         let st = self.state.lock();
+        // Increment inside the QueueState lock so snapshot revisions are strictly linearizable
+        // across concurrent commands and background event emitters.
+        let revision = self.snapshot_rev.fetch_add(1, Ordering::Relaxed) + 1;
         let current_track = st.current_index.and_then(|i| st.queue.get(i).cloned());
         let engine_duration = self.engine.duration_secs();
         let fallback_duration = current_track
@@ -231,6 +236,7 @@ impl PlayerController {
         };
 
         PlayerSnapshot {
+            revision,
             queue: st.queue.clone(),
             current_index: st.current_index,
             current_track,
@@ -655,29 +661,19 @@ impl PlayerController {
     }
 
     pub fn prev_track(self: &Arc<Self>) -> PlayerSnapshot {
-        if self.engine.position_secs() > 3.0 {
-            self.engine.send(AudioCommand::Seek { seconds: 0.0 });
-            return self.snapshot();
-        }
-
-        let prev_idx = {
+        let position_secs = self.engine.position_secs();
+        let action = {
             let st = self.state.lock();
-            if st.queue.is_empty() {
-                None
-            } else {
-                let cur = st.current_index.unwrap_or(0);
-                if cur == 0 {
-                    Some(st.queue.len() - 1)
-                } else {
-                    Some(cur - 1)
-                }
-            }
+            compute_prev_action(&st, position_secs)
         };
 
-        if let Some(idx) = prev_idx {
-            self.play_index(idx, true)
-        } else {
-            self.snapshot()
+        match action {
+            PrevTrackAction::Noop => self.snapshot(),
+            PrevTrackAction::RestartCurrent => {
+                self.engine.send(AudioCommand::Seek { seconds: 0.0 });
+                self.snapshot()
+            }
+            PrevTrackAction::SwitchTo(idx) => self.play_index(idx, true),
         }
     }
 
