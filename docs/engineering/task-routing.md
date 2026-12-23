@@ -17,6 +17,7 @@
 | **潜行模式 / 托盘 / 无边框顶栏 / 游戏守护** | [项目契约](project-contract.md)（红线 A） | `src-tauri/src/tray/mod.rs`、`src-tauri/src/game_guard/mod.rs`、`src-tauri/src/lib.rs`、`src-tauri/tauri.conf.json`、`src/components/Navbar.tsx` | `pnpm check:all` + 双平台潜行销毁与重建窗口参数一致性检查 |
 | **系统媒体控制 / 全局快捷键 / 优雅退出** | [项目契约](project-contract.md)（红线 B、D） | `src-tauri/src/media_controls/mod.rs`、`src-tauri/src/shortcuts/mod.rs`、`src-tauri/src/shutdown.rs`、`src/lib/shortcuts.ts` | Rust 单测 + `pnpm test` + 潜行状态媒体键/快捷键与退出无残留检查 |
 | **视觉主题 / 本地壁纸 DIY / 极光渲染** | [项目契约](project-contract.md)（红线 A、B） | `src-tauri/src/wallpaper/mod.rs`、`src/components/visuals/*`、`src/stores/useAppStore.ts`、`src/components/SettingsModal.tsx` | Rust `wallpaper` 单测 + `pnpm check:frontend` + 失焦 0fps / 壁纸去 EXIF 验证 |
+| **节日装扮 / 圣诞彩灯 / 「小uu」桌宠** | [项目契约](project-contract.md)（红线 A） | `src/components/christmas/*`、`src/lib/{holiday,petPosition}.ts`、`src/index.css`（`.xmas-*` 动画与 `.xmas-paused` 冻结）、`website/public/christmas.js` | `pnpm exec vitest run src/lib/petPosition.test.ts` + `pnpm check:frontend` + 失焦 / `lite` / 减弱动态下动画冻结验证 |
 | **自动更新检查 / What's New 弹窗** | [工作流](workflow.md)（第 1 节） | `src-tauri/src/updater/mod.rs`、`src/data/releaseHighlights.ts`、`src/components/{UpdateModal,WhatsNewModal}.tsx`、`src/stores/useUpdateStore.ts` | Rust `updater` 单测 + `src/data/releaseHighlights.test.ts` + `pnpm check:release` |
 | **前端页面 / 组件 / 弹窗 / 错误提示** | [项目契约](project-contract.md)（第 3 节） | `src/views/*`、`src/components/*`、`src/lib/{tauri,errors,format}.ts`、`src/stores/useToastStore.ts` | `pnpm check:frontend`（Biome + `tsc` + Vitest + Vite build） |
 | **CI / Release / 发版元数据与官网** | [工作流](workflow.md)（第 4 节） | `.github/workflows/{ci,release}.yml`、`scripts/check-release.mjs`、`website/public/index.html`、`README*.md`、`CHANGELOG.md` | `pnpm check:all` + `git diff --check` |
@@ -56,7 +57,8 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
 # 聚焦运行单个 Rust 模块测试
 cargo test --manifest-path src-tauri/Cargo.toml --lib listen_together
 
-# 发版一致性检查
+# 发版一致性检查（pnpm 可能自动生成 pnpm-workspace.yaml，校验前先删除，否则 check:release 会拦截）
+rm -f pnpm-workspace.yaml
 pnpm check:release
 node scripts/check-release.mjs --tag v1.4.0 --require-promo   # 大版本发版前
 
