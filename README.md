@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.4.4-10B981?style=flat-square" alt="Release v1.4.4" />
+    <img src="https://img.shields.io/badge/Release-v1.5.0-10B981?style=flat-square" alt="Release v1.5.0" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -160,7 +160,7 @@ Mainstream music clients and Electron wrappers keep an entire Chromium browser a
     <td width="50%" valign="top">
       <h3>🎨 Visual Theme Workshop & Ergonomics</h3>
       <ul>
-        <li><strong>5 Themes + Static Wallpaper DIY</strong>: Arctic Aurora, Vinyl Obsidian, Album Glow, Matte Slate, and Custom Static Wallpaper—with pure-Rust <code>≤1920px</code> downscaling, automatic EXIF stripping, and 64×64 contrast-safe accent extraction.</li>
+        <li><strong>5 Themes + Wallpaper DIY + Nordic Christmas Edition</strong>: Arctic Aurora, Vinyl Obsidian, Album Glow, Matte Slate, and Custom Static Wallpaper (<code>≤1920px</code> EXIF-stripped downscaling + contrast-safe accent extraction), plus the zero-dependency <strong>v1.5.0 Nordic Aurora Christmas Edition</strong> (topbar fairy lights, ≤54-particle two-layer snowfall with 0fps blur freeze, frosted PlayerBar snow cap, clickable Christmas tree Easter egg, snowman/gingerbread charms, Santa hats, and offline Auto/Always/Off controls).</li>
         <li><strong>Calm, Intentional Visuals</strong>: Volumetric WebGL2 Aurora & 5-archetype meteor shower with opt-in bass reactivity (off by default); auto-syncing 3D Coverflow with wheel scroll trapping.</li>
         <li><strong>Custom Hotkeys & Sleep Timer</strong>: Interactive global shortcut recorder with conflict validation; Stealth-safe sleep timer with 3-second fade-out or stop-after-current-track.</li>
       </ul>
@@ -206,7 +206,7 @@ flowchart TB
 > **Idle Music Box** enforces three non-negotiable engineering redlines:
 > - **Zero Silent Telemetry & Zero Scanning**: Never collects analytics or scans Steam/Wallpaper Engine folders. Startup update checks are strictly opt-in (off by default); the post-update What's New dialog runs 100% offline.
 > - **OS-Grade Security Boundaries**: Credentials are encrypted via Windows DPAPI or a per-user `0o600` `OsRng` key + AES-256-CBC Encrypt-then-HMAC-SHA256 (`IMB_FK_V2`, RFC 2104) on macOS/Unix (zero Keychain popups, never silently falling back to `temp_dir`); strict CSP in `tauri.conf.json`; imported wallpapers automatically strip EXIF/GPS metadata; zero `unsafe impl` in `AudioEngine`.
-> - **Dual-Platform CI Gates**: Every commit passes Windows & macOS `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` (74 Rust unit tests), plus TypeScript `tsc`, Biome, Vitest (35 frontend unit tests), and production builds (**109 automated tests total**).
+> - **Dual-Platform CI Gates**: Every commit passes Windows & macOS `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` (75 Rust unit tests), plus TypeScript `tsc`, Biome, Vitest (39 frontend unit tests), and production builds (**114 automated tests total**).
 
 ---
 
@@ -260,7 +260,8 @@ pnpm tauri build
 <details>
 <summary><strong>📝 Recent Release Highlights</strong></summary>
 
-- [**v1.4.4**](./docs/release-notes-v1.4.4.md) — Extracted pure `compute_prev_action` with unit tests, added linearizable monotonic `revision` to `PlayerSnapshot` (dropping stale IPC/event race packets) and removed dead `usePlayerStore.error`, aligned bilingual README technical details, and unified macOS/Windows `bench-stealth` CPU/memory measurement methodology (**109 automated tests**).
+- [**v1.5.0**](./docs/release-notes-v1.5.0.md) — **Nordic Aurora Christmas Edition**: zero-dependency topbar fairy lights, two-layer depth snowfall Canvas (`≤54` particles + slow Lyrics Stage snow, 0fps blur freeze, 0 MB/GPU in Stealth Mode), frosted PlayerBar snow cap, clickable Christmas tree with 12 winter music greetings, snowman/gingerbread charms, album cover Santa hats, holly & bell Home accents, and offline persistent Auto (Dec 20–Jan 3) / Always / Off controls (**114 automated tests**).
+- [**v1.4.4**](./docs/release-notes-v1.4.4.md) — Extracted pure `compute_prev_action` with unit tests, added linearizable monotonic `revision` to `PlayerSnapshot` (dropping stale IPC/event race packets) and removed dead `usePlayerStore.error`, aligned bilingual README technical details, and unified macOS/Windows `bench-stealth` CPU/memory measurement methodology.
 - [**v1.4.3**](./docs/release-notes-v1.4.3.md) — Refactored Listen Together lifecycle into a named-enum FSM (`Idle | Active`), hardened audio/storage with backup-and-restore `replace_file_safely` & explicit `resolve_app_data_dir()`, and upgraded Unix/macOS session MAC to standard RFC 2104 HMAC-SHA256 (`IMB_FK_V2`, 100% compatible with `IMB_FK_V1`).
 - [**v1.4.2**](./docs/release-notes-v1.4.2.md) — Added Official QQ Music Toplists (Explore strip + dedicated detail view), Cloud Red-Heart Like/Unlike sync across QQ & WeChat sessions, and Dual-Platform `AddToPlaylistModal`.
 - [**v1.4.1**](./docs/release-notes-v1.4.1.md) — Added pure-Rust WeChat QR login for QQ Music, full 5-Tab QQ Search & QQ Artist detail pages, unified QQ `TrackContextMenu`, and zero-network 72h `musickey` expiry guard.

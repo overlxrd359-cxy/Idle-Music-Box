@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.4.4-10B981?style=flat-square" alt="Release v1.4.4" />
+    <img src="https://img.shields.io/badge/Release-v1.5.0-10B981?style=flat-square" alt="Release v1.5.0" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -160,7 +160,7 @@
     <td width="50%" valign="top">
       <h3>🎨 视觉主题工坊 & 日常播控</h3>
       <ul>
-        <li><strong>5 套主题 + 本地壁纸 DIY</strong>：内置极光夜空、黑胶黑曜、专辑漫反射、磨砂雾灰与静态壁纸模式；纯 Rust 缩放 <code>≤1920px</code>、剥离 EXIF 并智能提取高可读主色。</li>
+        <li><strong>5 套主题 + 壁纸 DIY + 圣诞极光限定</strong>：内置极光夜空、黑胶黑曜、专辑漫反射、磨砂雾灰与静态壁纸模式（<code>≤1920px</code> 剥离 EXIF + 智能提色），并支持零新增依赖的 <strong>v1.5.0 北欧极光圣诞限定装扮</strong>（顶栏彩灯、≤54 粒子两层飘雪且失焦 0fps 冻结、底栏积雪与可点击圣诞树祝福彩蛋、雪人/姜饼人挂饰、封面圣诞帽与离线自动应季/常驻/关闭预设）。</li>
         <li><strong>极光美学按需定制</strong>：WebGL2 北极极光 + 5 种多彩流星雨，极光随音乐律动默认关闭可按需开启；3D Coverflow 随切歌同步且拦截滚轮穿透。</li>
         <li><strong>自定义热键 & 睡眠定时</strong>：设置页可视化录制全局快捷键（冲突校验）；潜行级睡眠定时器支持定时 3 秒渐弱停播或播完本曲暂停。</li>
       </ul>
@@ -206,7 +206,7 @@ flowchart TB
 > **Idle Music Box** 坚持「极致轻量、隐私透明、工程可验证」三条不可突破的红线：
 > - **零静默外联与零遥测**：不收集任何使用数据、不扫描本地游戏/壁纸目录；更新检查默认关闭（仅在用户手动点击或主动开启后每 24h 最多查询一次公开版本号），升级弹窗 100% 本地比对。
 > - **本机安全防护**：登录态在 Windows 经由静默 DPAPI 加密，在 macOS / Unix 经由 `0o600` `OsRng` 独立主密钥 + AES-256-CBC Encrypt-then-HMAC-SHA256（`IMB_FK_V2`，RFC 2104）加密（零钥匙串弹窗，且绝不静默回退 `temp_dir`）；收紧严格 CSP；自定义壁纸自动剥离 EXIF / GPS 元数据；`AudioEngine` 零 `unsafe impl`。
-> - **双平台 CI 自动化门禁**：每次提交均强制通过 Windows + macOS `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked`（74 项 Rust 单测）以及前端 Biome + `tsc` + Vitest（35 项单测）+ 生产构建（合计 **109 项自动化单测**）。
+> - **双平台 CI 自动化门禁**：每次提交均强制通过 Windows + macOS `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked`（75 项 Rust 单测）以及前端 Biome + `tsc` + Vitest（39 项单测）+ 生产构建（合计 **114 项自动化单测**）。
 
 ---
 
@@ -260,7 +260,8 @@ pnpm tauri build
 <details>
 <summary><strong>📝 近期版本发布记录</strong></summary>
 
-- [**v1.4.4**](./docs/release-notes-v1.4.4.md) — `prev_track` 抽纯函数补齐单测、`PlayerSnapshot` 引入锁内单调 `revision` 序号杜绝前端旧包竞态覆盖并清理 `usePlayerStore.error` 死字段、双语 README 细节口径全面对齐、统一 Windows/macOS `bench-stealth` CPU/内存测量方法论（**109 项自动化单测**）。
+- [**v1.5.0**](./docs/release-notes-v1.5.0.md) — **圣诞极光限定特别版**：零新增依赖打造顶栏北欧极光彩灯串、两层景深飘雪 Canvas（≤54 粒子 + 全屏歌词慢雪、失焦/极简 0fps 冻结、潜行零占用）、底栏磨砂积雪与可点击圣诞树星屑祝福彩蛋、雪人/姜饼人挂饰、封面圣诞帽、首页冬青铃铛角标，以及离线持久化应季（12.20–1.3）/ 常驻 / 关闭控制开关（**114 项自动化单测**）。
+- [**v1.4.4**](./docs/release-notes-v1.4.4.md) — `prev_track` 抽纯函数补齐单测、`PlayerSnapshot` 引入锁内单调 `revision` 序号杜绝前端旧包竞态覆盖并清理 `usePlayerStore.error` 死字段、双语 README 细节口径全面对齐、统一 Windows/macOS `bench-stealth` CPU/内存测量方法论。
 - [**v1.4.3**](./docs/release-notes-v1.4.3.md) — 一起听全生命周期移交具名枚举 FSM（`Idle | Active`）、音频与存储加固（备份回滚式安全替换 `replace_file_safely` + 显式敏感目录校验）、本地加密会话升级至标准 RFC 2104 HMAC-SHA256（`IMB_FK_V2`，100% 兼容 `IMB_FK_V1`）。
 - [**v1.4.2**](./docs/release-notes-v1.4.2.md) — 新增 QQ 官方巅峰排行榜（发现页专区 + 榜单详情）、全站 QQ 红心「我喜欢」云端双向同步（兼容 QQ/微信登录）、双平台 `AddToPlaylistModal` 收藏自建歌单。
 - [**v1.4.1**](./docs/release-notes-v1.4.1.md) — QQ 音乐纯 Rust 微信扫码登录、完整 5-Tab 搜索与纯 Rust QQ 歌手主页、QQ 曲目统一右键菜单与纯本地 72h `musickey` 过期护栏。

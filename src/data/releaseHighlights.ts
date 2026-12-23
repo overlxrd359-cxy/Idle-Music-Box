@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.5.0": {
+    version: "1.5.0",
+    headline: "🎄 圣诞极光限定特别版（北欧极光圣诞装扮 + 两层景深飘雪）",
+    subtitle:
+      "零新增依赖打造可随时重温的北欧冬日氛围：顶栏极光彩灯、底栏磨砂积雪与可点击圣诞树彩蛋、雪人/姜饼人挂饰与失焦 0fps 冻结的飘雪引擎。",
+    items: [
+      {
+        tag: "圣诞装扮",
+        title: "顶栏北欧极光彩灯串、底栏积雪与可点击圣诞树彩蛋",
+        description:
+          "顶栏垂挂柔和微光彩灯串，播放栏顶部覆盖半透明磨砂积雪轮廓、迷你雪人/姜饼人挂饰与封面迷你圣诞帽；点击播放栏北欧圣诞树可触发星屑绽放与 12 条冬日音乐祝福彩蛋。",
+      },
+      {
+        tag: "飘雪引擎",
+        title: "两层景深飘雪 Canvas & 全屏歌词舞台慢雪",
+        description:
+          "纯 Canvas 2D 远近景双层飘雪（≤54 粒子）自然叠加全部 5 套主题，全屏歌词舞台同步启用慢速散景雪花；窗口失焦、极简省电模式自动 0fps 冻结，潜行销毁 WebView 零额外占用。",
+      },
+      {
+        tag: "自由控开关",
+        title: "顶栏一键 🎄 开关与离线应季持久化预设",
+        description:
+          "纯本地日历 12.20 – 1.3 自动点亮，支持顶栏一键切换或在「设置 → 视觉主题」中自由选择自动应季 / 常驻开启 / 关闭，并配备独立雪花粒子开关。",
+      },
+    ],
+  },
   "1.4.4": {
     version: "1.4.4",
     headline: "快照单调序号防旧包覆盖、上一首纯函数化与双平台基准口径对齐",
@@ -314,10 +340,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.4.4",
-      headline: `已更新至 v${clean || "1.4.4"}`,
+      version: clean || "1.5.0",
+      headline: `已更新至 v${clean || "1.5.0"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.4.4"].items,
+      items: RELEASE_HIGHLIGHTS["1.5.0"].items,
     }
   );
 }

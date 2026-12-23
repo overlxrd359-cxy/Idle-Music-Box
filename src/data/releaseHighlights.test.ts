@@ -16,7 +16,11 @@ describe("releaseHighlights", () => {
     expect(shouldShowWhatsNew("", null)).toBe(false);
   });
 
-  it("returns bundled highlights for 1.4.4 through 1.3.0 and graceful fallback for unknown versions", () => {
+  it("returns bundled highlights for 1.5.0 through 1.3.0 and graceful fallback for unknown versions", () => {
+    const v150 = getHighlightsForVersion("v1.5.0");
+    expect(v150.version).toBe("1.5.0");
+    expect(v150.items.length).toBeGreaterThanOrEqual(3);
+
     const v144 = getHighlightsForVersion("v1.4.4");
     expect(v144.version).toBe("1.4.4");
     expect(v144.items.length).toBeGreaterThanOrEqual(3);
@@ -61,14 +65,15 @@ describe("releaseHighlights", () => {
     expect(prev.version).toBe("1.3.0");
     expect(prev.items.length).toBeGreaterThanOrEqual(3);
 
+    expect(shouldShowWhatsNew("1.5.0", "1.4.4")).toBe(true);
     expect(shouldShowWhatsNew("1.4.4", "1.4.3")).toBe(true);
     expect(shouldShowWhatsNew("1.4.3", "1.4.2")).toBe(true);
     expect(shouldShowWhatsNew("1.4.2", "1.4.1")).toBe(true);
     expect(shouldShowWhatsNew("1.4.1", "1.4.0")).toBe(true);
     expect(shouldShowWhatsNew("1.4.0", "1.3.5")).toBe(true);
 
-    const fallback = getHighlightsForVersion("1.5.0");
-    expect(fallback.version).toBe("1.5.0");
+    const fallback = getHighlightsForVersion("9.9.9");
+    expect(fallback.version).toBe("9.9.9");
     expect(fallback.items.length).toBeGreaterThan(0);
   });
 });

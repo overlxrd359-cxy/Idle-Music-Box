@@ -76,11 +76,23 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 109 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 114 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v150c1Title": "🎄 北欧极光圣诞装扮",
+      "cl.v150c1i1": "顶栏垂挂暖金/极光青/莓红微光彩灯串，底栏覆盖半透明磨砂积雪轮廓与迷你雪人/姜饼人挂饰。",
+      "cl.v150c1i2": "底栏与全屏歌词舞台封面戴上迷你圣诞帽，首页网易云/QQ 双视角卡片点缀冬青与金色小铃铛。",
+      "cl.v150c1i3": "播放栏内置可点击多层北欧圣诞树：点击触发星屑绽放动效与 12 条冬日音乐祝福彩蛋。",
+      "cl.v150c2Title": "❄️ 两层景深飘雪引擎",
+      "cl.v150c2i1": "零新增依赖纯 Canvas 2D 实现远近景双层飘雪（≤54 粒子），自然叠加全部 5 套视觉主题。",
+      "cl.v150c2i2": "全屏沉浸歌词舞台同步启用慢速散景雪花，兼顾冬夜氛围与双语歌词清晰可读。",
+      "cl.v150c2i3": "窗口失焦、系统减弱动态或极简省电模式自动 0fps 冻结，潜行销毁 WebView 零额外开销。",
+      "cl.v150c3Title": "⚙️ 离线应季预设 & 自由开关",
+      "cl.v150c3i1": "顶栏新增快捷 🎄 按钮，一键切换圣诞装扮并即时持久化至本地 settings.json。",
+      "cl.v150c3i2": "设置页支持「自动应季 (12.20–1.3) / 常驻开启 / 关闭」三档模式与独立落雪粒子开关，过节也能随时重温。",
+      "cl.v150c3i3": "100% 离线零网络请求，向后兼容旧版配置；全仓自动化单测扩充至 114 项（75 Rust + 39 Vitest）。",
       "cl.v144c1Title": "快照单调序号 & 纯函数收口",
       "cl.v144c1i1": "PlayerSnapshot 增加锁内单调 revision 序号，前端统一门禁丢弃乱序旧包，杜绝异步状态回退。",
       "cl.v144c1i2": "抽离 prev_track 为纯函数 compute_prev_action 并补齐空队列/3 秒重播/首曲回绕单测。",
@@ -325,11 +337,23 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 109 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 114 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v150c1Title": "🎄 Nordic Aurora Christmas Decor",
+      "cl.v150c1i1": "Draped a gentle warm-gold/aurora-mint/crimson fairy-light garland under the Navbar plus a frosted snow cap & Snowman/Gingerbread charms on PlayerBar.",
+      "cl.v150c1i2": "Added miniature Santa hats on PlayerBar & Lyrics Stage album art, plus holly & golden bell corner accents on NetEase/QQ Home cards.",
+      "cl.v150c1i3": "Built a clickable handcrafted Nordic Christmas tree on PlayerBar that bursts sparkles with 12 winter music greetings.",
+      "cl.v150c2Title": "❄️ Two-Layer Depth Snow Engine",
+      "cl.v150c2i1": "Zero-dependency Canvas 2D far/near depth snowfall (<=54 particles) seamlessly overlaying all 5 themes.",
+      "cl.v150c2i2": "Fullscreen Lyrics Stage renders gentle slow-motion bokeh snow without compromising lyric legibility.",
+      "cl.v150c2i3": "Auto-freezes to 0fps on blur, reduced-motion, or lite mode, and drops to 0 MB / 0% GPU in Stealth Mode.",
+      "cl.v150c3Title": "⚙️ Offline Seasonal Controls",
+      "cl.v150c3i1": "Added a quick topbar tree toggle persisting immediately to local settings.json.",
+      "cl.v150c3i2": "Settings offers Auto (Dec 20–Jan 3), Always On, and Off modes plus an independent snowfall particle toggle.",
+      "cl.v150c3i3": "100% offline with zero extra dependencies; expanded automated coverage to 114 tests (75 Rust + 39 Vitest).",
       "cl.v144c1Title": "Monotonic Snapshots & Pure Prev-Track",
       "cl.v144c1i1": "Added lock-linearizable revision to PlayerSnapshot so stale IPC replies or delayed events never roll back newer UI state.",
       "cl.v144c1i2": "Extracted compute_prev_action into a pure Rust function with full boundary and wraparound unit tests.",
@@ -502,7 +526,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.4.4", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.5.0", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

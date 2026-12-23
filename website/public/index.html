@@ -34,7 +34,7 @@
           <a class="brand" href="#top">
             <img src="./assets/icon.png" alt="Idle Music Box Logo" />
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.4.4</span>
+            <span class="brand-version" id="nav-version">v1.5.0</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -72,7 +72,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.4.4 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.5.0 · MIT 开源免费</span>
             </a>
 
             <h1 data-i18n-html="hero.title">
@@ -463,7 +463,7 @@
                 </div>
                 <h3 data-i18n="feat.c7Title">严格隐私与 MIT 开源</h3>
                 <p data-i18n="feat.c7Desc">
-                  零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 109 项前后端自动化单测与双平台 CI 门禁。
+                  零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 114 项前后端自动化单测与双平台 CI 门禁。
                 </p>
               </article>
             </div>
@@ -484,12 +484,12 @@
             <div class="changelog-shell reveal">
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.4.4">
-                    v1.4.4 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.5.0">
+                    v1.5.0 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.4.4">v1.4.4</button>
                   <button type="button" class="ver-btn" data-ver="1.4.3">v1.4.3</button>
                   <button type="button" class="ver-btn" data-ver="1.4.2">v1.4.2</button>
-                  <button type="button" class="ver-btn" data-ver="1.4.1">v1.4.1</button>
                   <button type="button" class="ver-btn" data-ver="1.4.0">v1.4.0</button>
                 </div>
                 <a
@@ -503,8 +503,38 @@
                 </a>
               </div>
 
+              <!-- v1.5.0 -->
+              <div class="changelog-panel active" data-ver-panel="1.5.0">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v150c1Title">🎄 北欧极光圣诞装扮</h4>
+                    <ul>
+                      <li data-i18n="cl.v150c1i1">顶栏垂挂暖金/极光青/莓红微光彩灯串，底栏覆盖半透明磨砂积雪轮廓与迷你雪人/姜饼人挂饰。</li>
+                      <li data-i18n="cl.v150c1i2">底栏与全屏歌词舞台封面戴上迷你圣诞帽，首页网易云/QQ 双视角卡片点缀冬青与金色小铃铛。</li>
+                      <li data-i18n="cl.v150c1i3">播放栏内置可点击多层北欧圣诞树：点击触发星屑绽放动效与 12 条冬日音乐祝福彩蛋。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v150c2Title">❄️ 两层景深飘雪引擎</h4>
+                    <ul>
+                      <li data-i18n="cl.v150c2i1">零新增依赖纯 Canvas 2D 实现远近景双层飘雪（≤54 粒子），自然叠加全部 5 套视觉主题。</li>
+                      <li data-i18n="cl.v150c2i2">全屏沉浸歌词舞台同步启用慢速散景雪花，兼顾冬夜氛围与双语歌词清晰可读。</li>
+                      <li data-i18n="cl.v150c2i3">窗口失焦、系统减弱动态或极简省电模式自动 0fps 冻结，潜行销毁 WebView 零额外开销。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v150c3Title">⚙️ 离线应季预设 & 自由开关</h4>
+                    <ul>
+                      <li data-i18n="cl.v150c3i1">顶栏新增快捷 🎄 按钮，一键切换圣诞装扮并即时持久化至本地 settings.json。</li>
+                      <li data-i18n="cl.v150c3i2">设置页支持「自动应季 (12.20–1.3) / 常驻开启 / 关闭」三档模式与独立落雪粒子开关，过节也能随时重温。</li>
+                      <li data-i18n="cl.v150c3i3">100% 离线零网络请求，向后兼容旧版配置；全仓自动化单测扩充至 114 项（75 Rust + 39 Vitest）。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.4.4 -->
-              <div class="changelog-panel active" data-ver-panel="1.4.4">
+              <div class="changelog-panel" data-ver-panel="1.4.4">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v144c1Title">快照单调序号 & 纯函数收口</h4>

@@ -2,6 +2,12 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.5.0] - 2026-12-23
+
+- 完整说明：[`docs/release-notes-v1.5.0.md`](docs/release-notes-v1.5.0.md)
+- 更新说明图：[`docs/promo-v1.5.0.png`](docs/promo-v1.5.0.png)
+- 核心变化：**圣诞极光限定特别版（Nordic Aurora Christmas）**——零新增依赖打造顶栏北欧极光彩灯串、两层景深飘雪 Canvas（≤54 粒子、支持全屏歌词慢雪、失焦/极简 0fps 冻结、潜行零开销）、底栏磨砂积雪与可点击迷你圣诞树星屑祝福彩蛋、雪人/姜饼人挂饰、封面圣诞帽、首页双平台冬青铃铛角标，以及顶栏快捷 🎄 开关与离线持久化应季预设（12.20–1.3 自动点亮 / 常驻开启 / 关闭 + 独立雪花开关），全仓自动化单测扩充至 114 项（75 Rust + 39 Vitest）。
+
 ## [v1.4.4] - 2026-12-23
 
 - 完整说明：[`docs/release-notes-v1.4.4.md`](docs/release-notes-v1.4.4.md)
