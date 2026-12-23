@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.4.4] - 2026-12-23
+
+- 完整说明：[`docs/release-notes-v1.4.4.md`](docs/release-notes-v1.4.4.md)
+- 核心变化：`prev_track` 抽离纯函数 `compute_prev_action` 并补齐单测、`PlayerSnapshot` 引入锁内严格单调 `revision` 序号杜绝前后端异步快照竞态覆盖并清理无消费者 `usePlayerStore.error` 死字段、双语 README 工程口径全面校准、统一 Windows/macOS `bench-stealth` 累计 CPU 时间与内存测量方法论，全仓自动化单测扩充至 109 项（74 Rust + 35 Vitest）。
+
 ## [v1.4.3] - 2026-12-23
 
 - 完整说明：[`docs/release-notes-v1.4.3.md`](docs/release-notes-v1.4.3.md)

@@ -34,7 +34,7 @@
           <a class="brand" href="#top">
             <img src="./assets/icon.png" alt="Idle Music Box Logo" />
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.4.3</span>
+            <span class="brand-version" id="nav-version">v1.4.4</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -72,7 +72,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.4.3 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.4.4 · MIT 开源免费</span>
             </a>
 
             <h1 data-i18n-html="hero.title">
@@ -463,7 +463,7 @@
                 </div>
                 <h3 data-i18n="feat.c7Title">严格隐私与 MIT 开源</h3>
                 <p data-i18n="feat.c7Desc">
-                  零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 107 项前后端自动化单测与双平台 CI 门禁。
+                  零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 109 项前后端自动化单测与双平台 CI 门禁。
                 </p>
               </article>
             </div>
@@ -484,13 +484,13 @@
             <div class="changelog-shell reveal">
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.4.3">
-                    v1.4.3 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.4.4">
+                    v1.4.4 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.4.3">v1.4.3</button>
                   <button type="button" class="ver-btn" data-ver="1.4.2">v1.4.2</button>
                   <button type="button" class="ver-btn" data-ver="1.4.1">v1.4.1</button>
                   <button type="button" class="ver-btn" data-ver="1.4.0">v1.4.0</button>
-                  <button type="button" class="ver-btn" data-ver="1.3.5">v1.3.5</button>
                 </div>
                 <a
                   class="nav-github"
@@ -503,8 +503,38 @@
                 </a>
               </div>
 
+              <!-- v1.4.4 -->
+              <div class="changelog-panel active" data-ver-panel="1.4.4">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v144c1Title">快照单调序号 & 纯函数收口</h4>
+                    <ul>
+                      <li data-i18n="cl.v144c1i1">PlayerSnapshot 增加锁内单调 revision 序号，前端统一门禁丢弃乱序旧包，杜绝异步状态回退。</li>
+                      <li data-i18n="cl.v144c1i2">抽离 prev_track 为纯函数 compute_prev_action 并补齐空队列/3 秒重播/首曲回绕单测。</li>
+                      <li data-i18n="cl.v144c1i3">移除无消费者的 usePlayerStore.error 死字段，错误统一经 Toast 即时提示。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v144c2Title">双语 README 工程口径校准</h4>
+                    <ul>
+                      <li data-i18n="cl.v144c2i1">精准对齐 64 KB 流式缓冲、5 套主题、Windows WebView2 / macOS WKWebView 与 Scrobble [25, 60]s 阈值说明。</li>
+                      <li data-i18n="cl.v144c2i2">完整补齐 QQ 音乐双扫码、5-Tab 搜索、官方巅峰榜、红心同步与 IMB_FK_V2 会话安全描述。</li>
+                      <li data-i18n="cl.v144c2i3">近期发版记录补齐至 v1.4.4，全仓自动化单测扩充至 109 项（74 Rust + 35 Vitest）。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v144c3Title">双平台潜行基准口径对齐</h4>
+                    <ul>
+                      <li data-i18n="cl.v144c3i1">macOS bench-stealth.sh 改用累计进程 CPU 时间差值法，消除 ps %cpu 1 分钟衰减滞后。</li>
+                      <li data-i18n="cl.v144c3i2">与 Windows bench-stealth.ps1 统一输出总机 CPU %、单核等效 % 与常驻内存统计。</li>
+                      <li data-i18n="cl.v144c3i3">完成学长工程化建议全部收口，为 v1.5.0 圣诞极光大版本建立干净可复现基线。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.4.3 -->
-              <div class="changelog-panel active" data-ver-panel="1.4.3">
+              <div class="changelog-panel" data-ver-panel="1.4.3">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v143c1Title">一起听具名状态机收口</h4>

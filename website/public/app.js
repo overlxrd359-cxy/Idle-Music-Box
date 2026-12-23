@@ -76,11 +76,23 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 107 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 109 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v144c1Title": "快照单调序号 & 纯函数收口",
+      "cl.v144c1i1": "PlayerSnapshot 增加锁内单调 revision 序号，前端统一门禁丢弃乱序旧包，杜绝异步状态回退。",
+      "cl.v144c1i2": "抽离 prev_track 为纯函数 compute_prev_action 并补齐空队列/3 秒重播/首曲回绕单测。",
+      "cl.v144c1i3": "移除无消费者的 usePlayerStore.error 死字段，错误统一经 Toast 即时提示。",
+      "cl.v144c2Title": "双语 README 工程口径校准",
+      "cl.v144c2i1": "精准对齐 64 KB 流式缓冲、5 套主题、Windows WebView2 / macOS WKWebView 与 Scrobble [25, 60]s 阈值说明。",
+      "cl.v144c2i2": "完整补齐 QQ 音乐双扫码、5-Tab 搜索、官方巅峰榜、红心同步与 IMB_FK_V2 会话安全描述。",
+      "cl.v144c2i3": "近期发版记录补齐至 v1.4.4，全仓自动化单测扩充至 109 项（74 Rust + 35 Vitest）。",
+      "cl.v144c3Title": "双平台潜行基准口径对齐",
+      "cl.v144c3i1": "macOS bench-stealth.sh 改用累计进程 CPU 时间差值法，消除 ps %cpu 1 分钟衰减滞后。",
+      "cl.v144c3i2": "与 Windows bench-stealth.ps1 统一输出总机 CPU %、单核等效 % 与常驻内存统计。",
+      "cl.v144c3i3": "完成学长工程化建议全部收口，为 v1.5.0 圣诞极光大版本建立干净可复现基线。",
       "cl.v143c1Title": "一起听具名状态机收口",
       "cl.v143c1i1": "SyncFsmState 升级为具名枚举（Idle / Active），编译期杜绝非法状态组合。",
       "cl.v143c1i2": "进退房与跨代际循环校验全部交由 FSM 驱动，旧房间异步回调不再误伤新房间。",
@@ -313,11 +325,23 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 107 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 109 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v144c1Title": "Monotonic Snapshots & Pure Prev-Track",
+      "cl.v144c1i1": "Added lock-linearizable revision to PlayerSnapshot so stale IPC replies or delayed events never roll back newer UI state.",
+      "cl.v144c1i2": "Extracted compute_prev_action into a pure Rust function with full boundary and wraparound unit tests.",
+      "cl.v144c1i3": "Removed dead unconsumed usePlayerStore.error field; all errors surface directly through Toast.",
+      "cl.v144c2Title": "Bilingual README Precision Alignment",
+      "cl.v144c2i1": "Aligned technical specs across both READMEs: 64 KB buffered streaming, 5 themes, WebView2/WKWebView, and [25, 60]s Scrobble threshold.",
+      "cl.v144c2i2": "Synced full QQ Music ecosystem capabilities and IMB_FK_V2 RFC 2104 HMAC-SHA256 session security notes.",
+      "cl.v144c2i3": "Updated release timeline through v1.4.4 with 109 automated tests (74 Rust + 35 Vitest).",
+      "cl.v144c3Title": "Unified Dual-OS Stealth Benchmarks",
+      "cl.v144c3i1": "Upgraded macOS bench-stealth.sh to exact cumulative cputime deltas instead of lagging ps %cpu.",
+      "cl.v144c3i2": "Aligned Windows and macOS scripts to output matching total-machine CPU %, single-core CPU %, and resident memory stats.",
+      "cl.v144c3i3": "Completes the engineering hardening track ahead of the v1.5.0 Christmas Aurora major release.",
       "cl.v143c1Title": "Named-Enum Listen Together FSM",
       "cl.v143c1i1": "Refactored SyncFsmState into a named enum (Idle / Active) so illegal states are unrepresentable at compile time.",
       "cl.v143c1i2": "Routed room enter/leave and loop generation checks through the runtime-owned FSM so stale loops never clobber new rooms.",
@@ -478,7 +502,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.4.3", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.4.4", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

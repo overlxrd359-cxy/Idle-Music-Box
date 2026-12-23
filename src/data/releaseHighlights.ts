@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.4.4": {
+    version: "1.4.4",
+    headline: "快照单调序号防旧包覆盖、上一首纯函数化与双平台基准口径对齐",
+    subtitle:
+      "工程质量收口收官补丁：消除前后端异步快照竞态与死状态字段，全面对齐双语 README 技术细节与 Windows/macOS 潜行性能基准测量方法论。",
+    items: [
+      {
+        tag: "状态与竞态",
+        title: "PlayerSnapshot 单调序号门禁、prev_track 纯函数与死字段清理",
+        description:
+          "在 Rust 队列锁内生成严格单调的 snapshot.revision，前端 invoke 返回与 player://state 事件统一丢弃旧序号包杜绝状态回退；抽离 compute_prev_action 纯函数补齐单测并移除无消费者的 error 死字段。",
+      },
+      {
+        tag: "文档口径",
+        title: "双语 README 工程技术口径全面校准",
+        description:
+          "同步更新 64 KB 流式缓冲（BufWriter）、5 套主题、Windows WebView2 / macOS WKWebView、潜行 Scrobble [25, 60]s 阈值、QQ 音乐完整生态、IMB_FK_V2 会话加密与 109 项自动化单测口径。",
+      },
+      {
+        tag: "性能基准",
+        title: "Windows / macOS 双平台潜行基准脚本测量方法论统一",
+        description:
+          "将 macOS scripts/bench-stealth.sh 升级为累计进程 CPU 时间差值法（消除 ps %cpu 1 分钟衰减滞后），与 Windows bench-stealth.ps1 统一输出总机 CPU %、单核等效 % 与常驻内存，为 v1.5.0 大版本做好基线准备。",
+      },
+    ],
+  },
   "1.4.3": {
     version: "1.4.3",
     headline: "一起听具名状态机收口、安全原子替换与标准 HMAC-SHA256 会话加密",
@@ -288,10 +314,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.4.3",
-      headline: `已更新至 v${clean || "1.4.3"}`,
+      version: clean || "1.4.4",
+      headline: `已更新至 v${clean || "1.4.4"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.4.3"].items,
+      items: RELEASE_HIGHLIGHTS["1.4.4"].items,
     }
   );
 }
