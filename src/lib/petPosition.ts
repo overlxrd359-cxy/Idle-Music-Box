@@ -31,6 +31,54 @@ export function clampPetPosition(
   };
 }
 
+export const PET_BUBBLE_GAP_PX = 10;
+
+export type PetBubbleSide = "top" | "right" | "left" | "bottom";
+export type PetBubbleAlign = "start" | "center" | "end";
+
+export interface PetBubblePlacement {
+  side: PetBubbleSide;
+  /** Horizontal alignment for top/bottom bubbles (ignored for side bubbles). */
+  align: PetBubbleAlign;
+}
+
+export interface BubbleSize {
+  width: number;
+  height: number;
+}
+
+/**
+ * Decide where 小uu's speech bubble / quick menu should appear so it never slides under the
+ * Navbar or out of the window: prefer above; if there is no room above, move to the right side,
+ * then the left side, and finally below as the last resort.
+ */
+export function pickBubblePlacement(
+  pos: PetPosition,
+  viewport: ViewportSize,
+  petSize: number,
+  bubble: BubbleSize,
+): PetBubblePlacement {
+  const fitsAbove = pos.y - PET_BUBBLE_GAP_PX - bubble.height >= PET_MIN_TOP_PX;
+  if (fitsAbove) {
+    const half = (bubble.width - petSize) / 2;
+    const align: PetBubbleAlign =
+      pos.x - half < PET_EDGE_MARGIN_PX
+        ? "start"
+        : pos.x + petSize + half > viewport.width - PET_EDGE_MARGIN_PX
+          ? "end"
+          : "center";
+    return { side: "top", align };
+  }
+  const fitsRight =
+    pos.x + petSize + PET_BUBBLE_GAP_PX + bubble.width <= viewport.width - PET_EDGE_MARGIN_PX;
+  if (fitsRight) return { side: "right", align: "start" };
+  const fitsLeft = pos.x - PET_BUBBLE_GAP_PX - bubble.width >= PET_EDGE_MARGIN_PX;
+  if (fitsLeft) return { side: "left", align: "start" };
+  const align: PetBubbleAlign =
+    pos.x + bubble.width > viewport.width - PET_EDGE_MARGIN_PX ? "end" : "start";
+  return { side: "bottom", align };
+}
+
 /**
  * Default cozy perch for 小uu on the lower-right side, cleanly above the 3D Christmas tree.
  */

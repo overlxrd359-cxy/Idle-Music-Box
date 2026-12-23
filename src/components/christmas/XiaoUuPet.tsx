@@ -1,13 +1,24 @@
 import { Ghost, Pause, Play, RotateCcw, SkipBack, SkipForward, Sparkles, X } from "lucide-react";
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { CHRISTMAS_ASSETS } from "@/components/christmas/christmasAssets";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import {
+  type BubbleSize,
   clampPetPosition,
   defaultPetPosition,
   loadSavedPetPosition,
+  type PetBubbleAlign,
+  type PetBubbleSide,
   type PetPosition,
+  pickBubblePlacement,
   pickNextXiaoUuLine,
   savePetPosition,
 } from "@/lib/petPosition";
@@ -16,6 +27,31 @@ import { useAppStore } from "@/stores/useAppStore";
 import { useToastStore } from "@/stores/useToastStore";
 
 const PET_SIZE_PX = 96;
+/** Fallback bubble size before the first layout measurement. */
+const DEFAULT_BUBBLE_SIZE: BubbleSize = { width: 240, height: 64 };
+
+const BUBBLE_PLACEMENT_CLASS: Record<PetBubbleSide, Record<PetBubbleAlign, string>> = {
+  top: {
+    start: "bottom-full mb-2.5 left-0",
+    center: "bottom-full mb-2.5 left-1/2 -translate-x-1/2",
+    end: "bottom-full mb-2.5 right-0",
+  },
+  bottom: {
+    start: "top-full mt-2.5 left-0",
+    center: "top-full mt-2.5 left-1/2 -translate-x-1/2",
+    end: "top-full mt-2.5 right-0",
+  },
+  right: {
+    start: "left-full ml-2.5 top-3",
+    center: "left-full ml-2.5 top-3",
+    end: "left-full ml-2.5 top-3",
+  },
+  left: {
+    start: "right-full mr-2.5 top-3",
+    center: "right-full mr-2.5 top-3",
+    end: "right-full mr-2.5 top-3",
+  },
+};
 
 const PET_SPARKLES = [
   { tx: "-26px", ty: "-22px", color: "#fde68a" },
@@ -42,6 +78,10 @@ export function XiaoUuPet() {
   const showToast = useToastStore((s) => s.showToast);
   const { isPlaying, togglePlay, next: nextTrack, prev: prevTrack } = useUnifiedPlayback();
 
+  const [viewport, setViewport] = useState(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  }));
   const [pos, setPos] = useState<PetPosition>(() =>
     loadSavedPetPosition({ width: window.innerWidth, height: window.innerHeight }, PET_SIZE_PX),
   );
@@ -51,6 +91,20 @@ export function XiaoUuPet() {
   const [burstKey, setBurstKey] = useState(0);
   const [speechText, setSpeechText] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const [bubbleSize, setBubbleSize] = useState<BubbleSize>(DEFAULT_BUBBLE_SIZE);
+
+  // Measure the real bubble size (speech vs. quick menu) so placement can avoid the Navbar/edges.
+  // Width is `w-max` (speech capped at 240px), so it does not depend on placement and cannot loop.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever bubble content changes
+  useLayoutEffect(() => {
+    const el = bubbleRef.current;
+    if (!el) return;
+    const next = { width: el.offsetWidth, height: el.offsetHeight };
+    setBubbleSize((prev) =>
+      prev.width === next.width && prev.height === next.height ? prev : next,
+    );
+  }, [speechText, menuOpen]);
 
   const posRef = useRef(pos);
   posRef.current = pos;
@@ -80,13 +134,9 @@ export function XiaoUuPet() {
   // Keep 小uu safely inside window bounds on resize
   useEffect(() => {
     const onResize = () => {
-      setPos((prev) =>
-        clampPetPosition(
-          prev,
-          { width: window.innerWidth, height: window.innerHeight },
-          PET_SIZE_PX,
-        ),
-      );
+      const nextViewport = { width: window.innerWidth, height: window.innerHeight };
+      setViewport(nextViewport);
+      setPos((prev) => clampPetPosition(prev, nextViewport, PET_SIZE_PX));
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -220,14 +270,9 @@ export function XiaoUuPet() {
           ? "xmas-uu-vibing"
           : "xmas-uu-sleep";
 
-  // Flip quick-menu horizontal anchor cleanly near screen edges
-  const nearRight = typeof window !== "undefined" && pos.x > window.innerWidth - 240;
-  const nearLeft = pos.x < 140;
-  const bubbleAlignClass = nearRight
-    ? "right-0"
-    : nearLeft
-      ? "left-0"
-      : "left-1/2 -translate-x-1/2";
+  // Keep the bubble fully visible: above when possible, otherwise beside (right, then left) or below.
+  const placement = pickBubblePlacement(pos, viewport, PET_SIZE_PX, bubbleSize);
+  const bubblePlacementClass = BUBBLE_PLACEMENT_CLASS[placement.side][placement.align];
 
   return (
     <section
@@ -252,8 +297,11 @@ export function XiaoUuPet() {
       {/* Speech Bubble or Quick Playback Action Menu */}
       {(speechText || menuOpen) && (
         <div
+          ref={bubbleRef}
           data-uu-bubble
-          className={`absolute bottom-full mb-2.5 ${bubbleAlignClass} z-50 rounded-2xl border border-amber-300/35 bg-[#070e1f]/94 px-3 py-2 text-xs text-amber-100 shadow-2xl backdrop-blur-xl`}
+          className={`absolute ${bubblePlacementClass} z-50 w-max ${
+            menuOpen ? "" : "max-w-[240px]"
+          } rounded-2xl border border-amber-300/35 bg-[#070e1f]/94 px-3 py-2 text-xs text-amber-100 shadow-2xl backdrop-blur-xl`}
         >
           {menuOpen ? (
             <div className="flex items-center gap-1.5 whitespace-nowrap">

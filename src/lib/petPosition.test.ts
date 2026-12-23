@@ -5,6 +5,7 @@ import {
   PET_BOTTOM_CLEARANCE_PX,
   PET_EDGE_MARGIN_PX,
   PET_MIN_TOP_PX,
+  pickBubblePlacement,
   pickNextXiaoUuLine,
   XIAO_UU_PAUSED_LINES,
   XIAO_UU_PLAYING_LINES,
@@ -52,5 +53,30 @@ describe("petPosition", () => {
 
     const paused = pickNextXiaoUuLine(-1, false, 0.5);
     expect(XIAO_UU_PAUSED_LINES).toContain(paused.message);
+  });
+
+  it("moves the bubble beside Xiao UU when there is no room above (never under the navbar)", () => {
+    const vp = { width: 1200, height: 800 };
+    const size = 96;
+    const bubble = { width: 240, height: 60 };
+
+    expect(pickBubblePlacement({ x: 500, y: 400 }, vp, size, bubble)).toEqual({
+      side: "top",
+      align: "center",
+    });
+    expect(pickBubblePlacement({ x: PET_EDGE_MARGIN_PX, y: 400 }, vp, size, bubble).align).toBe(
+      "start",
+    );
+    expect(pickBubblePlacement({ x: 1090, y: 400 }, vp, size, bubble).align).toBe("end");
+
+    // Near the top: prefer the right side, then the left side.
+    expect(pickBubblePlacement({ x: 40, y: PET_MIN_TOP_PX }, vp, size, bubble).side).toBe("right");
+    expect(pickBubblePlacement({ x: 1090, y: PET_MIN_TOP_PX }, vp, size, bubble).side).toBe("left");
+
+    // Too narrow for either side: fall back to below.
+    const narrow = { width: 360, height: 800 };
+    expect(pickBubblePlacement({ x: 130, y: PET_MIN_TOP_PX }, narrow, size, bubble).side).toBe(
+      "bottom",
+    );
   });
 });
