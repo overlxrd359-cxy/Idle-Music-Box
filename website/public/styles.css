@@ -1415,4 +1415,296 @@ footer a:hover {
     transform: none;
     transition: none;
   }
+  .xmas-lantern-aura,
+  .xmas-tree-aura,
+  .xmas-tree-pop {
+    animation: none !important;
+  }
+}
+
+/* ---------- v1.5.0 Nordic Aurora Christmas Special Edition (website/public) ---------- */
+
+canvas#xmas-sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+body.xmas-active canvas#xmas-sky {
+  opacity: 1;
+}
+
+.navbar {
+  position: relative;
+}
+
+.brand-logo-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.xmas-brand-hat {
+  position: absolute;
+  top: -11px;
+  left: -10px;
+  width: 26px;
+  height: auto;
+  pointer-events: none;
+  transform: rotate(-28deg);
+  transform-origin: 55% 75%;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+body.xmas-active .xmas-brand-hat {
+  opacity: 1;
+}
+
+.xmas-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(248, 250, 252, 0.78);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.xmas-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.xmas-toggle-btn.active {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(251, 191, 36, 0.18));
+  border-color: rgba(253, 224, 71, 0.42);
+  color: #fef3c7;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.16);
+}
+
+.xmas-nav-garland {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: calc(100% - 6px);
+  height: 38px;
+  pointer-events: none;
+  z-index: 30;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+body.xmas-active .xmas-nav-garland {
+  opacity: 1;
+}
+
+.xmas-nav-garland-strip {
+  width: 100%;
+  height: 100%;
+  background-image: url("./assets/christmas/garland.webp");
+  background-repeat: repeat-x;
+  background-position: center top;
+  background-size: auto 100%;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.65));
+}
+
+.xmas-nav-garland canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+body.xmas-active .hero-badge {
+  border-color: rgba(253, 224, 71, 0.38);
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.45), rgba(15, 23, 42, 0.72));
+  color: #fef3c7;
+}
+
+body.xmas-active .hero-badge .pulse-dot {
+  background: #fde68a;
+  box-shadow: 0 0 10px rgba(253, 230, 138, 0.9);
+}
+
+.stat-strip,
+.cta-banner {
+  position: relative;
+}
+
+body.xmas-active .stat-strip {
+  margin-top: 72px;
+}
+
+.xmas-card-snowbank {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: -20px;
+  width: calc(100% + 2px);
+  height: 38px;
+  object-fit: fill;
+  pointer-events: none;
+  z-index: 5;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.48));
+  display: none;
+}
+
+body.xmas-active .xmas-card-snowbank {
+  display: block;
+}
+
+.xmas-stat-snowman {
+  position: absolute;
+  left: 18px;
+  bottom: calc(100% - 4px);
+  pointer-events: none;
+  z-index: 6;
+  display: none;
+}
+
+.xmas-stat-snowman img {
+  position: relative;
+  height: 78px;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.58));
+}
+
+.xmas-stat-right {
+  position: absolute;
+  right: 16px;
+  bottom: calc(100% - 4px);
+  display: none;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+body.xmas-active .xmas-stat-snowman,
+body.xmas-active .xmas-stat-right {
+  display: flex;
+}
+
+.xmas-stat-ginger {
+  height: 54px;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+}
+
+.xmas-stat-tree-btn {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.2s ease;
+}
+
+.xmas-stat-tree-btn:hover {
+  transform: scale(1.04);
+}
+
+.xmas-stat-tree-btn img {
+  position: relative;
+  height: 122px;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+}
+
+.xmas-lantern-aura {
+  position: absolute;
+  right: 0;
+  bottom: 14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.5);
+  filter: blur(10px);
+  animation: xmasWarmGlow 2.8s ease-in-out infinite;
+}
+
+.xmas-tree-aura {
+  position: absolute;
+  inset: 10px;
+  border-radius: 999px;
+  background: rgba(253, 224, 71, 0.22);
+  filter: blur(18px);
+  animation: xmasWarmGlow 3s ease-in-out infinite;
+}
+
+@keyframes xmasWarmGlow {
+  0%, 100% { opacity: 0.52; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+@keyframes xmasTreePop {
+  0% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.07, 0.94) rotate(-2.5deg); }
+  55% { transform: scale(0.96, 1.05) rotate(2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.xmas-tree-pop {
+  animation: xmasTreePop 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xmas-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 14px);
+  z-index: 80;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(253, 224, 71, 0.38);
+  background: rgba(7, 12, 24, 0.92);
+  color: #fef3c7;
+  font-size: 13px;
+  font-weight: 500;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.xmas-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 768px) {
+  .xmas-toggle-label,
+  .xmas-stat-snowman,
+  .xmas-stat-ginger {
+    display: none !important;
+  }
+  .xmas-stat-tree-btn img {
+    height: 86px;
+  }
+  .xmas-nav-garland {
+    height: 30px;
+  }
 }

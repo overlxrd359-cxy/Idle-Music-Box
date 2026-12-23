@@ -337,9 +337,11 @@ export function ThemeWallpaperSection({
           <div className="flex items-center gap-2">
             <Snowflake className="h-3.5 w-3.5 text-sky-300" />
             <div>
-              <p className="text-xs font-semibold text-white">两层景深飘雪特效（含歌词舞台慢雪）</p>
+              <p className="text-xs font-semibold text-white">
+                3D 真冰晶飘雪与驯鹿雪橇（含歌词舞台慢雪）
+              </p>
               <p className="text-[11px] text-white/45">
-                ≤54 粒子轻量渲染，窗口失焦或极简省电模式自动 0fps 冻结
+                4 种微距 6 瓣冰晶雪花 + 物理雪橇飞掠，窗口失焦或极简省电模式自动 0fps 冻结
               </p>
             </div>
           </div>

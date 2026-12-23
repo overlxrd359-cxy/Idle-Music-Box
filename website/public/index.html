@@ -26,13 +26,17 @@
     </div>
     <div class="grid-overlay" aria-hidden="true"></div>
     <canvas id="sky" aria-hidden="true"></canvas>
+    <canvas id="xmas-sky" aria-hidden="true"></canvas>
 
     <div class="page-shell">
       <!-- Floating Frosted Navbar -->
       <div class="navbar-wrap">
         <header class="navbar">
           <a class="brand" href="#top">
-            <img src="./assets/icon.png" alt="Idle Music Box Logo" />
+            <span class="brand-logo-wrap">
+              <img class="xmas-brand-hat" src="./assets/christmas/hat.webp" alt="" aria-hidden="true" />
+              <img src="./assets/icon.png" alt="Idle Music Box Logo" />
+            </span>
             <span>Idle Music Box</span>
             <span class="brand-version" id="nav-version">v1.5.0</span>
           </a>
@@ -46,6 +50,17 @@
           </nav>
 
           <div class="nav-actions">
+            <button
+              type="button"
+              id="xmas-toggle"
+              class="xmas-toggle-btn"
+              aria-label="切换圣诞极光特别版"
+              aria-pressed="true"
+              title="圣诞极光特别版"
+            >
+              <span aria-hidden="true">🎄</span>
+              <span class="xmas-toggle-label" data-i18n="nav.xmas">圣诞版</span>
+            </button>
             <div class="lang-toggle" role="group" aria-label="Language">
               <button type="button" class="lang-btn active" data-lang="zh">中</button>
               <button type="button" class="lang-btn" data-lang="en">EN</button>
@@ -62,6 +77,11 @@
               <span>GitHub</span>
             </a>
             <a class="nav-cta" href="#download-actions" data-i18n="nav.download">立即下载</a>
+          </div>
+          <!-- Sleek 1:1 tiled 3D frosted pine garland hanging cleanly under floating navbar -->
+          <div class="xmas-nav-garland" aria-hidden="true">
+            <div class="xmas-nav-garland-strip"></div>
+            <canvas id="web-garland-glow"></canvas>
           </div>
         </header>
       </div>
@@ -109,6 +129,34 @@
             </p>
 
             <div class="stat-strip">
+              <img
+                class="xmas-card-snowbank"
+                src="./assets/christmas/snowbank.webp"
+                alt=""
+                aria-hidden="true"
+              />
+              <div class="xmas-stat-snowman" aria-hidden="true">
+                <span class="xmas-lantern-aura"></span>
+                <img src="./assets/christmas/snowman.webp" alt="" />
+              </div>
+              <div class="xmas-stat-right">
+                <img
+                  class="xmas-stat-ginger"
+                  src="./assets/christmas/gingerbread.webp"
+                  alt=""
+                  aria-hidden="true"
+                />
+                <button
+                  type="button"
+                  id="web-xmas-tree-btn"
+                  class="xmas-stat-tree-btn"
+                  title="点点 3D 北欧圣诞树 · 领取圣诞音乐祝福"
+                  aria-label="点亮圣诞树领取祝福"
+                >
+                  <span class="xmas-tree-aura" aria-hidden="true"></span>
+                  <img src="./assets/christmas/tree.webp" alt="3D 北欧发光圣诞树" />
+                </button>
+              </div>
               <div class="stat-item">
                 <span class="stat-value accent">~10–15 MB</span>
                 <span class="stat-label" data-i18n="stats.ram">潜行模式常驻内存</span>
@@ -955,6 +1003,12 @@
 
             <!-- Closing CTA -->
             <div class="cta-banner reveal">
+              <img
+                class="xmas-card-snowbank"
+                src="./assets/christmas/snowbank.webp"
+                alt=""
+                aria-hidden="true"
+              />
               <h2 data-i18n="cta.title">准备好释放你的后台内存了吗？</h2>
               <p data-i18n="cta.subtitle">
                 完全免费、MIT 开源、无广告无捆绑，几秒钟下载即刻开启极光听歌体验。
@@ -987,6 +1041,9 @@
       </footer>
     </div>
 
+    <div id="xmas-toast" class="xmas-toast" role="status" aria-live="polite"></div>
+
     <script src="./app.js"></script>
+    <script src="./christmas.js"></script>
   </body>
 </html>

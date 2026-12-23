@@ -15,7 +15,6 @@ import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import {
   CoverSantaHat,
-  InteractiveChristmasTree,
   PlayerBarHolidayCharms,
   PlayerBarSnowCap,
 } from "@/components/christmas/PlayerBarHolidayDecor";
@@ -287,8 +286,6 @@ export function PlayerBar() {
             <span className="ml-1 hidden w-20 font-mono text-[11px] text-slate-400 sm:inline">
               {formatTime(displayPos)} / {formatTime(durationSecs)}
             </span>
-
-            {holidayActive && <InteractiveChristmasTree />}
           </div>
         </div>
 

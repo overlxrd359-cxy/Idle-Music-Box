@@ -1,84 +1,141 @@
-import type { CSSProperties } from "react";
+import { useEffect, useRef } from "react";
+import { CHRISTMAS_ASSETS } from "@/components/christmas/christmasAssets";
+import { useAppStore } from "@/stores/useAppStore";
 
-interface FairyBulb {
-  cx: number;
-  cy: number;
-  color: string;
-  glow: string;
-  dur: string;
-  delay: string;
-}
+const GARLAND_ASPECT = 1183 / 217;
+const GARLAND_HEIGHT_PX = 42;
 
-// Refined Nordic Aurora Christmas palette: champagne gold, aurora mint, glacier sky, soft berry crimson
-const BULB_PALETTE: Array<{ color: string; glow: string }> = [
-  { color: "#fde68a", glow: "rgba(253, 230, 138, 0.72)" },
-  { color: "#5eead4", glow: "rgba(94, 234, 212, 0.70)" },
-  { color: "#fb7185", glow: "rgba(251, 113, 133, 0.72)" },
-  { color: "#7dd3fc", glow: "rgba(125, 211, 252, 0.70)" },
-  { color: "#fef3c7", glow: "rgba(254, 243, 199, 0.70)" },
+const GARLAND_BULB_SPOTS: ReadonlyArray<readonly [number, number, string]> = [
+  [0.09, 0.56, "rgba(253, 224, 71, 0.85)"],
+  [0.14, 0.72, "rgba(251, 113, 133, 0.85)"],
+  [0.21, 0.62, "rgba(94, 234, 212, 0.85)"],
+  [0.25, 0.78, "rgba(125, 211, 252, 0.85)"],
+  [0.31, 0.42, "rgba(253, 224, 71, 0.85)"],
+  [0.41, 0.46, "rgba(253, 224, 71, 0.85)"],
+  [0.46, 0.76, "rgba(253, 230, 138, 0.85)"],
+  [0.52, 0.58, "rgba(251, 113, 133, 0.85)"],
+  [0.56, 0.8, "rgba(94, 234, 212, 0.85)"],
+  [0.64, 0.44, "rgba(253, 224, 71, 0.85)"],
+  [0.71, 0.68, "rgba(94, 234, 212, 0.85)"],
+  [0.77, 0.78, "rgba(251, 113, 133, 0.85)"],
+  [0.8, 0.56, "rgba(253, 230, 138, 0.85)"],
+  [0.86, 0.44, "rgba(125, 211, 252, 0.85)"],
+  [0.91, 0.6, "rgba(251, 113, 133, 0.85)"],
 ];
 
-const BULBS: FairyBulb[] = Array.from({ length: 20 }, (_, i) => {
-  const step = 1200 / 20;
-  const cx = Math.round(step * i + step * 0.5);
-  // Subtle scalloped catenary sag repeating every 240 units
-  const local = ((cx % 240) / 240) * Math.PI;
-  const cy = Number((4 + Math.sin(local) * 8.5).toFixed(1));
-  const palette = BULB_PALETTE[i % BULB_PALETTE.length];
-  return {
-    cx,
-    cy,
-    color: palette.color,
-    glow: palette.glow,
-    dur: `${(3.1 + ((i * 7) % 5) * 0.42).toFixed(2)}s`,
-    delay: `${((i * 0.37) % 2.8).toFixed(2)}s`,
-  };
-});
-
 /**
- * Delicate Nordic fairy-light garland hanging along the lower edge of Navbar.
- * Strictly pointer-events-none so it never interferes with drag regions or navigation buttons.
+ * Sleek 1:1 horizontally tiled 3D frosted pine garland hanging under Navbar (`42px`),
+ * paired with a lightweight volumetric twinkling bulb glow overlay that auto-freezes on blur/lite.
  */
 export function TopbarFairyLights() {
+  const isWindowFocused = useAppStore((s) => s.isWindowFocused);
+  const visualMode = useAppStore((s) => s.visualMode);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    let width = 0;
+    let height = GARLAND_HEIGHT_PX;
+
+    const resize = () => {
+      const parent = canvas.parentElement;
+      width = parent ? parent.clientWidth : window.innerWidth;
+      height = parent ? parent.clientHeight : GARLAND_HEIGHT_PX;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const draw = (t: number) => {
+      ctx.clearRect(0, 0, width, height);
+      if (width <= 0 || height <= 0) return;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const tileW = Math.max(120, height * GARLAND_ASPECT);
+      const offsetX = ((width - tileW) / 2) % tileW;
+      const startX = offsetX > 0 ? offsetX - tileW : offsetX;
+      let idx = 0;
+      const glowScale = 1.1;
+
+      for (let tx = startX; tx < width; tx += tileW) {
+        for (let i = 0; i < GARLAND_BULB_SPOTS.length; i++) {
+          const [ux, uy, color] = GARLAND_BULB_SPOTS[i];
+          const x = tx + ux * tileW;
+          if (x < -20 || x > width + 20) continue;
+          const y = uy * height;
+          const pulse = 0.45 + 0.55 * Math.sin(t * (1.8 + (idx % 4) * 0.45) + idx * 1.35);
+          const rad = Math.max(8, height * 0.28 + pulse * height * 0.16) * glowScale;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+          g.addColorStop(0, color);
+          g.addColorStop(0.45, color.replace(/[\d.]+\)$/, "0.24)"));
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.globalAlpha = 0.68 * pulse;
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+          idx++;
+        }
+      }
+      ctx.restore();
+    };
+
+    resize();
+
+    if (!isWindowFocused || document.hidden || visualMode === "lite" || reducedMotion) {
+      draw(0.8);
+      window.addEventListener("resize", resize);
+      return () => window.removeEventListener("resize", resize);
+    }
+
+    let rafId = 0;
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+      draw((now - t0) / 1000);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    window.addEventListener("resize", resize);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+    };
+  }, [isWindowFocused, visualMode]);
+
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 -bottom-[15px] z-20 h-[18px] overflow-hidden"
+      className="pointer-events-none absolute inset-x-0 top-[50px] z-30 overflow-visible"
+      style={{ height: `${GARLAND_HEIGHT_PX}px` }}
     >
-      <svg viewBox="0 0 1200 22" preserveAspectRatio="none" className="h-full w-full" fill="none">
-        {/* Subtle scalloped pine-dark wire */}
-        <path
-          d="M 0 3 Q 120 17 240 3 Q 360 17 480 3 Q 600 17 720 3 Q 840 17 960 3 Q 1080 17 1200 3"
-          stroke="rgba(148, 163, 184, 0.24)"
-          strokeWidth="1.1"
-          strokeLinecap="round"
-        />
-        {BULBS.map((b) => {
-          const style = {
-            "--xmas-dur": b.dur,
-            "--xmas-delay": b.delay,
-          } as CSSProperties;
-          return (
-            <g key={b.cx} className="xmas-bulb" style={style}>
-              {/* Soft outer halo */}
-              <circle cx={b.cx} cy={b.cy + 3.2} r="6.2" fill={b.glow} opacity="0.24" />
-              {/* Tiny socket cap */}
-              <rect
-                x={b.cx - 1.3}
-                y={b.cy - 0.5}
-                width="2.6"
-                height="2.1"
-                rx="0.6"
-                fill="rgba(226, 232, 240, 0.55)"
-              />
-              {/* Warm luminous bulb */}
-              <ellipse cx={b.cx} cy={b.cy + 3.4} rx="2.3" ry="3.1" fill={b.color} />
-              {/* Specular pinpoint */}
-              <circle cx={b.cx - 0.6} cy={b.cy + 2.5} r="0.7" fill="#ffffff" opacity="0.85" />
-            </g>
-          );
-        })}
-      </svg>
+      <div
+        className="h-full w-full drop-shadow-[0_6px_12px_rgba(0,0,0,0.62)]"
+        style={{
+          backgroundImage: `url("${CHRISTMAS_ASSETS.garland}")`,
+          backgroundRepeat: "repeat-x",
+          backgroundPosition: "center top",
+          backgroundSize: "auto 100%",
+        }}
+      />
+      <canvas
+        ref={canvasRef}
+        className="pointer-events-none absolute inset-0 block h-full w-full"
+      />
     </div>
   );
 }
