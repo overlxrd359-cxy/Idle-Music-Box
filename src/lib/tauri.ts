@@ -240,6 +240,8 @@ export interface AppSettingsDto {
   wallpaperDim: number;
   wallpaperBlur: number;
   wallpaperAccent: string | null;
+  holidayDecorMode: string;
+  holidaySnowEnabled: boolean;
   lastSeenVersion: string | null;
   audioOutputDevice: string | null;
   systemMediaControls: boolean;

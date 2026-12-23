@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect } from "react";
 import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
+import { ChristmasSnowCanvas } from "@/components/christmas/ChristmasSnowCanvas";
 import { ListenTogetherModal } from "@/components/ListenTogetherModal";
 import { LyricsStageModal } from "@/components/LyricsStageModal";
 import { Navbar } from "@/components/Navbar";
@@ -60,7 +61,11 @@ export function App() {
   const setWallpaperDim = useAppStore((s) => s.setWallpaperDim);
   const setWallpaperBlur = useAppStore((s) => s.setWallpaperBlur);
   const setWallpaperAccent = useAppStore((s) => s.setWallpaperAccent);
+  const setHolidayDecorMode = useAppStore((s) => s.setHolidayDecorMode);
+  const setHolidaySnowEnabled = useAppStore((s) => s.setHolidaySnowEnabled);
+  const isWindowFocused = useAppStore((s) => s.isWindowFocused);
   const setWindowFocused = useAppStore((s) => s.setWindowFocused);
+  const isLyricsOpen = useAppStore((s) => s.isLyricsOpen);
   const setLyricsOpen = useAppStore((s) => s.setLyricsOpen);
   const setQueueOpen = useAppStore((s) => s.setQueueOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
@@ -134,6 +139,8 @@ export function App() {
           setWallpaperDim(visual.wallpaperDim);
           setWallpaperBlur(visual.wallpaperBlur);
           setWallpaperAccent(visual.wallpaperAccent);
+          setHolidayDecorMode(visual.holidayDecorMode);
+          setHolidaySnowEnabled(visual.holidaySnowEnabled);
 
           if (visual.themePreset === "custom_wallpaper") {
             void wallpaperApi
@@ -185,6 +192,8 @@ export function App() {
     setWallpaperDim,
     setWallpaperBlur,
     setWallpaperAccent,
+    setHolidayDecorMode,
+    setHolidaySnowEnabled,
     openWhatsNew,
     loadAppVersion,
     checkUpdates,
@@ -260,9 +269,10 @@ export function App() {
     <div
       className={`relative flex h-full flex-col overflow-hidden ${
         visualMode === "lite" ? "visual-lite" : ""
-      }`}
+      } ${!isWindowFocused ? "xmas-paused" : ""}`}
     >
       <ThemeBackdrop />
+      {!isLyricsOpen && <ChristmasSnowCanvas variant="global" />}
       <Navbar />
 
       <main className="relative z-10 min-h-0 flex-1 overflow-y-auto px-8 pt-6 md:px-14">

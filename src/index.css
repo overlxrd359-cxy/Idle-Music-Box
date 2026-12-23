@@ -83,3 +83,93 @@
 .coverflow-stage {
   isolation: isolate;
 }
+
+/* ---------- v1.5.0 Nordic Aurora Christmas micro-animations (GPU-composited, auto-paused on blur/lite) ---------- */
+@keyframes xmas-twinkle {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes xmas-tree-bounce {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  28% {
+    transform: scale(1.16, 0.92) rotate(-4deg);
+  }
+  58% {
+    transform: scale(0.95, 1.1) rotate(3deg);
+  }
+  80% {
+    transform: scale(1.04) rotate(-1deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes xmas-sparkle-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.5);
+  }
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, -18px)) scale(1.15);
+  }
+}
+
+@keyframes xmas-gentle-sway {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+.xmas-bulb {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: xmas-twinkle var(--xmas-dur, 3.6s) ease-in-out var(--xmas-delay, 0s) infinite;
+}
+
+.xmas-tree-pop {
+  animation: xmas-tree-bounce 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xmas-sparkle-dot {
+  animation: xmas-sparkle-burst 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.xmas-sway {
+  transform-origin: top right;
+  animation: xmas-gentle-sway 5.4s ease-in-out infinite;
+}
+
+.xmas-paused .xmas-bulb,
+.xmas-paused .xmas-sway,
+.visual-lite .xmas-bulb,
+.visual-lite .xmas-sway {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb,
+  .xmas-sway,
+  .xmas-tree-pop,
+  .xmas-sparkle-dot {
+    animation: none !important;
+  }
+}

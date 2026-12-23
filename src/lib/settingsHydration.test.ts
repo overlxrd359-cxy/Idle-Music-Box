@@ -15,6 +15,8 @@ describe("settingsHydration", () => {
       wallpaperDim: 0.65,
       wallpaperBlur: 12,
       wallpaperAccent: "#38bdf8",
+      holidayDecorMode: "always",
+      holidaySnowEnabled: false,
     });
 
     expect(normalized.visualMode).toBe("balanced");
@@ -24,6 +26,8 @@ describe("settingsHydration", () => {
     expect(normalized.wallpaperDim).toBe(0.65);
     expect(normalized.wallpaperBlur).toBe(12);
     expect(normalized.wallpaperAccent).toBe("#38bdf8");
+    expect(normalized.holidayDecorMode).toBe("always");
+    expect(normalized.holidaySnowEnabled).toBe(false);
     expect(normalized.shortcuts.playPause).toBe(DEFAULT_APP_SETTINGS.shortcuts.playPause);
   });
 
@@ -32,6 +36,7 @@ describe("settingsHydration", () => {
       visualMode: "bogus_mode" as never,
       themePreset: "unknown_theme" as never,
       audioQuality: "ultra_fake" as never,
+      holidayDecorMode: "invalid_holiday" as never,
       wallpaperDim: 99,
       wallpaperBlur: -5,
     });
@@ -40,6 +45,8 @@ describe("settingsHydration", () => {
     expect(visual.visualMode).toBe("full");
     expect(visual.themePreset).toBe("aurora");
     expect(visual.audioQuality).toBe("exhigh");
+    expect(visual.holidayDecorMode).toBe("auto");
+    expect(visual.holidaySnowEnabled).toBe(true);
     expect(visual.wallpaperDim).toBe(0.85);
     expect(visual.wallpaperBlur).toBe(0);
   });

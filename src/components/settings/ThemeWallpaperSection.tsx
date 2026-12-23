@@ -1,6 +1,6 @@
-import { Image as ImageIcon, Palette, Trash2, Upload } from "lucide-react";
+import { Image as ImageIcon, Palette, Snowflake, Trash2, TreePine, Upload } from "lucide-react";
 import type { WallpaperInfoDto } from "@/lib/tauri";
-import type { ThemePreset, VisualMode } from "@/types/music";
+import type { HolidayDecorMode, ThemePreset, VisualMode } from "@/types/music";
 
 const THEME_PRESETS: Array<{
   key: ThemePreset;
@@ -51,10 +51,14 @@ interface ThemeWallpaperSectionProps {
   wallpaperDim: number;
   wallpaperBlur: number;
   wallpaperAccent: string | null;
+  holidayDecorMode: HolidayDecorMode;
+  holidaySnowEnabled: boolean;
   importingWp: boolean;
   onSelectTheme: (preset: ThemePreset) => void;
   onSelectVisualMode: (mode: VisualMode) => void;
   onToggleAudioReactive: (enabled: boolean) => void;
+  onSelectHolidayMode: (mode: HolidayDecorMode) => void;
+  onToggleHolidaySnow: (enabled: boolean) => void;
   onPickWallpaper: () => void;
   onClearWallpaper: () => void;
   onChangeDim: (dim: number) => void;
@@ -73,10 +77,14 @@ export function ThemeWallpaperSection({
   wallpaperDim,
   wallpaperBlur,
   wallpaperAccent,
+  holidayDecorMode,
+  holidaySnowEnabled,
   importingWp,
   onSelectTheme,
   onSelectVisualMode,
   onToggleAudioReactive,
+  onSelectHolidayMode,
+  onToggleHolidaySnow,
   onPickWallpaper,
   onClearWallpaper,
   onChangeDim,
@@ -283,6 +291,67 @@ export function ThemeWallpaperSection({
           </div>
         </div>
       )}
+
+      {/* v1.5.0 Nordic Aurora Christmas Edition Controls */}
+      <div className="space-y-3 rounded-2xl border border-emerald-400/18 bg-gradient-to-br from-emerald-950/30 via-slate-900/40 to-amber-950/20 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <TreePine className="h-4 w-4 text-emerald-300" />
+            <div>
+              <p className="text-xs font-bold text-white">圣诞极光限定装扮（北欧主题）</p>
+              <p className="text-[11px] text-white/50">
+                顶栏极光彩灯、底栏积雪、可点击圣诞树彩蛋与雪人/姜饼人挂饰 · 潜行零开销
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200 ring-1 ring-amber-300/25">
+            v1.5.0 限定
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              { key: "auto", label: "自动应季", desc: "12.20 – 1.3 点亮" },
+              { key: "always", label: "常驻开启", desc: "随时重温冬日雪夜" },
+              { key: "off", label: "关闭装扮", desc: "恢复纯净默认界面" },
+            ] as const
+          ).map((item) => (
+            <button
+              type="button"
+              key={item.key}
+              onClick={() => onSelectHolidayMode(item.key)}
+              className={`cursor-pointer rounded-xl p-2.5 text-left transition ${
+                holidayDecorMode === item.key
+                  ? "bg-emerald-500/20 ring-1 ring-emerald-300/55"
+                  : "bg-white/5 hover:bg-white/10"
+              }`}
+            >
+              <p className="text-xs font-bold text-white">{item.label}</p>
+              <p className="mt-0.5 text-[10px] text-white/45">{item.desc}</p>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between rounded-xl bg-white/5 px-3.5 py-2.5">
+          <div className="flex items-center gap-2">
+            <Snowflake className="h-3.5 w-3.5 text-sky-300" />
+            <div>
+              <p className="text-xs font-semibold text-white">两层景深飘雪特效（含歌词舞台慢雪）</p>
+              <p className="text-[11px] text-white/45">
+                ≤54 粒子轻量渲染，窗口失焦或极简省电模式自动 0fps 冻结
+              </p>
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={holidaySnowEnabled}
+            disabled={holidayDecorMode === "off"}
+            onChange={(e) => onToggleHolidaySnow(e.target.checked)}
+            className="h-4 w-4 cursor-pointer accent-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+          />
+        </div>
+      </div>
     </section>
   );
 }

@@ -40,6 +40,10 @@ fn default_wallpaper_blur() -> f32 {
     8.0
 }
 
+fn default_holiday_decor_mode() -> String {
+    "auto".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -69,6 +73,12 @@ pub struct AppSettings {
     /// Accent color extracted from wallpaper or chosen manually (`#rrggbb`).
     #[serde(default)]
     pub wallpaper_accent: Option<String>,
+    /// Seasonal holiday decoration mode (`auto` [Dec 20–Jan 3] | `always` | `off`).
+    #[serde(default = "default_holiday_decor_mode")]
+    pub holiday_decor_mode: String,
+    /// Independent toggle for holiday snowfall Canvas particles (0fps when unfocused/lite).
+    #[serde(default = "default_true")]
+    pub holiday_snow_enabled: bool,
     /// Last application version acknowledged by the user in the What's New dialog (local only).
     #[serde(default)]
     pub last_seen_version: Option<String>,
@@ -115,6 +125,8 @@ impl Default for AppSettings {
             wallpaper_dim: default_wallpaper_dim(),
             wallpaper_blur: default_wallpaper_blur(),
             wallpaper_accent: None,
+            holiday_decor_mode: default_holiday_decor_mode(),
+            holiday_snow_enabled: true,
             last_seen_version: None,
             audio_output_device: None,
             system_media_controls: true,
@@ -481,6 +493,21 @@ mod tests {
         let s = AppSettings::default();
         assert!(!s.aurora_audio_reactive);
         assert!(!s.auto_check_updates);
+        assert_eq!(s.holiday_decor_mode, "auto");
+        assert!(s.holiday_snow_enabled);
+    }
+
+    #[test]
+    fn legacy_settings_json_without_holiday_fields_deserializes_with_defaults() {
+        let legacy = r#"{
+            "autoStealthOnGame": true,
+            "detectFullscreen": true,
+            "gameProcesses": ["cs2.exe"],
+            "defaultCrossfadeSecs": 3.0
+        }"#;
+        let parsed: AppSettings = serde_json::from_str(legacy).expect("valid legacy settings");
+        assert_eq!(parsed.holiday_decor_mode, "auto");
+        assert!(parsed.holiday_snow_enabled);
     }
 
     #[test]

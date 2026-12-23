@@ -5,6 +5,7 @@ import type {
   AppRoute,
   AudioQualityLevel,
   AuroraPalette,
+  HolidayDecorMode,
   MusicTrack,
   ThemePreset,
   VisualMode,
@@ -95,6 +96,10 @@ interface AppStore {
   setWallpaperBlur: (blur: number) => void;
   wallpaperAccent: string | null;
   setWallpaperAccent: (accent: string | null) => void;
+  holidayDecorMode: HolidayDecorMode;
+  setHolidayDecorMode: (mode: HolidayDecorMode) => void;
+  holidaySnowEnabled: boolean;
+  setHolidaySnowEnabled: (enabled: boolean) => void;
   isWindowFocused: boolean;
   setWindowFocused: (focused: boolean) => void;
   activeAurora: AuroraPalette;
@@ -201,6 +206,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ wallpaperBlur: Math.min(28, Math.max(0, wallpaperBlur)) }),
   wallpaperAccent: null,
   setWallpaperAccent: (wallpaperAccent) => set({ wallpaperAccent }),
+  holidayDecorMode: "auto",
+  setHolidayDecorMode: (holidayDecorMode) => set({ holidayDecorMode }),
+  holidaySnowEnabled: true,
+  setHolidaySnowEnabled: (holidaySnowEnabled) => set({ holidaySnowEnabled }),
   isWindowFocused: true,
   setWindowFocused: (isWindowFocused) => set({ isWindowFocused }),
   activeAurora: DEFAULT_AURORA,

@@ -22,6 +22,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { ChristmasSnowCanvas } from "@/components/christmas/ChristmasSnowCanvas";
+import { CoverSantaHat } from "@/components/christmas/PlayerBarHolidayDecor";
 import {
   CrossfadeControlPopover,
   PlayModeButton,
@@ -30,6 +32,7 @@ import {
 } from "@/components/PlaybackControlPopovers";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { findActiveLyricIndex, formatTime } from "@/lib/format";
+import { isHolidayDecorActive } from "@/lib/holiday";
 import { isTauriEnv } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 
@@ -44,6 +47,8 @@ export function LyricsStageModal() {
   const isQueueOpen = useAppStore((s) => s.isQueueOpen);
   const setQueueOpen = useAppStore((s) => s.setQueueOpen);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
+  const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
+  const holidayActive = isHolidayDecorActive(holidayDecorMode);
 
   const {
     currentTrack,
@@ -167,6 +172,7 @@ export function LyricsStageModal() {
   return (
     /* Translucent scrim lets the live WebGL2 Arctic Aurora + shooting stars shine right through! */
     <div className="fixed inset-0 z-40 flex flex-col bg-[#040711]/52 backdrop-blur-md">
+      <ChristmasSnowCanvas variant="lyrics" />
       {/* Top Action Bar — draggable window titlebar matching Navbar on macOS & Windows */}
       <header
         data-tauri-drag-region
@@ -298,6 +304,7 @@ export function LyricsStageModal() {
             </div>
           ) : (
             <div className="relative h-72 w-72 sm:h-84 sm:w-84">
+              {holidayActive && <CoverSantaHat size="lg" />}
               <CoverArt
                 gradient={currentTrack.coverGradient}
                 coverUrl={currentTrack.coverUrl}

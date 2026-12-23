@@ -1,5 +1,7 @@
 export type VisualMode = "full" | "balanced" | "lite";
 
+export type HolidayDecorMode = "auto" | "always" | "off";
+
 export type ThemePreset =
   "aurora" | "vinyl_obsidian" | "album_glow" | "matte_slate" | "custom_wallpaper";
 

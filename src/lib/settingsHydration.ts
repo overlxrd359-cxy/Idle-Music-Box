@@ -1,8 +1,9 @@
 import { DEFAULT_GLOBAL_SHORTCUTS } from "@/lib/shortcuts";
 import type { AppSettingsDto } from "@/lib/tauri";
-import type { AudioQualityLevel, ThemePreset, VisualMode } from "@/types/music";
+import type { AudioQualityLevel, HolidayDecorMode, ThemePreset, VisualMode } from "@/types/music";
 
 export const VALID_VISUAL_MODES: readonly VisualMode[] = ["full", "balanced", "lite"];
+export const VALID_HOLIDAY_MODES: readonly HolidayDecorMode[] = ["auto", "always", "off"];
 export const VALID_THEMES: readonly ThemePreset[] = [
   "aurora",
   "vinyl_obsidian",
@@ -38,6 +39,8 @@ export const DEFAULT_APP_SETTINGS: AppSettingsDto = {
   wallpaperDim: 0.52,
   wallpaperBlur: 8.0,
   wallpaperAccent: null,
+  holidayDecorMode: "auto",
+  holidaySnowEnabled: true,
   lastSeenVersion: null,
   audioOutputDevice: null,
   systemMediaControls: true,
@@ -52,6 +55,8 @@ export interface HydratedVisualSettings {
   wallpaperDim: number;
   wallpaperBlur: number;
   wallpaperAccent: string | null;
+  holidayDecorMode: HolidayDecorMode;
+  holidaySnowEnabled: boolean;
 }
 
 /**
@@ -87,6 +92,17 @@ export function normalizeAppSettings(
       ? Math.min(28, Math.max(0, rawBlur))
       : DEFAULT_APP_SETTINGS.wallpaperBlur;
 
+  const holidayDecorMode: HolidayDecorMode = VALID_HOLIDAY_MODES.includes(
+    cfg?.holidayDecorMode as HolidayDecorMode,
+  )
+    ? (cfg?.holidayDecorMode as HolidayDecorMode)
+    : "auto";
+
+  const holidaySnowEnabled =
+    typeof cfg?.holidaySnowEnabled === "boolean"
+      ? cfg.holidaySnowEnabled
+      : DEFAULT_APP_SETTINGS.holidaySnowEnabled;
+
   return {
     ...DEFAULT_APP_SETTINGS,
     ...(cfg ?? {}),
@@ -97,6 +113,8 @@ export function normalizeAppSettings(
     wallpaperDim,
     wallpaperBlur,
     wallpaperAccent: cfg?.wallpaperAccent ?? null,
+    holidayDecorMode,
+    holidaySnowEnabled,
     shortcuts: {
       ...DEFAULT_GLOBAL_SHORTCUTS,
       ...(cfg?.shortcuts ?? {}),
@@ -114,5 +132,7 @@ export function extractVisualSettings(cfg: AppSettingsDto): HydratedVisualSettin
     wallpaperDim: normalized.wallpaperDim,
     wallpaperBlur: normalized.wallpaperBlur,
     wallpaperAccent: normalized.wallpaperAccent,
+    holidayDecorMode: normalized.holidayDecorMode as HolidayDecorMode,
+    holidaySnowEnabled: normalized.holidaySnowEnabled,
   };
 }

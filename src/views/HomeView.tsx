@@ -3,8 +3,10 @@ import { useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { HolidayCornerAccent } from "@/components/christmas/HolidayCornerAccent";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
+import { isHolidayDecorActive } from "@/lib/holiday";
 import { neteaseApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
@@ -35,6 +37,8 @@ export function HomeView() {
 function NeteaseHomeView() {
   const navigate = useAppStore((s) => s.navigate);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
+  const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
+  const holidayActive = isHolidayDecorActive(holidayDecorMode);
   const showToast = useToastStore((s) => s.showToast);
 
   const ncmUser = useNeteaseStore((s) => s.user);
@@ -71,9 +75,16 @@ function NeteaseHomeView() {
       {/* Section 1: Welcome Greeting + Daily Tracks & Personal FM */}
       <section>
         <div className="mb-5 flex items-baseline justify-between">
-          <h2 className="text-[30px] font-extrabold tracking-tight text-white">
-            {ncmUser ? `Welcome, ${ncmUser.nickname}` : "Welcome"}
-          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-[30px] font-extrabold tracking-tight text-white">
+              {ncmUser ? `Welcome, ${ncmUser.nickname}` : "Welcome"}
+            </h2>
+            {holidayActive && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/14 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-300/30">
+                🎄 圣诞极光限定
+              </span>
+            )}
+          </div>
           {!ncmUser && (
             <div className="flex items-center gap-2">
               <button
@@ -117,6 +128,7 @@ function NeteaseHomeView() {
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-28 mix-blend-luminosity transition duration-500 group-hover:scale-105"
               />
             )}
+            {holidayActive && <HolidayCornerAccent />}
             <div className="z-10">
               <p className="text-[11px] font-semibold tracking-[0.22em] text-teal-300/90 uppercase">
                 DAILY TRACKS
@@ -144,6 +156,7 @@ function NeteaseHomeView() {
 
           {/* Right Hero: Personal FM */}
           <div className="glass-hero relative flex h-48 items-center gap-6 overflow-hidden rounded-2xl p-5">
+            {holidayActive && <HolidayCornerAccent />}
             {activeFmNcm ? (
               <>
                 <div className="h-36 w-36 shrink-0">

@@ -2,8 +2,10 @@ import { AlertTriangle, Compass, FolderPlus, Heart, LogIn, Play, Sparkles } from
 import { useEffect, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { HolidayCornerAccent } from "@/components/christmas/HolidayCornerAccent";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
+import { isHolidayDecorActive } from "@/lib/holiday";
 import { evaluateQqSessionHealth } from "@/lib/qqSession";
 import { qqApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
@@ -20,6 +22,8 @@ const DEFAULT_PALETTE = {
 
 export function QqHomeView() {
   const navigate = useAppStore((s) => s.navigate);
+  const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
+  const holidayActive = isHolidayDecorActive(holidayDecorMode);
   const showToast = useToastStore((s) => s.showToast);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
 
@@ -75,6 +79,11 @@ export function QqHomeView() {
             <span className="rounded-full bg-emerald-500/18 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
               QQ 音乐
             </span>
+            {holidayActive && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/14 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-300/30">
+                🎄 圣诞极光限定
+              </span>
+            )}
           </div>
 
           {!qqSessionUsable && (
@@ -142,6 +151,7 @@ export function QqHomeView() {
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-26 mix-blend-luminosity transition duration-500 group-hover:scale-105"
               />
             )}
+            {holidayActive && <HolidayCornerAccent />}
             <div className="z-10">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.22em] text-emerald-300/90 uppercase">
                 <Heart className="h-3 w-3 fill-emerald-300" />
@@ -204,6 +214,7 @@ export function QqHomeView() {
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-26 mix-blend-luminosity transition duration-500 group-hover:scale-105"
               />
             )}
+            {holidayActive && <HolidayCornerAccent />}
             <div className="z-10 min-w-0 pr-4">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.22em] text-sky-300/90 uppercase">
                 <Compass className="h-3 w-3" />

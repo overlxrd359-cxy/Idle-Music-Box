@@ -1,12 +1,27 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Copy, Ghost, Headphones, Minus, Search, Settings, Square, User, X } from "lucide-react";
+import {
+  Copy,
+  Ghost,
+  Headphones,
+  Minus,
+  Search,
+  Settings,
+  Square,
+  TreePine,
+  User,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { TopbarFairyLights } from "@/components/christmas/TopbarFairyLights";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
-import { isTauriEnv } from "@/lib/tauri";
+import { parseAppError } from "@/lib/errors";
+import { isHolidayDecorActive, toggleHolidayDecorMode } from "@/lib/holiday";
+import { isTauriEnv, settingsApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useListenTogetherStore } from "@/stores/useListenTogetherStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
 import { useQqStore } from "@/stores/useQqStore";
+import { useToastStore } from "@/stores/useToastStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 
 function detectIsMac(): boolean {
@@ -52,6 +67,11 @@ export function Navbar() {
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const activeProvider = useAppStore((s) => s.activeProvider);
   const setActiveProvider = useAppStore((s) => s.setActiveProvider);
+  const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
+  const setHolidayDecorMode = useAppStore((s) => s.setHolidayDecorMode);
+  const showToast = useToastStore((s) => s.showToast);
+
+  const holidayActive = isHolidayDecorActive(holidayDecorMode);
 
   const user = useNeteaseStore((s) => s.user);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
@@ -125,6 +145,25 @@ export function Navbar() {
     void getCurrentWindow().toggleMaximize();
   };
 
+  const handleToggleHolidayDecor = () => {
+    const nextMode = toggleHolidayDecorMode(holidayDecorMode);
+    setHolidayDecorMode(nextMode);
+    showToast(
+      nextMode === "off"
+        ? "已暂关闭圣诞极光装扮（可随时点此或前往设置重开）"
+        : "🎄 已开启北欧极光圣诞限定装扮",
+      "info",
+      2600,
+    );
+    if (!inTauri) return;
+    void settingsApi
+      .getSettings()
+      .then((cfg) => settingsApi.saveSettings({ ...cfg, holidayDecorMode: nextMode }))
+      .catch((err) => {
+        console.warn("Failed to persist holidayDecorMode:", parseAppError(err).message);
+      });
+  };
+
   return (
     <header
       data-tauri-drag-region
@@ -133,6 +172,7 @@ export function Navbar() {
         inTauri && isMac ? "pl-[84px] pr-6" : showWinControls ? "pl-6 pr-2.5" : "px-8 md:px-14"
       }`}
     >
+      {holidayActive && <TopbarFairyLights />}
       {/* Left: Main 4-Tab Navigation (Back/Forward moved to main content area) */}
       <nav className="flex shrink-0 items-center gap-1">
         {navItems.map((item) => {
@@ -238,6 +278,29 @@ export function Navbar() {
             </div>
           </div>
         )}
+
+        {/* Compact Holiday Christmas Quick Toggle */}
+        <div className="group relative">
+          <button
+            type="button"
+            onClick={handleToggleHolidayDecor}
+            aria-label="切换圣诞极光装扮"
+            aria-pressed={holidayActive}
+            className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition ${
+              holidayActive
+                ? "bg-emerald-400/14 text-emerald-300 ring-1 ring-amber-300/35 hover:bg-emerald-400/24"
+                : "text-white/55 hover:bg-white/10 hover:text-emerald-200"
+            }`}
+          >
+            <TreePine className="h-4 w-4" />
+            {holidayActive && (
+              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(253,230,138,0.95)]" />
+            )}
+          </button>
+          <div className="pointer-events-none absolute top-full left-1/2 z-40 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/12 bg-slate-950/92 px-2.5 py-1 text-[11px] font-medium text-white/95 opacity-0 shadow-xl backdrop-blur-md transition duration-150 group-hover:opacity-100">
+            {holidayActive ? "圣诞极光装扮：开启" : "开启圣诞极光装扮"}
+          </div>
+        </div>
 
         {/* Compact Stealth Icon with refined hover popover */}
         <div className="group relative">

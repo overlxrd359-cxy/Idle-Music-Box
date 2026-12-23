@@ -61,6 +61,10 @@ export function SettingsModal() {
   const setWallpaperBlur = useAppStore((s) => s.setWallpaperBlur);
   const wallpaperAccent = useAppStore((s) => s.wallpaperAccent);
   const setWallpaperAccent = useAppStore((s) => s.setWallpaperAccent);
+  const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
+  const setHolidayDecorMode = useAppStore((s) => s.setHolidayDecorMode);
+  const holidaySnowEnabled = useAppStore((s) => s.holidaySnowEnabled);
+  const setHolidaySnowEnabled = useAppStore((s) => s.setHolidaySnowEnabled);
 
   const scrobble = usePlayerStore((s) => s.snapshot.scrobbleStatus);
   const stealthCount = usePlayerStore((s) => s.snapshot.stealthCount);
@@ -94,6 +98,8 @@ export function SettingsModal() {
         setWallpaperDim(visual.wallpaperDim);
         setWallpaperBlur(visual.wallpaperBlur);
         setWallpaperAccent(visual.wallpaperAccent);
+        setHolidayDecorMode(visual.holidayDecorMode);
+        setHolidaySnowEnabled(visual.holidaySnowEnabled);
       }),
       settingsApi.getPlatformInfo().then(setPlatform),
       settingsApi.getCacheStats().then(setCache),
@@ -114,6 +120,8 @@ export function SettingsModal() {
     setWallpaperDim,
     setWallpaperBlur,
     setWallpaperAccent,
+    setHolidayDecorMode,
+    setHolidaySnowEnabled,
     setWallpaperDataUrl,
     showToast,
   ]);
@@ -284,6 +292,8 @@ export function SettingsModal() {
             wallpaperDim={wallpaperDim}
             wallpaperBlur={wallpaperBlur}
             wallpaperAccent={wallpaperAccent}
+            holidayDecorMode={holidayDecorMode}
+            holidaySnowEnabled={holidaySnowEnabled}
             importingWp={importingWp}
             onSelectTheme={handleSelectTheme}
             onSelectVisualMode={(mode) => {
@@ -293,6 +303,14 @@ export function SettingsModal() {
             onToggleAudioReactive={(enabled) => {
               setAuroraAudioReactive(enabled);
               void persist({ ...settings, auroraAudioReactive: enabled });
+            }}
+            onSelectHolidayMode={(mode) => {
+              setHolidayDecorMode(mode);
+              void persist({ ...settings, holidayDecorMode: mode });
+            }}
+            onToggleHolidaySnow={(enabled) => {
+              setHolidaySnowEnabled(enabled);
+              void persist({ ...settings, holidaySnowEnabled: enabled });
             }}
             onPickWallpaper={() => void handlePickWallpaper()}
             onClearWallpaper={() => void handleClearWallpaper()}

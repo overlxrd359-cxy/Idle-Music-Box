@@ -14,6 +14,12 @@ import { useEffect, useRef, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import {
+  CoverSantaHat,
+  InteractiveChristmasTree,
+  PlayerBarHolidayCharms,
+  PlayerBarSnowCap,
+} from "@/components/christmas/PlayerBarHolidayDecor";
+import {
   CrossfadeControlPopover,
   PlayModeButton,
   SleepTimerPopover,
@@ -22,6 +28,7 @@ import {
 import { SourceBadge } from "@/components/SourceBadge";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { formatTime } from "@/lib/format";
+import { isHolidayDecorActive } from "@/lib/holiday";
 import { useAppStore } from "@/stores/useAppStore";
 
 export function PlayerBar() {
@@ -29,6 +36,8 @@ export function PlayerBar() {
   const isQueueOpen = useAppStore((s) => s.isQueueOpen);
   const setQueueOpen = useAppStore((s) => s.setQueueOpen);
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
+  const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
+  const holidayActive = isHolidayDecorActive(holidayDecorMode);
 
   const {
     currentTrack,
@@ -93,6 +102,8 @@ export function PlayerBar() {
 
   return (
     <footer className="glass-player relative z-30 shrink-0">
+      {holidayActive && <PlayerBarSnowCap />}
+      {holidayActive && <PlayerBarHolidayCharms />}
       {/* Top Edge Precision Seekbar (YesPlayMusic signature full-width thin progress bar) */}
       <div
         className="group relative -mt-1 flex h-2.5 w-full cursor-pointer items-center"
@@ -151,22 +162,25 @@ export function PlayerBar() {
         {/* Left: Cover + Track Info + Like + Add to Playlist */}
         <div className="flex w-[32%] min-w-0 items-center gap-3.5">
           {currentTrack && (
-            <button
-              onClick={() => setLyricsOpen(true)}
-              className="group relative h-12 w-12 shrink-0 cursor-pointer overflow-hidden rounded-xl shadow-lg shadow-black/40 transition hover:scale-105"
-              title="展开沉浸歌词舞台"
-            >
-              <CoverArt
-                gradient={currentTrack.coverGradient}
-                coverUrl={currentTrack.coverUrl}
-                title={currentTrack.title}
-                size="xs"
-                className="h-full w-full"
-              />
-              <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition group-hover:opacity-100">
-                <ChevronUp className="h-5 w-5 text-white" />
-              </div>
-            </button>
+            <div className="relative shrink-0">
+              {holidayActive && <CoverSantaHat size="sm" />}
+              <button
+                onClick={() => setLyricsOpen(true)}
+                className="group relative h-12 w-12 cursor-pointer overflow-hidden rounded-xl shadow-lg shadow-black/40 transition hover:scale-105"
+                title="展开沉浸歌词舞台"
+              >
+                <CoverArt
+                  gradient={currentTrack.coverGradient}
+                  coverUrl={currentTrack.coverUrl}
+                  title={currentTrack.title}
+                  size="xs"
+                  className="h-full w-full"
+                />
+                <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition group-hover:opacity-100">
+                  <ChevronUp className="h-5 w-5 text-white" />
+                </div>
+              </button>
+            </div>
           )}
 
           <div className="min-w-0 flex-1">
@@ -273,6 +287,8 @@ export function PlayerBar() {
             <span className="ml-1 hidden w-20 font-mono text-[11px] text-slate-400 sm:inline">
               {formatTime(displayPos)} / {formatTime(durationSecs)}
             </span>
+
+            {holidayActive && <InteractiveChristmasTree />}
           </div>
         </div>
 
