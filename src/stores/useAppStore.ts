@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { NeteaseTrackDto } from "@/lib/tauri";
+import type { NeteaseTrackDto, QqTrackDto } from "@/lib/tauri";
 import type {
   ActiveProvider,
   AppRoute,
@@ -36,14 +36,24 @@ function writeStoredProvider(provider: ActiveProvider) {
   }
 }
 
-export interface TrackContextMenuState {
-  x: number;
-  y: number;
-  track: NeteaseTrackDto;
-  queue?: NeteaseTrackDto[];
-  index?: number;
-  sourceId?: number | null;
-}
+export type TrackContextMenuState =
+  | {
+      provider?: "netease";
+      x: number;
+      y: number;
+      track: NeteaseTrackDto;
+      queue?: NeteaseTrackDto[];
+      index?: number;
+      sourceId?: number | null;
+    }
+  | {
+      provider: "qq";
+      x: number;
+      y: number;
+      track: QqTrackDto;
+      queue?: QqTrackDto[];
+      index?: number;
+    };
 
 const DEFAULT_AURORA: AuroraPalette = {
   primary: "#6366f1",
@@ -109,7 +119,6 @@ interface AppStore {
 
 const VISUAL_ORDER: VisualMode[] = ["full", "balanced", "lite"];
 const INITIAL_PROVIDER = readStoredProvider();
-const NETEASE_ONLY_ROUTES = new Set<AppRoute["name"]>(["daily", "artist"]);
 
 export const useAppStore = create<AppStore>((set, get) => ({
   activeProvider: INITIAL_PROVIDER.provider,
@@ -121,7 +130,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set((s) => {
       const curRoute = s.history[s.historyIndex];
       const shouldRedirectHome =
-        provider === "qq" && curRoute && NETEASE_ONLY_ROUTES.has(curRoute.name);
+        (provider === "qq" &&
+          curRoute &&
+          (curRoute.name === "daily" ||
+            (curRoute.name === "artist" && Boolean(curRoute.artistId) && !curRoute.qqSingerMid))) ||
+        (provider === "netease" &&
+          curRoute &&
+          curRoute.name === "artist" &&
+          Boolean(curRoute.qqSingerMid) &&
+          !curRoute.artistId);
       if (!shouldRedirectHome) {
         return {
           activeProvider: provider,

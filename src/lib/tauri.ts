@@ -116,6 +116,13 @@ export interface QqUser {
   nickname: string;
   avatarUrl: string;
   expiresAtMs: number | null;
+  loginType: "qq" | "wechat" | string;
+  isExpired: boolean;
+}
+
+export interface QqArtistBriefDto {
+  singerMid: string;
+  name: string;
 }
 
 export interface QqQrInit {
@@ -135,6 +142,7 @@ export interface QqTrackDto {
   mediaMid: string;
   title: string;
   artist: string;
+  singers?: QqArtistBriefDto[];
   album: string;
   albumMid: string;
   coverUrl: string;
@@ -162,6 +170,7 @@ export interface QqAlbumCardDto {
   albumMid: string;
   name: string;
   artist: string;
+  singerMid?: string;
   coverUrl: string;
   publishDate: string;
   songCount: number;
@@ -173,8 +182,29 @@ export interface QqAlbumDetailDto {
   tracks: QqTrackDto[];
 }
 
+export interface QqArtistCardDto {
+  singerMid: string;
+  name: string;
+  avatarUrl: string;
+  songCount: number;
+  albumCount: number;
+}
+
+export interface QqArtistDetailDto {
+  singerMid: string;
+  name: string;
+  avatarUrl: string;
+  briefDesc: string;
+  songCount: number;
+  albumCount: number;
+  hotSongs: QqTrackDto[];
+  albums: QqAlbumCardDto[];
+}
+
 export interface QqSearchAllDto {
   songs: QqTrackDto[];
+  artists: QqArtistCardDto[];
+  albums: QqAlbumCardDto[];
   playlists: QqPlaylistDto[];
 }
 
@@ -358,6 +388,8 @@ export const neteaseApi = {
 export const qqApi = {
   initQrLogin: () => invoke<QqQrInit>("qq_qr_init"),
   checkQrStatus: (qrKey: string) => invoke<QqQrCheckStatus>("qq_qr_check", { qrKey }),
+  initWxQrLogin: () => invoke<QqQrInit>("qq_wx_qr_init"),
+  checkWxQrStatus: (qrKey: string) => invoke<QqQrCheckStatus>("qq_wx_qr_check", { qrKey }),
   getAccount: () => invoke<QqUser | null>("qq_account"),
   logout: () => invoke<void>("qq_logout"),
   getUserPlaylists: () => invoke<QqPlaylistDto[]>("qq_user_playlists"),
@@ -370,6 +402,8 @@ export const qqApi = {
     invoke<QqPlaylistDetailDto>("qq_playlist_detail", { dissid }),
   getSubscribedAlbums: () => invoke<QqAlbumCardDto[]>("qq_subscribed_albums"),
   getAlbumDetail: (albumMid: string) => invoke<QqAlbumDetailDto>("qq_album_detail", { albumMid }),
+  getArtistDetail: (singerMid: string) =>
+    invoke<QqArtistDetailDto>("qq_artist_detail", { singerMid }),
   searchAll: (keywords: string, limit = 25) =>
     invoke<QqSearchAllDto>("qq_search_all", { keywords, limit }),
   getLyric: (songId: number, songMid: string, title: string) =>

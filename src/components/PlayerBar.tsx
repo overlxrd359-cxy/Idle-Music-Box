@@ -199,6 +199,7 @@ export function PlayerBar() {
                 <ArtistLinks
                   artistText={currentTrack.artist}
                   artists={currentTrack.artists}
+                  qqSingers={currentTrack.qqSingers}
                   className="text-xs text-slate-400"
                 />
               ) : (

@@ -16,22 +16,27 @@ use crate::storage::audio_cache::{ensure_cached_audio_namespaced, sanitize_quali
 use crate::storage::session::{self as session_store, SessionLoadOutcome};
 
 use super::models::{
-    QqAudioResolved, QqPlaylist, QqPlaylistDetail, QqQrCheckStatus, QqQrInit, QqSearchAll, QqTrack,
-    QqUser,
+    QqAudioResolved, QqPlaylist, QqPlaylistDetail, QqQrCheckStatus, QqQrInit, QqTrack, QqUser,
 };
 use super::parser::{
     json_to_i64, parse_playlist_base_read, parse_profile_playlists, parse_qq_lyric_response,
     parse_qq_search_playlist, parse_qq_track, vkey_quality_candidates,
 };
 use super::sign::{hash33, zzc_sign};
+use super::wx_login::{PendingWxQr, LOGIN_TYPE_WECHAT};
 
-const QQ_SESSION_ENC_FILE: &str = "qq_session.enc";
+pub(crate) const QQ_SESSION_ENC_FILE: &str = "qq_session.enc";
 pub(crate) const QQ_UA: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const QQ_REFERER: &str = "https://y.qq.com/";
 const QQ_APPID: &str = "716027609";
 const QQ_DAID: &str = "383";
 const QQ_3RD_AID: &str = "100497308";
+const LOGIN_TYPE_QQ: u8 = 2;
+
+fn default_qq_login_type() -> u8 {
+    LOGIN_TYPE_QQ
+}
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub(crate) struct QqPersistedSession {
@@ -41,6 +46,10 @@ pub(crate) struct QqPersistedSession {
     pub(crate) nickname: String,
     pub(crate) avatar_url: String,
     pub(crate) expires_at_ms: Option<u64>,
+    #[serde(default = "default_qq_login_type")]
+    pub(crate) login_type: u8,
+    #[serde(default)]
+    pub(crate) wx_openid: String,
 }
 
 struct PendingQr {
@@ -53,8 +62,9 @@ struct PendingQr {
 pub struct QqClient {
     pub(crate) http: Client,
     no_redirect: Client,
-    session: Mutex<Option<QqPersistedSession>>,
+    pub(crate) session: Mutex<Option<QqPersistedSession>>,
     pending_qr: Mutex<Option<PendingQr>>,
+    pub(crate) pending_wx_qr: Mutex<Option<PendingWxQr>>,
     preferred_quality: Mutex<String>,
     startup_warnings: Mutex<Vec<String>>,
 }
@@ -94,6 +104,7 @@ impl QqClient {
             no_redirect,
             session: Mutex::new(persisted),
             pending_qr: Mutex::new(None),
+            pending_wx_qr: Mutex::new(None),
             preferred_quality: Mutex::new("exhigh".to_string()),
             startup_warnings: Mutex::new(startup_warnings),
         })
@@ -123,36 +134,80 @@ impl QqClient {
     }
 
     pub fn get_account(&self) -> Option<QqUser> {
-        self.active_session().map(|s| QqUser {
+        let guard = self.session.lock();
+        let s = guard.as_ref()?;
+        let is_expired = s.expires_at_ms.is_some_and(|exp| now_ms() >= exp);
+        let login_type = if s.login_type == LOGIN_TYPE_WECHAT {
+            "wechat".to_string()
+        } else {
+            "qq".to_string()
+        };
+        Some(QqUser {
             music_id: s.music_id,
             nickname: if s.nickname.is_empty() {
-                format!("QQ用户 {}", s.music_id)
+                if s.login_type == LOGIN_TYPE_WECHAT {
+                    "微信音乐用户".to_string()
+                } else {
+                    format!("QQ用户 {}", s.music_id)
+                }
             } else {
-                s.nickname
+                s.nickname.clone()
             },
-            avatar_url: s.avatar_url,
+            avatar_url: s.avatar_url.clone(),
             expires_at_ms: s.expires_at_ms,
+            login_type,
+            is_expired,
         })
     }
 
     pub fn logout(&self) {
         *self.session.lock() = None;
         *self.pending_qr.lock() = None;
+        *self.pending_wx_qr.lock() = None;
         session_store::remove_named_session(QQ_SESSION_ENC_FILE, None);
     }
 
     pub(crate) fn build_session_cookie_header(sess: &QqPersistedSession) -> String {
+        let login_type = if sess.login_type == LOGIN_TYPE_WECHAT {
+            LOGIN_TYPE_WECHAT
+        } else {
+            LOGIN_TYPE_QQ
+        };
         let mut parts = vec![
             format!("uin={}", sess.music_id),
             format!("qqmusic_uin={}", sess.music_id),
             format!("qm_keyst={}", sess.musickey),
             format!("qqmusic_key={}", sess.musickey),
-            "tmeLoginType=2".to_string(),
+            format!("tmeLoginType={login_type}"),
         ];
         if !sess.encrypt_uin.is_empty() {
             parts.push(format!("euin={}", sess.encrypt_uin));
         }
+        if login_type == LOGIN_TYPE_WECHAT {
+            parts.push(format!("wxuin={}", sess.music_id));
+            if !sess.wx_openid.is_empty() {
+                parts.push(format!("wxopenid={}", sess.wx_openid));
+            }
+        }
         parts.join("; ")
+    }
+
+    pub(crate) fn build_session_comm(sess: &QqPersistedSession) -> Value {
+        let login_type = if sess.login_type == LOGIN_TYPE_WECHAT {
+            LOGIN_TYPE_WECHAT
+        } else {
+            LOGIN_TYPE_QQ
+        };
+        let uin = sess.music_id.to_string();
+        json!({
+            "ct": "19",
+            "cv": "1859",
+            "uin": uin,
+            "qq": sess.music_id.to_string(),
+            "authst": sess.musickey,
+            "tmeLoginType": login_type,
+            "tmeAppID": "qqmusic"
+        })
     }
 
     pub(crate) async fn musicu_post(
@@ -420,6 +475,8 @@ impl QqClient {
                 .map(ensure_https)
                 .unwrap_or_default(),
             expires_at_ms,
+            login_type: LOGIN_TYPE_QQ,
+            wx_openid: String::new(),
         };
 
         // Enrich nickname & avatar from profile homepage if login response left them blank
@@ -459,6 +516,8 @@ impl QqClient {
             nickname: persisted.nickname.clone(),
             avatar_url: persisted.avatar_url.clone(),
             expires_at_ms: persisted.expires_at_ms,
+            login_type: "qq".into(),
+            is_expired: false,
         };
         *self.session.lock() = Some(persisted);
         *self.pending_qr.lock() = None;
@@ -470,7 +529,7 @@ impl QqClient {
         })
     }
 
-    async fn fetch_profile_homepage(&self, sess: &QqPersistedSession) -> Result<Value> {
+    pub(crate) async fn fetch_profile_homepage(&self, sess: &QqPersistedSession) -> Result<Value> {
         let user_id_param = if !sess.encrypt_uin.is_empty() {
             sess.encrypt_uin.clone()
         } else {
@@ -502,15 +561,7 @@ impl QqClient {
         let cookie = Self::build_session_cookie_header(&sess);
         let base_read_fut = self.musicu_post(
             json!({
-                "comm": {
-                    "ct": "19",
-                    "cv": "1859",
-                    "uin": sess.music_id.to_string(),
-                    "qq": sess.music_id.to_string(),
-                    "authst": sess.musickey,
-                    "tmeLoginType": 2,
-                    "tmeAppID": "qqmusic"
-                },
+                "comm": Self::build_session_comm(&sess),
                 "req_0": {
                     "module": "music.musicasset.PlaylistBaseRead",
                     "method": "GetPlaylistByUin",
@@ -594,15 +645,7 @@ impl QqClient {
     pub async fn get_playlist_detail(&self, dissid: i64) -> Result<QqPlaylistDetail> {
         let (comm, cookie) = match self.active_session() {
             Some(sess) => (
-                json!({
-                    "ct": "19",
-                    "cv": "1859",
-                    "uin": sess.music_id.to_string(),
-                    "qq": sess.music_id.to_string(),
-                    "authst": sess.musickey,
-                    "tmeLoginType": 2,
-                    "tmeAppID": "qqmusic"
-                }),
+                Self::build_session_comm(&sess),
                 Some(Self::build_session_cookie_header(&sess)),
             ),
             None => (json!({ "ct": "19", "cv": "1859", "uin": "0" }), None),
@@ -685,74 +728,6 @@ impl QqClient {
         })
     }
 
-    pub async fn search_all(&self, keywords: &str, limit: i64) -> Result<QqSearchAll> {
-        let trimmed = keywords.trim();
-        if trimmed.is_empty() {
-            return Ok(QqSearchAll {
-                songs: Vec::new(),
-                playlists: Vec::new(),
-            });
-        }
-
-        let per_page = limit.clamp(5, 40);
-        let songs_fut = self.musicu_post(
-            json!({
-                "comm": { "ct": "19", "cv": "1859", "uin": "0" },
-                "req_0": {
-                    "method": "DoSearchForQQMusicDesktop",
-                    "module": "music.search.SearchCgiService",
-                    "param": {
-                        "grp": 1,
-                        "num_per_page": per_page,
-                        "page_num": 1,
-                        "query": trimmed,
-                        "search_type": 0
-                    }
-                }
-            }),
-            None,
-        );
-        let playlists_fut = self.musicu_post(
-            json!({
-                "comm": { "ct": "19", "cv": "1859", "uin": "0" },
-                "req_0": {
-                    "method": "DoSearchForQQMusicDesktop",
-                    "module": "music.search.SearchCgiService",
-                    "param": {
-                        "grp": 1,
-                        "num_per_page": 12,
-                        "page_num": 1,
-                        "query": trimmed,
-                        "search_type": 3
-                    }
-                }
-            }),
-            None,
-        );
-
-        let (songs_res, playlists_res) = tokio::join!(songs_fut, playlists_fut);
-
-        let songs = songs_res?
-            .pointer("/req_0/data/body/song/list")
-            .and_then(|v| v.as_array())
-            .map(|arr| arr.iter().filter_map(parse_qq_track).collect())
-            .unwrap_or_default();
-
-        let playlists = match playlists_res {
-            Ok(v) => v
-                .pointer("/req_0/data/body/songlist/list")
-                .and_then(|v| v.as_array())
-                .map(|arr| arr.iter().filter_map(parse_qq_search_playlist).collect())
-                .unwrap_or_default(),
-            Err(e) => {
-                log::warn!("QQ playlist search failed while song search succeeded: {e}");
-                Vec::new()
-            }
-        };
-
-        Ok(QqSearchAll { songs, playlists })
-    }
-
     pub async fn get_lyric(
         &self,
         song_id: i64,
@@ -808,16 +783,7 @@ impl QqClient {
 
         let (uin_str, comm, cookie) = match self.active_session() {
             Some(sess) => {
-                let uin = sess.music_id.to_string();
-                let c = json!({
-                    "ct": "19",
-                    "cv": "1859",
-                    "uin": uin,
-                    "qq": sess.music_id.to_string(),
-                    "authst": sess.musickey,
-                    "tmeLoginType": 2,
-                    "tmeAppID": "qqmusic"
-                });
+                let c = Self::build_session_comm(&sess);
                 let ck = Self::build_session_cookie_header(&sess);
                 (sess.music_id.to_string(), c, Some(ck))
             }
@@ -909,16 +875,60 @@ fn join_cookies(jar: &HashMap<String, String>) -> String {
         .join("; ")
 }
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
 }
 
-fn now_millis_u128() -> u128 {
+pub(crate) fn now_millis_u128() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_v140_qq_session_defaults_to_qq_login_type() {
+        let raw = r#"{
+            "music_id": 123456,
+            "musickey": "Q_H_L_sample",
+            "encrypt_uin": "euin123",
+            "nickname": "Tester",
+            "avatar_url": "",
+            "expires_at_ms": 9999999999999
+        }"#;
+        let parsed: QqPersistedSession = serde_json::from_str(raw).unwrap();
+        assert_eq!(parsed.login_type, LOGIN_TYPE_QQ);
+        assert!(parsed.wx_openid.is_empty());
+        let cookie = QqClient::build_session_cookie_header(&parsed);
+        assert!(cookie.contains("tmeLoginType=2"));
+        assert!(!cookie.contains("wxopenid="));
+    }
+
+    #[test]
+    fn wechat_session_builds_wechat_cookie_and_comm_headers() {
+        let sess = QqPersistedSession {
+            music_id: 1_152_921_505_218_342_591,
+            musickey: "W_X_sample".into(),
+            encrypt_uin: "euin_wx".into(),
+            nickname: "WxUser".into(),
+            avatar_url: String::new(),
+            expires_at_ms: Some(9_999_999_999_999),
+            login_type: LOGIN_TYPE_WECHAT,
+            wx_openid: "o_openid_123".into(),
+        };
+        let cookie = QqClient::build_session_cookie_header(&sess);
+        assert!(cookie.contains("tmeLoginType=1"));
+        assert!(cookie.contains("wxopenid=o_openid_123"));
+        assert!(cookie.contains("wxuin=1152921505218342591"));
+        let comm = QqClient::build_session_comm(&sess);
+        assert_eq!(comm["tmeLoginType"], 1);
+        assert_eq!(comm["uin"], "1152921505218342591");
+    }
 }

@@ -26,6 +26,8 @@ const SAMPLE_USER: QqUser = {
   nickname: "QQ测试用户",
   avatarUrl: "https://example.com/avatar.jpg",
   expiresAtMs: Date.now() + 72 * 3600 * 1000,
+  loginType: "qq",
+  isExpired: false,
 };
 
 const SAMPLE_PLAYLIST: QqPlaylistDto = {
@@ -55,6 +57,8 @@ describe("useQqStore", () => {
       loading: false,
       initialized: false,
       preferredLoginTab: "netease",
+      preferredAuthMethod: "qq",
+      lastNotifiedExpiryKey: null,
     });
   });
 
@@ -138,5 +142,26 @@ describe("useQqStore", () => {
     const loaded = await useQqStore.getState().loadLyric(97773, "0039MnYb0qxYhV", "晴天");
     expect(loaded).toHaveLength(1);
     expect(useQqStore.getState().lyricsCache["0039MnYb0qxYhV"]).toHaveLength(1);
+  });
+
+  it("skips playlist network requests when QQ session is expired and notifies once", async () => {
+    const expiredWxUser: QqUser = {
+      ...SAMPLE_USER,
+      loginType: "wechat",
+      isExpired: true,
+      expiresAtMs: Date.now() - 10_000,
+    };
+    mockQqApi.getAccount.mockResolvedValue(expiredWxUser);
+
+    await useQqStore.getState().initQq();
+
+    expect(mockQqApi.getUserPlaylists).not.toHaveBeenCalled();
+    expect(mockQqApi.getSubscribedAlbums).not.toHaveBeenCalled();
+    expect(useQqStore.getState().preferredAuthMethod).toBe("wechat");
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+
+    // Calling notifySessionHealthIfNeeded again for the same expired session should NOT spam
+    useQqStore.getState().notifySessionHealthIfNeeded();
+    expect(useToastStore.getState().toasts).toHaveLength(1);
   });
 });

@@ -24,8 +24,8 @@ use netease::{
     NeteaseTrack, NeteaseUser, QrCheckStatus, QrKeyInfo, ScrobbleStatus,
 };
 use qq::{
-    QqAlbumCard, QqAlbumDetail, QqClient, QqPlaylist, QqPlaylistDetail, QqQrCheckStatus, QqQrInit,
-    QqSearchAll, QqTrack, QqUser,
+    QqAlbumCard, QqAlbumDetail, QqArtistDetail, QqClient, QqPlaylist, QqPlaylistDetail,
+    QqQrCheckStatus, QqQrInit, QqSearchAll, QqTrack, QqUser,
 };
 use shutdown::ShutdownSignal;
 use state::{PlayMode, PlayerController, PlayerSnapshot, SleepTimerMode};
@@ -523,6 +523,19 @@ async fn qq_qr_check(
 }
 
 #[tauri::command]
+async fn qq_wx_qr_init(qq: State<'_, Arc<QqClient>>) -> Result<QqQrInit, AppError> {
+    Ok(qq.init_wx_qr_login().await?)
+}
+
+#[tauri::command]
+async fn qq_wx_qr_check(
+    qr_key: String,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<QqQrCheckStatus, AppError> {
+    Ok(qq.check_wx_qr_status(&qr_key).await?)
+}
+
+#[tauri::command]
 fn qq_account(qq: State<'_, Arc<QqClient>>) -> Option<QqUser> {
     qq.get_account()
 }
@@ -567,6 +580,14 @@ async fn qq_album_detail(
     qq: State<'_, Arc<QqClient>>,
 ) -> Result<QqAlbumDetail, AppError> {
     Ok(qq.get_album_detail(&album_mid).await?)
+}
+
+#[tauri::command]
+async fn qq_artist_detail(
+    singer_mid: String,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<QqArtistDetail, AppError> {
+    Ok(qq.get_artist_detail(&singer_mid).await?)
 }
 
 #[tauri::command]
@@ -792,6 +813,8 @@ pub fn run() {
             netease_scrobble_status,
             qq_qr_init,
             qq_qr_check,
+            qq_wx_qr_init,
+            qq_wx_qr_check,
             qq_account,
             qq_logout,
             qq_user_playlists,
@@ -799,6 +822,7 @@ pub fn run() {
             qq_playlist_detail,
             qq_subscribed_albums,
             qq_album_detail,
+            qq_artist_detail,
             qq_search_all,
             qq_lyric,
             listen_together_state,

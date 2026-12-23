@@ -322,6 +322,7 @@ export function LyricsStageModal() {
                   <ArtistLinks
                     artistText={currentTrack.artist}
                     artists={currentTrack.artists}
+                    qqSingers={currentTrack.qqSingers}
                     className="text-sm font-medium text-white/60"
                   />
                   {currentTrack.album && (

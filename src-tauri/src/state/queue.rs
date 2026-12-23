@@ -61,6 +61,8 @@ mod tests {
             qq_mid: None,
             qq_media_mid: None,
             qq_song_id: None,
+            qq_album_mid: None,
+            qq_singers: vec![],
             is_trial: false,
         }
     }

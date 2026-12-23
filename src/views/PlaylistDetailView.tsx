@@ -201,6 +201,17 @@ export function PlaylistDetailView({
               <li
                 key={tr.songMid}
                 onClick={() => playQqTracks(filtered, idx)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  openContextMenu({
+                    provider: "qq",
+                    x: e.clientX,
+                    y: e.clientY,
+                    track: tr,
+                    queue: filtered,
+                    index: idx,
+                  });
+                }}
                 className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
                   active ? "bg-white/14" : "hover:bg-white/8"
                 }`}
@@ -233,7 +244,13 @@ export function PlaylistDetailView({
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-xs text-white/50">{tr.artist}</p>
+                    <div className="flex">
+                      <ArtistLinks
+                        artistText={tr.artist}
+                        qqSingers={tr.singers}
+                        className="text-xs text-white/50"
+                      />
+                    </div>
                   </div>
                 </div>
 

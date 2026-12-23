@@ -1,10 +1,21 @@
-import { Disc3, FolderPlus, Heart, LayoutGrid, LogIn, Play, Sparkles } from "lucide-react";
-import { useState } from "react";
+import {
+  AlertTriangle,
+  Disc3,
+  FolderPlus,
+  Heart,
+  LayoutGrid,
+  LogIn,
+  Play,
+  Sparkles,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
 import { SourceBadge } from "@/components/SourceBadge";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
+import { evaluateQqSessionHealth } from "@/lib/qqSession";
 import { qqApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
@@ -22,6 +33,7 @@ type QqLibraryTab = "playlists" | "collectedAlbums" | "albums" | "local";
 
 export function QqLibraryView() {
   const navigate = useAppStore((s) => s.navigate);
+  const openContextMenu = useAppStore((s) => s.openContextMenu);
   const showToast = useToastStore((s) => s.showToast);
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
 
@@ -30,6 +42,7 @@ export function QqLibraryView() {
   const qqAlbums = useQqStore((s) => s.subscribedAlbums);
   const qqLikedTracks = useQqStore((s) => s.likedTracks);
   const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
+  const notifySessionHealthIfNeeded = useQqStore((s) => s.notifySessionHealthIfNeeded);
 
   const { rustQueue, playRustIndex, playQqTracks, pickLocalFiles, currentTrack } =
     useUnifiedPlayback();
@@ -37,6 +50,12 @@ export function QqLibraryView() {
   const [tab, setTab] = useState<QqLibraryTab>("playlists");
   const [useCoverflow, setUseCoverflow] = useState(false);
 
+  useEffect(() => {
+    notifySessionHealthIfNeeded();
+  }, [notifySessionHealthIfNeeded]);
+
+  const sessionHealth = evaluateQqSessionHealth(qqUser);
+  const qqSessionUsable = Boolean(qqUser && sessionHealth.status !== "expired");
   const likedPlaylist = qqPlaylists.find((p) => p.isLiked) ?? qqPlaylists[0] ?? null;
 
   const openQqLogin = () => {
@@ -104,13 +123,13 @@ export function QqLibraryView() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {!qqUser && (
+          {!qqSessionUsable && (
             <button
               onClick={openQqLogin}
               className="flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/30"
             >
               <LogIn className="h-4 w-4" />
-              扫码登录 QQ 音乐
+              {sessionHealth.status === "expired" ? "重新扫码续签" : "扫码登录 QQ 音乐"}
             </button>
           )}
           <button
@@ -122,6 +141,22 @@ export function QqLibraryView() {
           </button>
         </div>
       </div>
+
+      {(sessionHealth.status === "expired" || sessionHealth.status === "expiring_soon") && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-500/12 px-4 py-3 text-xs text-amber-100 ring-1 ring-amber-400/30">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+            <span>{sessionHealth.summary}</span>
+          </div>
+          <button
+            type="button"
+            onClick={openQqLogin}
+            className="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
+          >
+            重新扫码登录
+          </button>
+        </div>
+      )}
 
       {/* Top Section: QQ Liked Songs Hero + Quick 2x4 Track Grid */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -198,6 +233,17 @@ export function QqLibraryView() {
                 <div
                   key={track.songMid}
                   onClick={() => playQqTracks(qqLikedTracks, idx)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    openContextMenu({
+                      provider: "qq",
+                      x: e.clientX,
+                      y: e.clientY,
+                      track,
+                      queue: qqLikedTracks,
+                      index: idx,
+                    });
+                  }}
                   className={`group flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition ${
                     active ? "bg-white/14" : "hover:bg-white/8"
                   }`}
@@ -223,7 +269,13 @@ export function QqLibraryView() {
                     >
                       {track.title}
                     </p>
-                    <p className="truncate text-xs text-white/45">{track.artist}</p>
+                    <div className="flex">
+                      <ArtistLinks
+                        artistText={track.artist}
+                        qqSingers={track.singers}
+                        className="text-xs text-white/45"
+                      />
+                    </div>
                   </div>
                   <Heart className="h-3.5 w-3.5 shrink-0 fill-emerald-400 text-emerald-400" />
                 </div>
@@ -420,10 +472,19 @@ export function QqLibraryView() {
                     </button>
                   </div>
                   <p className="mt-3 truncate text-sm font-semibold text-white/95">{al.name}</p>
-                  <p className="mt-0.5 truncate text-xs text-white/45">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (al.singerMid) {
+                        navigate({ name: "artist", qqSingerMid: al.singerMid });
+                      }
+                    }}
+                    className="mt-0.5 block max-w-full cursor-pointer truncate text-xs text-white/45 hover:text-white hover:underline"
+                  >
                     {al.artist}
                     {al.publishDate ? ` · ${al.publishDate.slice(0, 4)}` : ""}
-                  </p>
+                  </button>
                 </div>
               ))}
             </div>

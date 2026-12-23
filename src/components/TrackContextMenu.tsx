@@ -17,7 +17,14 @@ export function TrackContextMenu() {
   const toggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
   const showToast = useToastStore((s) => s.showToast);
 
-  const { playNeteaseTracks, playNextNetease, enqueueNetease } = useUnifiedPlayback();
+  const {
+    playNeteaseTracks,
+    playNextNetease,
+    enqueueNetease,
+    playQqTracks,
+    playNextQq,
+    enqueueQq,
+  } = useUnifiedPlayback();
 
   useEffect(() => {
     if (!menu) return;
@@ -32,13 +39,98 @@ export function TrackContextMenu() {
 
   if (!menu) return null;
 
-  const { track, queue, index, sourceId } = menu;
-  const liked = likedIds.includes(track.id);
-  const primaryArtist = track.artists?.[0];
-
   // Keep menu cleanly inside viewport bounds
   const left = Math.min(menu.x, window.innerWidth - 224);
   const top = Math.min(menu.y, window.innerHeight - 310);
+
+  if (menu.provider === "qq") {
+    const { track, queue, index } = menu;
+    const primarySinger = track.singers?.find((s) => Boolean(s.singerMid));
+
+    return (
+      <div
+        className="glass-panel fixed z-50 w-52 rounded-2xl p-1.5 text-xs text-white/90 shadow-2xl"
+        style={{ left, top }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="border-b border-white/8 px-3 py-2">
+          <p className="truncate font-semibold text-white">{track.title}</p>
+          <p className="truncate text-[11px] text-white/45">{track.artist}</p>
+        </div>
+
+        <div className="mt-1 space-y-0.5">
+          <button
+            onClick={() => {
+              if (queue && index !== undefined) {
+                playQqTracks(queue, index);
+              } else {
+                playQqTracks([track], 0);
+              }
+              openContextMenu(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+          >
+            <Play className="h-3.5 w-3.5 text-emerald-300" />
+            立即播放
+          </button>
+
+          <button
+            onClick={() => {
+              playNextQq(track);
+              showToast(`已将《${track.title}》设为下一首播放`, "success");
+              openContextMenu(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+          >
+            <ListStart className="h-3.5 w-3.5 text-sky-300" />
+            下一首播放
+          </button>
+
+          <button
+            onClick={() => {
+              enqueueQq(track);
+              showToast(`已将《${track.title}》加入队列末尾`, "success");
+              openContextMenu(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+          >
+            <ListEnd className="h-3.5 w-3.5 text-white/70" />
+            加入队尾
+          </button>
+
+          {primarySinger && (
+            <button
+              onClick={() => {
+                navigate({ name: "artist", qqSingerMid: primarySinger.singerMid });
+                openContextMenu(null);
+              }}
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+            >
+              <User className="h-3.5 w-3.5 text-white/70" />
+              <span className="truncate">前往艺人：{primarySinger.name}</span>
+            </button>
+          )}
+
+          {track.albumMid && (
+            <button
+              onClick={() => {
+                navigate({ name: "album", qqAlbumMid: track.albumMid });
+                openContextMenu(null);
+              }}
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+            >
+              <Disc3 className="h-3.5 w-3.5 text-white/70" />
+              前往专辑
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const { track, queue, index, sourceId } = menu;
+  const liked = likedIds.includes(track.id);
+  const primaryArtist = track.artists?.[0];
 
   return (
     <div
@@ -142,7 +234,7 @@ export function TrackContextMenu() {
             className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
           >
             <User className="h-3.5 w-3.5 text-white/70" />
-            前往艺人：{primaryArtist.name}
+            <span className="truncate">前往艺人：{primaryArtist.name}</span>
           </button>
         )}
 

@@ -1,9 +1,10 @@
-import { Compass, FolderPlus, Heart, LogIn, Play, Sparkles } from "lucide-react";
+import { AlertTriangle, Compass, FolderPlus, Heart, LogIn, Play, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
+import { evaluateQqSessionHealth } from "@/lib/qqSession";
 import { qqApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
@@ -28,13 +29,18 @@ export function QqHomeView() {
   const qqFeatured = useQqStore((s) => s.featuredPlaylists);
   const loadFeatured = useQqStore((s) => s.loadFeaturedPlaylists);
   const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
+  const notifySessionHealthIfNeeded = useQqStore((s) => s.notifySessionHealthIfNeeded);
 
   const { playQqTracks, pickLocalFiles } = useUnifiedPlayback();
   const [showCoverflow, setShowCoverflow] = useState(false);
 
   useEffect(() => {
     void loadFeatured();
-  }, [loadFeatured]);
+    notifySessionHealthIfNeeded();
+  }, [loadFeatured, notifySessionHealthIfNeeded]);
+
+  const sessionHealth = evaluateQqSessionHealth(qqUser);
+  const qqSessionUsable = Boolean(qqUser && sessionHealth.status !== "expired");
 
   const likedPlaylist = qqUserPlaylists.find((p) => p.isLiked) ?? qqUserPlaylists[0] ?? null;
   const featuredHero = qqFeatured[0] ?? null;
@@ -71,7 +77,7 @@ export function QqHomeView() {
             </span>
           </div>
 
-          {!qqUser && (
+          {!qqSessionUsable && (
             <div className="flex items-center gap-2">
               <button
                 onClick={() => void pickLocalFiles()}
@@ -85,11 +91,27 @@ export function QqHomeView() {
                 className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/30"
               >
                 <LogIn className="h-3.5 w-3.5" />
-                扫码登录 QQ 音乐
+                {sessionHealth.status === "expired" ? "重新扫码续签" : "扫码登录 QQ 音乐"}
               </button>
             </div>
           )}
         </div>
+
+        {(sessionHealth.status === "expired" || sessionHealth.status === "expiring_soon") && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-500/12 px-4 py-3 text-xs text-amber-100 ring-1 ring-amber-400/30">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+              <span>{sessionHealth.summary}</span>
+            </div>
+            <button
+              type="button"
+              onClick={openQqLogin}
+              className="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
+            >
+              重新扫码登录
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {/* Left Hero: QQ Liked Songs */}

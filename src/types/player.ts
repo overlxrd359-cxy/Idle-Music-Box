@@ -28,6 +28,11 @@ export interface ArtistBriefDto {
   name: string;
 }
 
+export interface QqArtistBriefDto {
+  singerMid: string;
+  name: string;
+}
+
 export interface TrackItem {
   id: string;
   source?: TrackSource;
@@ -47,6 +52,8 @@ export interface TrackItem {
   qqMid?: string | null;
   qqMediaMid?: string | null;
   qqSongId?: number | null;
+  qqAlbumMid?: string | null;
+  qqSingers?: QqArtistBriefDto[];
   isTrial: boolean;
 }
 

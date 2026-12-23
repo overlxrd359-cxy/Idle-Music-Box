@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::audio::metadata::LocalTrackMetadata;
 use crate::netease::{NeteaseArtistBrief, NeteaseTrack, ScrobbleStatus};
-use crate::qq::QqTrack;
+use crate::qq::{QqArtistBrief, QqTrack};
 use crate::state::sleep_timer::SleepTimerMode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +50,10 @@ pub struct TrackItem {
     pub qq_media_mid: Option<String>,
     #[serde(default)]
     pub qq_song_id: Option<i64>,
+    #[serde(default)]
+    pub qq_album_mid: Option<String>,
+    #[serde(default)]
+    pub qq_singers: Vec<QqArtistBrief>,
     pub is_trial: bool,
 }
 
@@ -186,6 +190,8 @@ pub(crate) fn local_metadata_to_track_item(
         qq_mid: None,
         qq_media_mid: None,
         qq_song_id: None,
+        qq_album_mid: None,
+        qq_singers: Vec::new(),
         is_trial: false,
     }
 }
@@ -210,6 +216,8 @@ pub(crate) fn netease_to_track_item(t: NeteaseTrack, source_id: Option<i64>) -> 
         qq_mid: None,
         qq_media_mid: None,
         qq_song_id: None,
+        qq_album_mid: None,
+        qq_singers: Vec::new(),
         is_trial: false,
     }
 }
@@ -234,6 +242,12 @@ pub(crate) fn qq_to_track_item(t: QqTrack) -> TrackItem {
         qq_mid: Some(t.song_mid),
         qq_media_mid: Some(t.media_mid),
         qq_song_id: Some(t.song_id),
+        qq_album_mid: if t.album_mid.is_empty() {
+            None
+        } else {
+            Some(t.album_mid)
+        },
+        qq_singers: t.singers,
         is_trial: false,
     }
 }
@@ -277,6 +291,10 @@ mod tests {
             media_mid: "003Qui1q2u1Zho".into(),
             title: "晴天".into(),
             artist: "周杰伦".into(),
+            singers: vec![QqArtistBrief {
+                singer_mid: "0025NhlN2yWrP4".into(),
+                name: "周杰伦".into(),
+            }],
             album: "叶惠美".into(),
             album_mid: "000MkMni19ClKG".into(),
             cover_url: "https://y.gtimg.cn/music/photo_new/T002R300x300M000000MkMni19ClKG.jpg"

@@ -7,6 +7,9 @@ pub struct QqUser {
     pub nickname: String,
     pub avatar_url: String,
     pub expires_at_ms: Option<u64>,
+    /// "qq" | "wechat"
+    pub login_type: String,
+    pub is_expired: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -25,6 +28,13 @@ pub struct QqQrCheckStatus {
     pub user: Option<QqUser>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QqArtistBrief {
+    pub singer_mid: String,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QqTrack {
@@ -33,6 +43,8 @@ pub struct QqTrack {
     pub media_mid: String,
     pub title: String,
     pub artist: String,
+    #[serde(default)]
+    pub singers: Vec<QqArtistBrief>,
     pub album: String,
     pub album_mid: String,
     pub cover_url: String,
@@ -66,6 +78,8 @@ pub struct QqAlbumCard {
     pub album_mid: String,
     pub name: String,
     pub artist: String,
+    #[serde(default)]
+    pub singer_mid: String,
     pub cover_url: String,
     pub publish_date: String,
     pub song_count: i64,
@@ -81,8 +95,33 @@ pub struct QqAlbumDetail {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct QqArtistCard {
+    pub singer_mid: String,
+    pub name: String,
+    pub avatar_url: String,
+    pub song_count: i64,
+    pub album_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QqArtistDetail {
+    pub singer_mid: String,
+    pub name: String,
+    pub avatar_url: String,
+    pub brief_desc: String,
+    pub song_count: i64,
+    pub album_count: i64,
+    pub hot_songs: Vec<QqTrack>,
+    pub albums: Vec<QqAlbumCard>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct QqSearchAll {
     pub songs: Vec<QqTrack>,
+    pub artists: Vec<QqArtistCard>,
+    pub albums: Vec<QqAlbumCard>,
     pub playlists: Vec<QqPlaylist>,
 }
 

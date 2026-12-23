@@ -4,7 +4,7 @@ use serde_json::Value;
 use crate::netease::parser::{ensure_https, parse_bilingual_lrc};
 use crate::netease::LyricLineDto;
 
-use super::models::{QqAlbumCard, QqAlbumDetail, QqPlaylist, QqTrack};
+use super::models::{QqAlbumCard, QqAlbumDetail, QqArtistBrief, QqPlaylist, QqTrack};
 
 pub fn qq_album_cover_url(album_mid: &str) -> String {
     let trimmed = album_mid.trim();
@@ -53,22 +53,43 @@ pub fn parse_qq_track(item: &Value) -> Option<QqTrack> {
         .unwrap_or(&song_mid)
         .to_string();
 
-    let artist = item
+    let singers: Vec<QqArtistBrief> = item
         .get("singer")
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
                 .filter_map(|s| {
-                    s.get("name")
+                    let name = s
+                        .get("name")
                         .or_else(|| s.get("title"))
                         .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|n| !n.is_empty())?;
+                    let singer_mid = s
+                        .get("mid")
+                        .or_else(|| s.get("singer_mid"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+                    Some(QqArtistBrief {
+                        singer_mid,
+                        name: name.to_string(),
+                    })
                 })
-                .filter(|n| !n.trim().is_empty())
-                .collect::<Vec<_>>()
-                .join(" / ")
+                .collect()
         })
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "未知歌手".into());
+        .unwrap_or_default();
+
+    let artist = if singers.is_empty() {
+        "未知歌手".into()
+    } else {
+        singers
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect::<Vec<_>>()
+            .join(" / ")
+    };
 
     let album_mid = item
         .pointer("/album/mid")
@@ -114,6 +135,7 @@ pub fn parse_qq_track(item: &Value) -> Option<QqTrack> {
         media_mid,
         title,
         artist,
+        singers,
         album,
         cover_url: qq_album_cover_url(&album_mid),
         album_mid,
@@ -402,11 +424,28 @@ pub fn parse_qq_fav_albums(json: &Value) -> Vec<QqAlbumCard> {
                 .or_else(|| entry.get("totalNum")),
         );
 
+        let singer_mid = entry
+            .get("singer")
+            .and_then(|v| v.as_array())
+            .and_then(|arr| arr.first())
+            .and_then(|s| s.get("mid").and_then(|v| v.as_str()))
+            .or_else(|| {
+                entry
+                    .get("singermid")
+                    .or_else(|| entry.get("singerMid"))
+                    .or_else(|| entry.get("singerMID"))
+                    .and_then(|v| v.as_str())
+            })
+            .unwrap_or("")
+            .trim()
+            .to_string();
+
         out.push(QqAlbumCard {
             cover_url: qq_album_cover_url(album_mid),
             album_mid: album_mid.to_string(),
             name,
             artist,
+            singer_mid,
             publish_date,
             song_count,
         });
@@ -527,11 +566,27 @@ pub fn parse_qq_album_detail(album_mid: &str, json: &Value) -> Option<QqAlbumDet
         tracks.len() as i64
     };
 
+    let singer_mid = json
+        .pointer("/detail/data/singer/singerList/0/mid")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            tracks
+                .first()
+                .and_then(|t| t.singers.first())
+                .map(|s| s.singer_mid.clone())
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or_default();
+
     Some(QqAlbumDetail {
         album: QqAlbumCard {
             album_mid: album_mid.to_string(),
             name,
             artist,
+            singer_mid,
             cover_url: qq_album_cover_url(album_mid),
             publish_date,
             song_count,
@@ -591,7 +646,7 @@ mod tests {
             "mid": "0039MnYb0qxYhV",
             "title": "晴天",
             "interval": 269,
-            "singer": [{"name": "周杰伦"}],
+            "singer": [{"mid": "0025NhlN2yWrP4", "name": "周杰伦"}],
             "album": {"mid": "000MkMni19ClKG", "name": "叶惠美"},
             "file": {"media_mid": "003Qui1q2u1Zho", "size_flac": 55397039, "size_320mp3": 10760000},
             "pay": {"pay_play": 1}
@@ -601,6 +656,8 @@ mod tests {
         assert_eq!(track.song_mid, "0039MnYb0qxYhV");
         assert_eq!(track.media_mid, "003Qui1q2u1Zho");
         assert_eq!(track.artist, "周杰伦");
+        assert_eq!(track.singers.len(), 1);
+        assert_eq!(track.singers[0].singer_mid, "0025NhlN2yWrP4");
         assert_eq!(track.album, "叶惠美");
         assert_eq!(track.quality_tag, "FLAC");
         assert_eq!(track.pay_play, 1);

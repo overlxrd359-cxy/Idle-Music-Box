@@ -14,7 +14,7 @@ export type AppRoute =
   | { name: "library"; tab?: LibraryTab }
   | { name: "playlist"; id: string; neteaseId?: number; qqDissId?: number }
   | { name: "album"; albumId?: number; qqAlbumMid?: string }
-  | { name: "artist"; artistId: number }
+  | { name: "artist"; artistId?: number; qqSingerMid?: string }
   | { name: "daily" }
   | { name: "search"; query: string };
 
@@ -28,6 +28,11 @@ export interface AuroraPalette {
 
 export interface ArtistBrief {
   id: number;
+  name: string;
+}
+
+export interface QqArtistBrief {
+  singerMid: string;
   name: string;
 }
 
@@ -56,6 +61,8 @@ export interface MusicTrack {
   neteaseId?: number;
   qqMid?: string;
   qqSongId?: number;
+  qqAlbumMid?: string;
+  qqSingers?: QqArtistBrief[];
   isTrial?: boolean;
   lyrics?: LyricLine[];
 }

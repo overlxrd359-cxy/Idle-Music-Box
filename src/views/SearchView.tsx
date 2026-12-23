@@ -94,6 +94,8 @@ export function SearchView({ query }: { query: string }) {
       : [
           { key: "all", label: "综合" },
           { key: "songs", label: `单曲 (${qqData?.songs.length ?? 0})` },
+          { key: "artists", label: `艺人 (${qqData?.artists.length ?? 0})` },
+          { key: "albums", label: `专辑 (${qqData?.albums.length ?? 0})` },
           { key: "playlists", label: `歌单 (${qqData?.playlists.length ?? 0})` },
         ];
 
@@ -153,10 +155,95 @@ export function SearchView({ query }: { query: string }) {
       {source === "qq" ? (
         loading && !qqData ? (
           <p className="py-14 text-center text-sm text-white/50">正在搜索 QQ 音乐...</p>
-        ) : !qqData || (qqData.songs.length === 0 && qqData.playlists.length === 0) ? (
+        ) : !qqData ||
+          (qqData.songs.length === 0 &&
+            qqData.artists.length === 0 &&
+            qqData.albums.length === 0 &&
+            qqData.playlists.length === 0) ? (
           <p className="py-14 text-center text-sm text-white/50">QQ 音乐暂无匹配结果</p>
         ) : (
           <div className="space-y-11">
+            {(tab === "all" || tab === "artists") && qqData.artists.length > 0 && (
+              <section>
+                <h3 className="mb-4 text-xl font-extrabold text-white">QQ 音乐艺人</h3>
+                <div className="grid grid-cols-3 gap-6 sm:grid-cols-4 lg:grid-cols-6">
+                  {(tab === "all" ? qqData.artists.slice(0, 6) : qqData.artists).map((ar) => (
+                    <div
+                      key={ar.singerMid}
+                      onClick={() => navigate({ name: "artist", qqSingerMid: ar.singerMid })}
+                      className="group flex cursor-pointer flex-col items-center text-center"
+                    >
+                      <div className="relative h-28 w-28 transition duration-300 group-hover:-translate-y-1">
+                        {ar.avatarUrl && (
+                          <img
+                            src={ar.avatarUrl}
+                            alt=""
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-1 h-full w-full rounded-full object-cover opacity-45 blur-xl"
+                          />
+                        )}
+                        <img
+                          src={ar.avatarUrl}
+                          alt={ar.name}
+                          loading="lazy"
+                          className="relative h-full w-full rounded-full object-cover shadow-lg ring-1 ring-emerald-400/25"
+                        />
+                      </div>
+                      <p className="mt-3 w-full truncate text-sm font-semibold text-white/95">
+                        {ar.name}
+                      </p>
+                      {(ar.songCount > 0 || ar.albumCount > 0) && (
+                        <p className="mt-0.5 text-[11px] text-white/45">
+                          {ar.songCount} 首 · {ar.albumCount} 专辑
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {(tab === "all" || tab === "albums") && qqData.albums.length > 0 && (
+              <section>
+                <h3 className="mb-4 text-xl font-extrabold text-white">QQ 音乐专辑</h3>
+                <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+                  {(tab === "all" ? qqData.albums.slice(0, 5) : qqData.albums).map((al) => (
+                    <div
+                      key={al.albumMid}
+                      onClick={() => navigate({ name: "album", qqAlbumMid: al.albumMid })}
+                      className="group cursor-pointer"
+                    >
+                      <div className="relative aspect-square transition duration-300 group-hover:-translate-y-1">
+                        <CoverArt
+                          gradient={FALLBACK_GRAD}
+                          coverUrl={al.coverUrl}
+                          title={al.name}
+                          size="md"
+                          rounded="rounded-xl"
+                          ambientShadow
+                          className="h-full w-full"
+                        />
+                      </div>
+                      <p className="mt-3 truncate text-sm font-semibold text-white/95">{al.name}</p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (al.singerMid) {
+                            navigate({ name: "artist", qqSingerMid: al.singerMid });
+                          }
+                        }}
+                        className="mt-0.5 block max-w-full cursor-pointer truncate text-xs text-white/45 hover:text-white hover:underline"
+                      >
+                        {al.artist}
+                        {al.publishDate ? ` · ${al.publishDate.slice(0, 4)}` : ""}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {(tab === "all" || tab === "songs") && qqData.songs.length > 0 && (
               <section>
                 <h3 className="mb-4 text-xl font-extrabold text-white">QQ 音乐单曲</h3>
@@ -167,6 +254,17 @@ export function SearchView({ query }: { query: string }) {
                       <li
                         key={tr.songMid}
                         onClick={() => playQqTracks(qqData.songs, idx)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          openContextMenu({
+                            provider: "qq",
+                            x: e.clientX,
+                            y: e.clientY,
+                            track: tr,
+                            queue: qqData.songs,
+                            index: idx,
+                          });
+                        }}
                         className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
                           active ? "bg-white/14" : "hover:bg-white/8"
                         }`}
@@ -198,7 +296,13 @@ export function SearchView({ query }: { query: string }) {
                                 </span>
                               )}
                             </div>
-                            <p className="truncate text-xs text-white/50">{tr.artist}</p>
+                            <div className="flex">
+                              <ArtistLinks
+                                artistText={tr.artist}
+                                qqSingers={tr.singers}
+                                className="text-xs text-white/50"
+                              />
+                            </div>
                           </div>
                         </div>
 

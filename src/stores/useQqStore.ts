@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { parseAppError } from "@/lib/errors";
+import { evaluateQqSessionHealth } from "@/lib/qqSession";
 import {
   isTauriEnv,
   type LyricLineDto,
@@ -11,6 +12,8 @@ import {
 } from "@/lib/tauri";
 import { useToastStore } from "@/stores/useToastStore";
 
+export type QqAuthMethod = "qq" | "wechat";
+
 interface QqStore {
   user: QqUser | null;
   userPlaylists: QqPlaylistDto[];
@@ -21,8 +24,12 @@ interface QqStore {
   loading: boolean;
   initialized: boolean;
   preferredLoginTab: "netease" | "qq";
+  preferredAuthMethod: QqAuthMethod;
+  lastNotifiedExpiryKey: string | null;
 
   setPreferredLoginTab: (tab: "netease" | "qq") => void;
+  setPreferredAuthMethod: (method: QqAuthMethod) => void;
+  notifySessionHealthIfNeeded: (nowMs?: number) => void;
   initQq: () => Promise<void>;
   refreshUserPlaylists: () => Promise<void>;
   loadFeaturedPlaylists: () => Promise<void>;
@@ -40,8 +47,24 @@ export const useQqStore = create<QqStore>((set, get) => ({
   loading: false,
   initialized: false,
   preferredLoginTab: "netease",
+  preferredAuthMethod: "qq",
+  lastNotifiedExpiryKey: null,
 
   setPreferredLoginTab: (preferredLoginTab) => set({ preferredLoginTab }),
+  setPreferredAuthMethod: (preferredAuthMethod) => set({ preferredAuthMethod }),
+
+  notifySessionHealthIfNeeded: (nowMs = Date.now()) => {
+    const { user, lastNotifiedExpiryKey } = get();
+    if (!user) return;
+    const health = evaluateQqSessionHealth(user, nowMs);
+    if (health.status !== "expired" && health.status !== "expiring_soon") return;
+    const key = `${user.musicId}:${user.expiresAtMs ?? 0}:${health.status}`;
+    if (lastNotifiedExpiryKey === key) return;
+    set({ lastNotifiedExpiryKey: key });
+    useToastStore
+      .getState()
+      .showToast(health.summary, health.status === "expired" ? "error" : "info", 4800);
+  },
 
   initQq: async () => {
     if (!isTauriEnv()) {
@@ -52,9 +75,17 @@ export const useQqStore = create<QqStore>((set, get) => ({
     set({ loading: true });
     try {
       const account = await qqApi.getAccount();
-      set({ user: account });
+      set((s) => ({
+        user: account,
+        preferredAuthMethod:
+          account?.loginType === "wechat"
+            ? "wechat"
+            : account?.loginType === "qq"
+              ? "qq"
+              : s.preferredAuthMethod,
+      }));
 
-      if (account) {
+      if (account && !account.isExpired) {
         const [plResult, albumResult] = await Promise.allSettled([
           qqApi.getUserPlaylists(),
           qqApi.getSubscribedAlbums(),
@@ -92,8 +123,13 @@ export const useQqStore = create<QqStore>((set, get) => ({
             parseAppError(albumResult.reason).message,
           );
         }
+
+        get().notifySessionHealthIfNeeded();
       } else {
         set({ userPlaylists: [], subscribedAlbums: [], likedTracks: [] });
+        if (account?.isExpired) {
+          get().notifySessionHealthIfNeeded();
+        }
       }
     } catch (err) {
       useToastStore
@@ -105,7 +141,8 @@ export const useQqStore = create<QqStore>((set, get) => ({
   },
 
   refreshUserPlaylists: async () => {
-    if (!isTauriEnv() || !get().user) return;
+    const user = get().user;
+    if (!isTauriEnv() || !user || user.isExpired) return;
     try {
       const playlists = await qqApi.getUserPlaylists();
       set({ userPlaylists: playlists });
@@ -137,6 +174,7 @@ export const useQqStore = create<QqStore>((set, get) => ({
       userPlaylists: [],
       subscribedAlbums: [],
       likedTracks: [],
+      lastNotifiedExpiryKey: null,
     });
   },
 

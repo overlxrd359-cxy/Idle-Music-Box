@@ -100,15 +100,19 @@ function QqAlbumsView() {
         )}
       </div>
 
-      {!qqUser ? (
+      {!qqUser || qqUser.isExpired ? (
         <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
-          <p className="text-sm text-white/60">登录 QQ 音乐后查看你收藏的全部专辑</p>
+          <p className="text-sm text-white/60">
+            {qqUser?.isExpired
+              ? "QQ 音乐登录态已过期，请重新扫码同步你收藏的专辑"
+              : "登录 QQ 音乐后查看你收藏的全部专辑"}
+          </p>
           <button
             onClick={openQqLogin}
             className="flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-400 px-5 py-2.5 text-xs font-bold text-slate-950 transition hover:scale-105"
           >
             <LogIn className="h-4 w-4" />
-            扫码登录 QQ 音乐
+            {qqUser?.isExpired ? "重新扫码续签" : "扫码登录 QQ 音乐"}
           </button>
         </div>
       ) : qqAlbums.length === 0 ? (
@@ -161,10 +165,19 @@ function QqAlbumsView() {
                 </button>
               </div>
               <p className="mt-3 truncate text-sm font-semibold text-white/95">{al.name}</p>
-              <p className="mt-0.5 truncate text-xs text-white/45">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (al.singerMid) {
+                    navigate({ name: "artist", qqSingerMid: al.singerMid });
+                  }
+                }}
+                className="mt-0.5 block max-w-full cursor-pointer truncate text-xs text-white/45 hover:text-white hover:underline"
+              >
                 {al.artist}
                 {al.publishDate ? ` · ${al.publishDate.slice(0, 4)}` : ""}
-              </p>
+              </button>
             </div>
           ))}
         </div>

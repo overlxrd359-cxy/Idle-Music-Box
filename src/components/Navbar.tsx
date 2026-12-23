@@ -188,7 +188,13 @@ export function Navbar() {
             }`}
           >
             <span>QQ</span>
-            {qqUser && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+            {qqUser && (
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  qqUser.isExpired ? "bg-amber-400" : "bg-emerald-400"
+                }`}
+              />
+            )}
           </button>
         </div>
 
@@ -201,7 +207,7 @@ export function Navbar() {
             onChange={(e) => setSearchValue(e.target.value)}
             placeholder={
               activeProvider === "qq"
-                ? "搜索 QQ 音乐歌曲、歌单"
+                ? "搜索 QQ 音乐歌曲、艺人、专辑、歌单"
                 : "搜索网易云歌曲、艺人、专辑、歌单"
             }
             className="w-full rounded-xl bg-white/8 py-1.5 pr-4 pl-10 text-xs font-medium text-white placeholder-white/40 transition-all focus:bg-white/13 focus:outline-none"

@@ -103,7 +103,8 @@ export function App() {
       const appState = useAppStore.getState();
       if (appState.activeProviderExplicit) return;
       const ncmLoggedIn = Boolean(useNeteaseStore.getState().user);
-      const qqLoggedIn = Boolean(useQqStore.getState().user);
+      const qqUser = useQqStore.getState().user;
+      const qqLoggedIn = Boolean(qqUser && !qqUser.isExpired);
       if (qqLoggedIn && !ncmLoggedIn) {
         appState.setActiveProvider("qq", false);
       } else if (ncmLoggedIn && !qqLoggedIn) {
@@ -290,7 +291,9 @@ export function App() {
         {route.name === "album" && (
           <AlbumDetailView albumId={route.albumId} qqAlbumMid={route.qqAlbumMid} />
         )}
-        {route.name === "artist" && <ArtistDetailView artistId={route.artistId} />}
+        {route.name === "artist" && (
+          <ArtistDetailView artistId={route.artistId} qqSingerMid={route.qqSingerMid} />
+        )}
         {route.name === "daily" && <DailyTracksView />}
         {route.name === "library" && <LibraryView />}
         {route.name === "playlist" && (

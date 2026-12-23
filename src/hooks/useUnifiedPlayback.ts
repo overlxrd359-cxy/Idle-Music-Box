@@ -127,6 +127,8 @@ export function useUnifiedPlayback() {
         neteaseId: rustSnap.currentTrack.neteaseId ?? undefined,
         qqMid: rustSnap.currentTrack.qqMid ?? undefined,
         qqSongId: rustSnap.currentTrack.qqSongId ?? undefined,
+        qqAlbumMid: rustSnap.currentTrack.qqAlbumMid ?? undefined,
+        qqSingers: rustSnap.currentTrack.qqSingers ?? undefined,
         isTrial: rustSnap.currentTrack.isTrial,
         lyrics: resolvedLyrics,
       }

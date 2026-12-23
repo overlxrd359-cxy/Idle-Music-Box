@@ -133,7 +133,18 @@ export function AlbumDetailView({
                 {album.name}
               </h1>
               <p className="mt-2.5 text-sm font-medium text-white/75">
-                Album by <span className="font-bold text-white">{album.artist}</span>
+                Album by{" "}
+                {album.singerMid ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate({ name: "artist", qqSingerMid: album.singerMid })}
+                    className="cursor-pointer font-bold text-white hover:underline"
+                  >
+                    {album.artist}
+                  </button>
+                ) : (
+                  <span className="font-bold text-white">{album.artist}</span>
+                )}
                 {album.publishDate && ` · ${album.publishDate.slice(0, 4)}`} · {tracks.length} 首歌
               </p>
 
@@ -170,6 +181,17 @@ export function AlbumDetailView({
               <li
                 key={tr.songMid}
                 onClick={() => playQqTracks(tracks, idx)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  openContextMenu({
+                    provider: "qq",
+                    x: e.clientX,
+                    y: e.clientY,
+                    track: tr,
+                    queue: tracks,
+                    index: idx,
+                  });
+                }}
                 className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
                   active ? "bg-white/14" : "hover:bg-white/8"
                 }`}
@@ -194,7 +216,13 @@ export function AlbumDetailView({
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-xs text-white/50">{tr.artist}</p>
+                    <div className="flex">
+                      <ArtistLinks
+                        artistText={tr.artist}
+                        qqSingers={tr.singers}
+                        className="text-xs text-white/50"
+                      />
+                    </div>
                   </div>
                 </div>
 

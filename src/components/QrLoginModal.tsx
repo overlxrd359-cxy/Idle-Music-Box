@@ -1,11 +1,12 @@
-import { CheckCircle2, LogOut, RefreshCw, Smartphone, User, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, LogOut, RefreshCw, Smartphone, User, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseAppError } from "@/lib/errors";
+import { evaluateQqSessionHealth, qqLoginMethodLabel } from "@/lib/qqSession";
 import { isTauriEnv, neteaseApi, qqApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useNeteaseStore } from "@/stores/useNeteaseStore";
-import { useQqStore } from "@/stores/useQqStore";
+import { type QqAuthMethod, useQqStore } from "@/stores/useQqStore";
 
 type ProviderTab = "netease" | "qq";
 
@@ -22,10 +23,14 @@ export function QrLoginModal() {
   const qqUser = useQqStore((s) => s.user);
   const initQq = useQqStore((s) => s.initQq);
   const logoutQq = useQqStore((s) => s.logout);
-  const preferredTab = useQqStore((s) => s.preferredLoginTab);
   const setPreferredTab = useQqStore((s) => s.setPreferredLoginTab);
+  const setPreferredAuthMethod = useQqStore((s) => s.setPreferredAuthMethod);
 
-  const [tab, setTab] = useState<ProviderTab>(preferredTab);
+  const [tab, setTab] = useState<ProviderTab>(() => useQqStore.getState().preferredLoginTab);
+  const [qqMethod, setQqMethod] = useState<QqAuthMethod>(
+    () => useQqStore.getState().preferredAuthMethod,
+  );
+  const [forceRescanQq, setForceRescanQq] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [statusText, setStatusText] = useState("正在生成登录二维码...");
   const [qrPhase, setQrPhase] = useState<"waiting" | "confirming" | "confirmed" | "expired">(
@@ -33,23 +38,29 @@ export function QrLoginModal() {
   );
   const [scannedNick, setScannedNick] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   const timerRef = useRef<number | null>(null);
+  const flowGenRef = useRef<number>(0);
 
   const clearPoll = useCallback(() => {
+    flowGenRef.current += 1;
     if (timerRef.current !== null) {
-      window.clearInterval(timerRef.current);
+      window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
   }, []);
 
+  // Initialize modal state only when opening so switching tabs/QR methods never resets forceRescanQq
   useEffect(() => {
-    if (isOpen) {
-      setTab(preferredTab);
-    }
-  }, [isOpen, preferredTab]);
+    if (!isOpen) return;
+    setTab(useQqStore.getState().preferredLoginTab);
+    setQqMethod(useQqStore.getState().preferredAuthMethod);
+    setForceRescanQq(false);
+  }, [isOpen]);
 
   const startNeteaseQrFlow = useCallback(async () => {
     clearPoll();
+    const myGen = flowGenRef.current;
     setQrDataUrl("");
     setErrorMsg(null);
     setScannedNick(null);
@@ -63,22 +74,27 @@ export function QrLoginModal() {
 
     try {
       const { unikey, qrUrl } = await neteaseApi.getQrKey();
+      if (flowGenRef.current !== myGen) return;
       const dataUrl = await QRCode.toDataURL(qrUrl, {
         width: 220,
         margin: 2,
         color: { dark: "#090a0f", light: "#ffffff" },
       });
+      if (flowGenRef.current !== myGen) return;
       setQrDataUrl(dataUrl);
       setStatusText("请打开手机「网易云音乐 App」扫一扫登录");
 
-      timerRef.current = window.setInterval(async () => {
+      const pollOnce = async () => {
+        if (flowGenRef.current !== myGen) return;
         try {
           const res = await neteaseApi.checkQrStatus(unikey);
+          if (flowGenRef.current !== myGen) return;
           if (res.code === 800) {
             setQrPhase("expired");
             setStatusText("二维码已过期，请点击刷新");
-            clearPoll();
-          } else if (res.code === 801) {
+            return;
+          }
+          if (res.code === 801) {
             setQrPhase("waiting");
             setStatusText("请打开手机「网易云音乐 App」扫一扫登录");
           } else if (res.code === 802) {
@@ -88,67 +104,118 @@ export function QrLoginModal() {
           } else if (res.code === 803) {
             setQrPhase("confirmed");
             setStatusText("登录成功！正在同步你的网易云歌单...");
-            clearPoll();
             await initNetease();
             setActiveProvider("netease");
-            setTimeout(() => setOpen(false), 700);
+            timerRef.current = window.setTimeout(() => setOpen(false), 700);
+            return;
           }
         } catch (err) {
+          if (flowGenRef.current !== myGen) return;
           setErrorMsg(parseAppError(err).message);
         }
-      }, 2000);
+        if (flowGenRef.current === myGen) {
+          timerRef.current = window.setTimeout(() => void pollOnce(), 2000);
+        }
+      };
+
+      timerRef.current = window.setTimeout(() => void pollOnce(), 2000);
     } catch (err) {
+      if (flowGenRef.current !== myGen) return;
       setErrorMsg(`获取二维码失败：${parseAppError(err).message}`);
     }
   }, [clearPoll, initNetease, setActiveProvider, setOpen]);
 
-  const startQqQrFlow = useCallback(async () => {
-    clearPoll();
-    setQrDataUrl("");
-    setErrorMsg(null);
-    setScannedNick(null);
-    setQrPhase("waiting");
-    setStatusText("正在获取手机 QQ 登录二维码...");
+  const startQqQrFlow = useCallback(
+    async (method: QqAuthMethod) => {
+      clearPoll();
+      const myGen = flowGenRef.current;
+      setQrDataUrl("");
+      setErrorMsg(null);
+      setScannedNick(null);
+      setQrPhase("waiting");
+      setStatusText(
+        method === "wechat" ? "正在获取微信授权二维码..." : "正在获取手机 QQ 登录二维码...",
+      );
 
-    if (!isTauriEnv()) {
-      setErrorMsg("请通过桌面端启动以使用纯 Rust 原生 QQ 扫码登录");
-      return;
-    }
+      if (!isTauriEnv()) {
+        setErrorMsg("请通过桌面端启动以使用纯 Rust 原生扫码登录");
+        return;
+      }
 
-    try {
-      const { qrKey, qrImageDataUrl } = await qqApi.initQrLogin();
-      setQrDataUrl(qrImageDataUrl);
-      setStatusText("请打开手机「QQ」扫一扫授权登录 QQ 音乐");
+      try {
+        const { qrKey, qrImageDataUrl } =
+          method === "wechat" ? await qqApi.initWxQrLogin() : await qqApi.initQrLogin();
+        if (flowGenRef.current !== myGen) return;
 
-      timerRef.current = window.setInterval(async () => {
-        try {
-          const res = await qqApi.checkQrStatus(qrKey);
-          if (res.status === "expired") {
-            setQrPhase("expired");
-            setStatusText(res.message || "二维码已过期，请点击刷新");
-            clearPoll();
-          } else if (res.status === "confirming") {
-            setQrPhase("confirming");
-            setStatusText(res.message || "已扫码，请在手机 QQ 上确认登录");
-          } else if (res.status === "confirmed") {
-            setQrPhase("confirmed");
-            setStatusText("QQ 音乐登录成功！正在同步你的我喜欢与歌单...");
-            clearPoll();
-            await initQq();
-            setActiveProvider("qq");
-            setTimeout(() => setOpen(false), 700);
-          } else {
-            setQrPhase("waiting");
-            setStatusText("请打开手机「QQ」扫一扫授权登录 QQ 音乐");
+        setQrDataUrl(qrImageDataUrl);
+        setStatusText(
+          method === "wechat"
+            ? "请打开手机「微信」扫一扫授权登录 QQ 音乐"
+            : "请打开手机「QQ」扫一扫授权登录 QQ 音乐",
+        );
+
+        const pollDelayMs = method === "wechat" ? 400 : 2000;
+
+        const pollOnce = async () => {
+          if (flowGenRef.current !== myGen) return;
+          try {
+            const res =
+              method === "wechat"
+                ? await qqApi.checkWxQrStatus(qrKey)
+                : await qqApi.checkQrStatus(qrKey);
+            if (flowGenRef.current !== myGen) return;
+
+            if (res.status === "expired") {
+              setQrPhase("expired");
+              setStatusText(res.message || "二维码已过期，请点击刷新");
+              return;
+            }
+            if (res.status === "confirming") {
+              setQrPhase("confirming");
+              setStatusText(
+                res.message ||
+                  (method === "wechat"
+                    ? "已扫码，请在手机微信上点击「允许」确认登录"
+                    : "已扫码，请在手机 QQ 上确认登录"),
+              );
+            } else if (res.status === "confirmed") {
+              setQrPhase("confirmed");
+              setStatusText("QQ 音乐登录成功！正在同步你的我喜欢与歌单...");
+              setForceRescanQq(false);
+              await initQq();
+              setActiveProvider("qq");
+              timerRef.current = window.setTimeout(() => setOpen(false), 700);
+              return;
+            } else {
+              setQrPhase("waiting");
+              setStatusText(
+                method === "wechat"
+                  ? "请打开手机「微信」扫一扫授权登录 QQ 音乐"
+                  : "请打开手机「QQ」扫一扫授权登录 QQ 音乐",
+              );
+            }
+          } catch (err) {
+            if (flowGenRef.current !== myGen) return;
+            setErrorMsg(parseAppError(err).message);
           }
-        } catch (err) {
-          setErrorMsg(parseAppError(err).message);
-        }
-      }, 2000);
-    } catch (err) {
-      setErrorMsg(`获取 QQ 二维码失败：${parseAppError(err).message}`);
-    }
-  }, [clearPoll, initQq, setActiveProvider, setOpen]);
+          if (flowGenRef.current === myGen) {
+            timerRef.current = window.setTimeout(() => void pollOnce(), pollDelayMs);
+          }
+        };
+
+        timerRef.current = window.setTimeout(() => void pollOnce(), pollDelayMs);
+      } catch (err) {
+        if (flowGenRef.current !== myGen) return;
+        setErrorMsg(
+          `${method === "wechat" ? "获取微信二维码失败" : "获取 QQ 二维码失败"}：${parseAppError(err).message}`,
+        );
+      }
+    },
+    [clearPoll, initQq, setActiveProvider, setOpen],
+  );
+
+  const qqSessionHealth = evaluateQqSessionHealth(qqUser);
+  const qqNeedsScan = !qqUser || qqSessionHealth.status === "expired" || forceRescanQq;
 
   useEffect(() => {
     if (!isOpen) {
@@ -157,23 +224,19 @@ export function QrLoginModal() {
     }
     if (tab === "netease" && !ncmUser) {
       void startNeteaseQrFlow();
-    } else if (tab === "qq" && !qqUser) {
-      void startQqQrFlow();
+    } else if (tab === "qq" && qqNeedsScan) {
+      void startQqQrFlow(qqMethod);
     } else {
       clearPoll();
       setErrorMsg(null);
     }
     return () => clearPoll();
-  }, [isOpen, tab, ncmUser, qqUser, startNeteaseQrFlow, startQqQrFlow, clearPoll]);
+  }, [isOpen, tab, ncmUser, qqNeedsScan, qqMethod, startNeteaseQrFlow, startQqQrFlow, clearPoll]);
 
   if (!isOpen) return null;
 
+  const showLoggedInCard = tab === "netease" ? Boolean(ncmUser) : Boolean(qqUser && !qqNeedsScan);
   const activeUser = tab === "netease" ? ncmUser : qqUser;
-  const formatExpiry = (ms: number | null | undefined) => {
-    if (!ms) return "约 72 小时有效，过期后重新扫码即可";
-    const hours = Math.max(0, Math.round((ms - Date.now()) / 3600000));
-    return hours > 0 ? `登录态剩余约 ${hours} 小时` : "登录态即将过期，建议重新扫码";
-  };
 
   return (
     <div
@@ -224,11 +287,21 @@ export function QrLoginModal() {
             }`}
           >
             <span>QQ 音乐</span>
-            {qqUser && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+            {qqUser && (
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  qqSessionHealth.status === "expired"
+                    ? "bg-amber-400"
+                    : qqSessionHealth.status === "expiring_soon"
+                      ? "bg-amber-300"
+                      : "bg-emerald-400"
+                }`}
+              />
+            )}
           </button>
         </div>
 
-        {activeUser ? (
+        {showLoggedInCard && activeUser ? (
           <div className="space-y-5 py-2">
             <div className="flex flex-col items-center">
               {activeUser.avatarUrl ? (
@@ -259,9 +332,20 @@ export function QrLoginModal() {
                   )}
                 </>
               ) : qqUser ? (
-                <p className="mt-1 text-xs text-emerald-300/80">
-                  {formatExpiry(qqUser.expiresAtMs)}
-                </p>
+                <div className="mt-1 space-y-1">
+                  <p className="text-[11px] font-medium text-white/50">
+                    {qqLoginMethodLabel(qqUser.loginType)}
+                  </p>
+                  <p
+                    className={`text-xs ${
+                      qqSessionHealth.status === "expiring_soon"
+                        ? "font-semibold text-amber-300"
+                        : "text-emerald-300/80"
+                    }`}
+                  >
+                    {qqSessionHealth.summary}
+                  </p>
+                </div>
               ) : null}
             </div>
 
@@ -284,20 +368,32 @@ export function QrLoginModal() {
                 </button>
               )}
 
+              {tab === "qq" && (
+                <button
+                  type="button"
+                  onClick={() => setForceRescanQq(true)}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-white/10 py-2.5 text-xs font-semibold text-white/85 transition hover:bg-white/16"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  切换 QQ / 微信扫码或提前续签
+                </button>
+              )}
+
               <button
                 onClick={async () => {
                   if (tab === "netease") {
                     await logoutNetease();
-                    if (qqUser) {
+                    if (qqUser && !qqUser.isExpired) {
                       setActiveProvider("qq");
                     }
                     void startNeteaseQrFlow();
                   } else {
                     await logoutQq();
+                    setForceRescanQq(false);
                     if (ncmUser) {
                       setActiveProvider("netease");
                     }
-                    void startQqQrFlow();
+                    void startQqQrFlow(qqMethod);
                   }
                 }}
                 className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-500/20 py-2.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30"
@@ -308,12 +404,58 @@ export function QrLoginModal() {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center space-y-4 py-2">
+          <div className="flex flex-col items-center space-y-4 py-1">
+            {tab === "qq" && qqUser && qqSessionHealth.status === "expired" && (
+              <div className="flex w-full items-center gap-2 rounded-xl bg-amber-500/15 px-3 py-2 text-left text-[11px] font-medium text-amber-200 ring-1 ring-amber-400/30">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+                <span>上次登录（{qqUser.nickname}）已过期，请直接重新扫码续签</span>
+              </div>
+            )}
+
+            {tab === "qq" && (
+              <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-white/6 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQqMethod("qq");
+                    setPreferredAuthMethod("qq");
+                  }}
+                  className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
+                    qqMethod === "qq"
+                      ? "bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/35"
+                      : "text-white/55 hover:text-white/85"
+                  }`}
+                >
+                  手机 QQ 扫码
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQqMethod("wechat");
+                    setPreferredAuthMethod("wechat");
+                  }}
+                  className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
+                    qqMethod === "wechat"
+                      ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/35"
+                      : "text-white/55 hover:text-white/85"
+                  }`}
+                >
+                  微信扫码
+                </button>
+              </div>
+            )}
+
             <div className="relative flex h-56 w-56 items-center justify-center overflow-hidden rounded-2xl bg-white p-2 shadow-xl">
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt={tab === "netease" ? "NetEase QR Code" : "QQ Music QR Code"}
+                  alt={
+                    tab === "netease"
+                      ? "NetEase QR Code"
+                      : qqMethod === "wechat"
+                        ? "WeChat QR Code for QQ Music"
+                        : "QQ Music QR Code"
+                  }
                   className="h-full w-full object-contain"
                 />
               ) : (
@@ -324,7 +466,7 @@ export function QrLoginModal() {
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 backdrop-blur-xs">
                   <button
                     onClick={() =>
-                      void (tab === "netease" ? startNeteaseQrFlow() : startQqQrFlow())
+                      void (tab === "netease" ? startNeteaseQrFlow() : startQqQrFlow(qqMethod))
                     }
                     className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-950"
                   >
@@ -354,9 +496,19 @@ export function QrLoginModal() {
               {errorMsg && <p className="mt-1 text-xs text-rose-300">{errorMsg}</p>}
             </div>
 
+            {tab === "qq" && forceRescanQq && qqUser && qqSessionHealth.status !== "expired" && (
+              <button
+                type="button"
+                onClick={() => setForceRescanQq(false)}
+                className="cursor-pointer text-xs font-medium text-white/55 underline-offset-2 hover:text-white hover:underline"
+              >
+                返回当前账号信息
+              </button>
+            )}
+
             <p className="text-[11px] leading-relaxed text-white/40">
               {tab === "qq"
-                ? "仅播放账号合法授权音源；凭据仅加密保存在本机，会话约 72 小时有效。"
+                ? "支持手机 QQ 或微信官方授权登录；凭据仅加密保存在本机，会话约 72 小时有效。"
                 : "登录凭证仅加密保存在本机，不会上传至任何第三方服务器。"}
             </p>
           </div>
