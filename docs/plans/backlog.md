@@ -10,23 +10,22 @@
 
 ---
 
-## 候选优化（Patch 小版本池，每版挑 2–3 项）
+## 即将推进：学长工程化建议收口（`v1.4.3` – `v1.4.4` Patch 小版本池，每版严格 2–3 项）
 
-- **QQ 音乐三期体验补强（`v1.4.2+` 候选）**：QQ 歌曲红心收藏/取消收藏写操作（需写接口 PoC 门禁）、QQ 歌单增删曲目、以及 QQ 官方巅峰排行榜（热歌榜/新歌榜/飙升榜）。
-
----
-
-## 中长期特性（Minor 大版本池：`v1.4.0` 架构解耦）
-
-- **`listen_together` 生命周期全权移交 FSM**：将进房/退房与 `generation` 失效纳入 FSM Event，移除 `mod.rs` 中直接覆写 `rt.state` 与仪式性 `let (_, _) = transition_sync(...)` 调用。
-- **抽离通用 `util/fs.rs` 并打破模块依赖三环**：把 `app_data_dir` / `write_atomic_private` 迁出 `netease::session_store`，用事件/回调反转 `netease → state` 倒挂并解除 `state ↔ tray`、`tray ↔ game_guard` 依赖环。
-- **拆分 `PlayerController` 上帝类型与统一一起听广播编排**：将在线解析、预载、scrobble 编排拆出独立协作者，合并 `state/mod.rs` 锁窗口；把 `lib.rs` 中 6 处重复的一起听本地广播样板收拢到控制器单点。
+- **`listen_together` 生命周期全权移交 FSM**：将进房/退房与 `generation` 失效纳入 FSM Event，移除 `mod.rs` 中直接覆写 `rt.state` 与仪式性 `let (_, _) = transition_sync(...)` 调用，将 `SyncFsmState` 改为具名枚举。
+- **收口 `state` / `audio` / `storage` 工程边界与健壮性**：
+  - 清理或实现 `StereoResampler::prev_frame`、`AudioEngine::send` 通道关闭记日志、`touch_mtime` 失败记日志、Windows `audio_cache.rs` rename 回退先移备份再覆盖。
+  - 统一 `lib.rs` 中重复的一起听本地广播样板；数据目录解析失败显式报错而非静默回退 `temp_dir`；`session.rs` MAC 升级为标准 HMAC-SHA256（兼容现有密文迁移）。
+- **状态/前端与 CI/文档口径收口**：
+  - `prev_track` 抽纯函数补测试、清理或消费 `usePlayerStore.error` 死字段、快照双入口按单调序号/时间戳丢弃旧包。
+  - 修正双语 README 细节措辞（"64 KB 流式缓冲"、"5 套主题"、macOS `WKWebView`、scrobble `[25, 60]s` 阈值、103+ 项单测与 QQ 音乐双平台说明对齐）、对齐双平台 `bench-stealth` CPU 测量方法论。
 
 ---
 
-## 工程与基础设施改进（Nit 追踪池）
+## 下一个大版本里程碑：`v1.5.0` 圣诞极光限定特别版（Minor 大版本，含 `docs/promo-v1.5.0.png`）
 
-- **音频 / 缓存 Nit**：清理或实现 `StereoResampler::prev_frame`；`AudioEngine::send` 通道关闭时记录日志；`touch_mtime` 失败记日志；Windows `cache.rs` rename 回退改先移备份再覆盖。
-- **安全与加密 Nit**：`session_store.rs` MAC 升级为 HMAC-SHA256、Windows 回退文件 ACL 加固；数据目录解析失败显式报错而非静默回退 `temp_dir`。
-- **状态与前端 Nit**：`SyncFsmState` 改命名枚举；`prev_track` 抽纯函数补测试；清理或消费 `usePlayerStore.error` 死字段；快照双入口按时间戳丢弃旧包。
-- **CI / 文档口径 Nit**：`ci.yml` 补充 `cargo-audit` / `cargo-deny` 与 `tauri build` 校验；对齐双平台 `bench-stealth` CPU 测量方法论；修正 README 细节措辞（"64 KB 写缓冲"、"4+1 主题"、macOS `WKWebView`、scrobble `[25, 60]s` 阈值、双语对齐）。
+- **方案 C — 北欧极光圣诞限定装扮（零新增依赖、潜行零代价、失焦 0fps 冻结）**：
+  1. **全局与顶栏氛围**：顶栏柔和微光彩灯串 + 叠加 5 套主题的两层景深飘雪 Canvas（≤ 60 粒子，尊重 `visualMode` 省电与失焦冻结）。
+  2. **播放栏与全站精致挂饰**：底栏顶部半透明磨砂积雪轮廓、迷你多层矢量圣诞树（点击触发星屑与随机圣诞音乐祝福彩蛋）、小雪人/姜饼人挂件、封面迷你圣诞帽、首页卡片冬青/铃铛角标与全屏歌词舞台慢雪。
+  3. **可持久化节日预设控制**：顶栏快捷 🎄 开关 + 设置页「外观与主题」持久化模式（`自动应季 12.20–1.3 / 常驻开启 / 关闭` + 独立雪花粒子开关），零联网、过节后随时可重温。
+  4. **大版本专属交付**：生成圣诞限定更新说明图 `docs/promo-v1.5.0.png`，跑双端潜行基准采样并同步节日版 `WhatsNewModal` 与官网。

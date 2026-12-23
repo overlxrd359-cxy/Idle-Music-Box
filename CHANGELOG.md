@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.4.2] - 2026-12-23
+
+- 完整说明：[`docs/release-notes-v1.4.2.md`](docs/release-notes-v1.4.2.md)
+- 核心变化：新增 QQ 官方巅峰排行榜（发现页榜单专区 + 独立榜单详情页）、全站打通 QQ 红心「我喜欢」云端双向同步（兼容 QQ/微信登录，0ms 乐观更新 + 防并发 + 失败回滚）、重构 `AddToPlaylistModal` 适配双平台自建歌单写入，全仓自动化单测扩充至 103 项（69 Rust + 34 Vitest）。
+
 ## [v1.4.1] - 2026-12-23
 
 - 完整说明：[`docs/release-notes-v1.4.1.md`](docs/release-notes-v1.4.1.md)

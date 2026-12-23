@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.4.2": {
+    version: "1.4.2",
+    headline: "QQ 官方巅峰排行榜、红心云端同步与双平台收藏歌单",
+    subtitle:
+      "补齐 QQ 音乐发现内容丰度与个人曲库双向写操作：官方巅峰榜开箱即听，红心我喜欢与自建歌单真实同步云端。",
+    items: [
+      {
+        tag: "官方榜单",
+        title: "QQ 音乐官方巅峰排行榜（发现页专区 + 榜单详情）",
+        description:
+          "纯 Rust 只读模块直连 QQ 音乐官方巅峰榜（飙升榜、热歌榜、新歌榜等），支持发现页一键整榜播放与榜单详情排位浏览、榜内搜索，未登录也可畅听。",
+      },
+      {
+        tag: "红心同步",
+        title: "QQ 红心「我喜欢」云端双向收藏与 0ms 乐观更新",
+        description:
+          "全站打通底栏、歌词舞台、搜索/歌单/专辑/歌手/榜单页与右键菜单的 QQ 红心按钮，兼容 QQ 与微信登录态真实同步云端，内置单曲并发防重入与失败自动回滚。",
+      },
+      {
+        tag: "歌单收藏",
+        title: "AddToPlaylistModal 双平台适配与 QQ 自建歌单写入",
+        description:
+          "收藏到歌单弹窗按当前曲目来源自动切换网易云 / QQ 自建歌单（含我喜欢），并彻底修复播放 QQ 曲目点「+」误报本地音频的提示问题。",
+      },
+    ],
+  },
   "1.4.1": {
     version: "1.4.1",
     headline: "QQ 音乐微信扫码登录、完整 5-Tab 搜索与歌手主页、右键菜单与会话护栏",
@@ -236,10 +262,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.4.1",
-      headline: `已更新至 v${clean || "1.4.1"}`,
+      version: clean || "1.4.2",
+      headline: `已更新至 v${clean || "1.4.2"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.4.1"].items,
+      items: RELEASE_HIGHLIGHTS["1.4.2"].items,
     }
   );
 }

@@ -76,11 +76,23 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 98 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 103 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v142c1Title": "QQ 官方巅峰排行榜",
+      "cl.v142c1i1": "新增纯 Rust 只读模块 qq/toplists.rs，直连 QQ 音乐官方巅峰榜（飙升榜、热歌榜、新歌榜等）。",
+      "cl.v142c1i2": "发现页 QQ 模式顶部新增 6 榜精选专区，支持悬浮一键整榜播放，未登录亦可畅听免费榜曲。",
+      "cl.v142c1i3": "新增独立榜单详情页，支持 Top 3 高亮排位、榜内搜索、红心收藏与右键菜单。",
+      "cl.v142c2Title": "QQ 红心「我喜欢」云端同步",
+      "cl.v142c2i1": "新增纯 Rust 写操作模块 qq/mutations.rs，支持手机 QQ 与微信双登录态真实同步云端「我喜欢」。",
+      "cl.v142c2i2": "全站打通底栏、歌词舞台、搜索/歌单/专辑/歌手/榜单页与右键菜单红心按钮。",
+      "cl.v142c2i3": "内置 0ms 乐观更新、单曲并发防重入锁、写失败自动回滚与过期鉴权显式引导。",
+      "cl.v142c3Title": "双平台收藏歌单弹窗",
+      "cl.v142c3i1": "QqPlaylist 补齐 dirId 与 isUserCreated，严格过滤仅向本人自建歌单与我喜欢写入。",
+      "cl.v142c3i2": "重构 AddToPlaylistModal 自动按曲目来源切换网易云/QQ 歌单，消除 QQ 曲目误报本地音频的瑕疵。",
+      "cl.v142c3i3": "全仓自动化单测扩充至 103 项（69 Rust + 34 Vitest），零新增第三方依赖。",
       "cl.v141c1Title": "QQ 音乐微信扫码登录",
       "cl.v141c1i1": "纯 Rust 零新增依赖接入微信开放平台 OAuth2 扫码，后端直接抓取二维码转 Data URL，零额外 CSP 暴露。",
       "cl.v141c1i2": "账号中心 QQ 音乐 Tab 新增「手机 QQ 扫码 | 微信扫码」切换胶囊，支持 4s 有界长轮询与代际防竞态取消。",
@@ -289,11 +301,23 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 98 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 103 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v142c1Title": "Official QQ Music Toplists",
+      "cl.v142c1i1": "Added pure-Rust read-only qq/toplists.rs fetching official QQ Music peak charts (Rising, Hot, New Songs, etc.).",
+      "cl.v142c1i2": "Added a 6-chart featured strip at the top of QQ Explore with one-click full-chart playback, available even while logged out.",
+      "cl.v142c1i3": "Added QqToplistDetailView with Top 3 rank highlights, in-chart search, red-heart likes, and context menu.",
+      "cl.v142c2Title": "QQ Cloud Red-Heart Sync",
+      "cl.v142c2i1": "Added pure-Rust qq/mutations.rs syncing QQ Liked Songs across both mobile QQ and WeChat sessions.",
+      "cl.v142c2i2": "Wired QQ red-heart toggles across PlayerBar, Lyrics Stage, Search, Playlists, Albums, Artists, Toplists, and Context Menu.",
+      "cl.v142c2i3": "Built-in 0ms optimistic updates, per-track concurrency deduplication, automatic rollback on failure, and explicit expiry prompts.",
+      "cl.v142c3Title": "Dual-Platform Add-to-Playlist",
+      "cl.v142c3i1": "Added dirId and isUserCreated to QqPlaylist to strictly allow writes only to user-owned QQ playlists and Liked Songs.",
+      "cl.v142c3i2": "Upgraded AddToPlaylistModal to route NetEase and QQ tracks cleanly, fixing the mislabeled local-audio prompt.",
+      "cl.v142c3i3": "Expanded automated test coverage to 103 tests (69 Rust + 34 Vitest) with zero new third-party dependencies.",
       "cl.v141c1Title": "WeChat QR Login for QQ Music",
       "cl.v141c1i1": "Zero-dependency pure-Rust WeChat Open Platform OAuth2 QR login with backend Data-URL QR fetching and zero CSP relaxation.",
       "cl.v141c1i2": "Added Mobile QQ | WeChat switcher inside the Account Center with bounded 4s long-polling and race-safe cancellation.",
@@ -430,7 +454,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.4.1", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.4.2", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");
