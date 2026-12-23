@@ -82,6 +82,16 @@
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v151c1Title": "💎 北欧冰晶钻石垂坠彩灯",
+      "cl.v151c1i1": "顶栏焕新为纤细银金微灯丝 + 多面体冰晶钻石棱镜 + 极光青/香槟金微光露珠，通透克制不挡内容。",
+      "cl.v151c1i2": "客户端与官方网站顶栏同步换装，窗口失焦、极简省电或减弱动态自动 0fps 冻结。",
+      "cl.v151c2Title": "✨ 电影感 Merry Christmas 欢迎语",
+      "cl.v151c2i1": "圣诞模式下，网易云与 QQ 双平台首页欢迎语升级为双行鎏金流光艺术字 Merry Christmas。",
+      "cl.v151c2i2": "搭配暖心冬夜音乐副标题与星芒微光，非圣诞模式无缝恢复经典简洁欢迎语。",
+      "cl.v151c3Title": "👻 可拖动「小uu」界面音乐桌宠",
+      "cl.v151c3i1": "移除底栏固定姜饼人，原版动漫圣诞帽小uu 进驻界面，支持自由拖拽、防越界约束与位置记忆。",
+      "cl.v151c3i2": "听歌随节拍摇摆飘音符、暂停打盹 Zzz；单击摸头撒星对话，双击/右键一键切歌、暂停或潜行。",
+      "cl.v151c3i3": "全仓自动化单测扩充至 118 项（75 Rust + 43 Vitest），潜行销毁 WebView 依然 0 MB / 0% GPU。",
       "cl.v150c1Title": "🎄 3D 北欧极光圣诞装扮",
       "cl.v150c1i1": "顶栏垂挂 1:1 无缝平铺 3D 霜雪松针彩灯花环（含丝绒蝴蝶结、松果与实时呼吸体积灯晕）。",
       "cl.v150c1i2": "底栏覆以 3D 粉末真积雪与透明冰凌，右下角矗立 108px 可点击 3D 发光圣诞树与姜饼人，左下角配 3D 提灯雪人与斜扣绒布圣诞帽。",
@@ -344,6 +354,16 @@
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v151c1Title": "💎 Nordic Crystal Prism Lights",
+      "cl.v151c1i1": "Replaced dense pine garland with airy silver-gold wire, faceted diamond ice prisms, and arctic-cyan/gold dewdrop LEDs.",
+      "cl.v151c1i2": "Synced across both the desktop app and official website with automatic 0fps freeze on blur or lite mode.",
+      "cl.v151c2Title": "✨ Cinematic Merry Christmas Greeting",
+      "cl.v151c2i1": "Upgraded both NetEase and QQ Home greetings in Holiday mode to a two-line metallic-gold cursive Merry Christmas display.",
+      "cl.v151c2i2": "Paired with a warm winter music subtitle and subtle starlight twinkle; reverts cleanly outside Holiday mode.",
+      "cl.v151c3Title": "👻 Draggable Xiao UU Music Pet",
+      "cl.v151c3i1": "Replaced the static gingerbread charm with our original anime Santa-hatted Xiao UU pet—freely draggable with saved position.",
+      "cl.v151c3i2": "Vibes with music notes while playing, naps with Zzz when paused; click to pet, double-click/right-click for quick playback & stealth controls.",
+      "cl.v151c3i3": "Expanded automated test coverage to 118 tests (75 Rust + 43 Vitest) while keeping Stealth Mode at 0 MB / 0% GPU.",
       "cl.v150c1Title": "🎄 3D Nordic Aurora Christmas",
       "cl.v150c1i1": "Sleek 1:1 tiled 3D frosted pine garland with velvet bows, pine cones, and volumetric twinkling bulb halos.",
       "cl.v150c1i2": "3D powdery alpine snowbank & translucent icicles on PlayerBar, 108px clickable glowing 3D Christmas tree, lantern snowman, gingerbread man, and tilted velvet Santa hat.",
@@ -528,7 +548,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.5.0", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.5.1", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

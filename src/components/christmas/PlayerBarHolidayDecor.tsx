@@ -39,9 +39,9 @@ export function PlayerBarSnowCap() {
 
 /**
  * 3D studio-rendered holiday diorama perched naturally on top of the PlayerBar snowbank:
- * - Bottom-right: tall glowing 3D Nordic Christmas tree (`108px`, clickable Easter egg!) + 3D gingerbread companion
+ * - Bottom-right: tall glowing 3D Nordic Christmas tree (`108px`, clickable Easter egg!)
  * - Bottom-left: 3D knitted-scarf snowman holding a warm glowing vintage brass lantern
- * Wrapper is strictly pointer-events-none; only the Christmas tree button accepts clicks.
+ * (The former gingerbread charm is replaced by the interactive draggable Xiao UU music pet.)
  */
 export function PlayerBarHolidayCharms() {
   const showToast = useToastStore((s) => s.showToast);
@@ -75,15 +75,8 @@ export function PlayerBarHolidayCharms() {
         </div>
       </div>
 
-      {/* Bottom-Right: 3D Gingerbread Man + Tall Clickable 3D Glowing Christmas Tree */}
+      {/* Bottom-Right: Tall Clickable 3D Glowing Christmas Tree */}
       <div className="pointer-events-none absolute right-4 bottom-[72px] z-30 flex items-end gap-1">
-        <img
-          src={CHRISTMAS_ASSETS.gingerbread}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none hidden h-[50px] w-auto object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.55)] lg:block"
-        />
-
         <button
           type="button"
           onClick={handleTreeClick}

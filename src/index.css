@@ -79,6 +79,40 @@
   background: rgba(10, 13, 22, 0.96) !important;
 }
 
+.visual-lite .liked-hero-ambient {
+  filter: none !important;
+  opacity: 0.14 !important;
+}
+
+/* Liked Songs Hero Card fanned mini-cover stack (GPU-composited hover micro-motion) */
+.liked-cover-fan-card {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.liked-cover-fan-0 {
+  transform: translate(-10px, 5px) rotate(-9deg);
+}
+
+.liked-cover-fan-1 {
+  transform: translate(-1px, 0px) rotate(-2deg);
+}
+
+.liked-cover-fan-2 {
+  transform: translate(8px, 3px) rotate(6deg);
+}
+
+.liked-hero-card:hover .liked-cover-fan-0 {
+  transform: translate(-16px, 6px) rotate(-13deg) scale(1.03);
+}
+
+.liked-hero-card:hover .liked-cover-fan-1 {
+  transform: translate(-3px, -3px) rotate(-3deg) scale(1.04);
+}
+
+.liked-hero-card:hover .liked-cover-fan-2 {
+  transform: translate(12px, 4px) rotate(10deg) scale(1.06);
+}
+
 /* 3D Coverflow safe GPU perspective (avoids macOS WKWebView preserve-3d + box-reflect black-screen bug) */
 .coverflow-stage {
   isolation: isolate;
@@ -170,16 +204,163 @@
   }
 }
 
+@keyframes xmas-gold-shimmer {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes xmas-star-twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes xmas-uu-vibing {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-4.5deg) scale(1, 1);
+  }
+  25% {
+    transform: translate3d(0, -6px, 0) rotate(4deg) scale(1.025, 0.975);
+  }
+  50% {
+    transform: translate3d(0, 1px, 0) rotate(-4deg) scale(0.985, 1.02);
+  }
+  75% {
+    transform: translate3d(0, -6px, 0) rotate(5deg) scale(1.025, 0.975);
+  }
+}
+
+@keyframes xmas-uu-sleep {
+  0%, 100% {
+    transform: translate3d(0, 2px, 0) rotate(5deg) scale(1.02, 0.97);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(0, 5px, 0) rotate(7deg) scale(1.03, 0.95);
+    opacity: 0.84;
+  }
+}
+
+@keyframes xmas-uu-pop {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.16, 0.86) translateY(-10px);
+  }
+  65% {
+    transform: scale(0.93, 1.09) translateY(-4px);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes xmas-uu-spin {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  35% {
+    transform: scale(1.12, 0.9) rotate(-14deg) translateY(-16px);
+  }
+  72% {
+    transform: scale(0.95, 1.07) rotate(360deg) translateY(-8px);
+  }
+  100% {
+    transform: scale(1) rotate(360deg) translateY(0);
+  }
+}
+
+@keyframes xmas-uu-note {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.65);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(10px, -28px, 0) scale(1.1);
+  }
+}
+
 .xmas-warm-breath {
   animation: xmas-warm-breath 2.8s ease-in-out infinite;
+}
+
+.xmas-merry-script {
+  font-family: "Snell Roundhand", "Apple Chancery", "Georgia", "Palatino Linotype", serif;
+  font-style: italic;
+  font-weight: 800;
+  background: linear-gradient(
+    112deg,
+    #fef9c3 0%,
+    #fde047 22%,
+    #fffbeb 42%,
+    #f59e0b 62%,
+    #5eead4 88%,
+    #fef9c3 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(120, 53, 15, 0.85))
+    drop-shadow(0 8px 18px rgba(0, 0, 0, 0.62))
+    drop-shadow(0 0 20px rgba(253, 224, 71, 0.25));
+  animation: xmas-gold-shimmer 6.2s ease-in-out infinite;
+}
+
+.xmas-star-twinkle {
+  animation: xmas-star-twinkle 2.4s ease-in-out infinite;
+}
+
+.xmas-uu-vibing {
+  animation: xmas-uu-vibing 1.25s ease-in-out infinite;
+}
+
+.xmas-uu-sleep {
+  animation: xmas-uu-sleep 3.2s ease-in-out infinite;
+}
+
+.xmas-uu-pop {
+  animation: xmas-uu-pop 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xmas-uu-spin {
+  animation: xmas-uu-spin 780ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xmas-uu-note {
+  animation: xmas-uu-note 2.4s ease-out infinite;
 }
 
 .xmas-paused .xmas-bulb,
 .xmas-paused .xmas-sway,
 .xmas-paused .xmas-warm-breath,
+.xmas-paused .xmas-merry-script,
+.xmas-paused .xmas-star-twinkle,
+.xmas-paused .xmas-uu-vibing,
+.xmas-paused .xmas-uu-sleep,
+.xmas-paused .xmas-uu-note,
 .visual-lite .xmas-bulb,
 .visual-lite .xmas-sway,
-.visual-lite .xmas-warm-breath {
+.visual-lite .xmas-warm-breath,
+.visual-lite .xmas-merry-script,
+.visual-lite .xmas-star-twinkle,
+.visual-lite .xmas-uu-vibing,
+.visual-lite .xmas-uu-sleep,
+.visual-lite .xmas-uu-note {
   animation-play-state: paused !important;
 }
 
@@ -187,8 +368,19 @@
   .xmas-bulb,
   .xmas-sway,
   .xmas-warm-breath,
+  .xmas-merry-script,
+  .xmas-star-twinkle,
+  .xmas-uu-vibing,
+  .xmas-uu-sleep,
+  .xmas-uu-pop,
+  .xmas-uu-spin,
+  .xmas-uu-note,
   .xmas-tree-pop,
   .xmas-sparkle-dot {
     animation: none !important;
+  }
+
+  .liked-cover-fan-card {
+    transition: none !important;
   }
 }

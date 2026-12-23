@@ -6,19 +6,19 @@ import flake2Url from "@/assets/christmas/flake_2.webp";
 import flake3Url from "@/assets/christmas/flake_3.webp";
 import flake4Url from "@/assets/christmas/flake_4.webp";
 import garlandUrl from "@/assets/christmas/garland.webp";
-import gingerbreadUrl from "@/assets/christmas/gingerbread.webp";
 import hatUrl from "@/assets/christmas/hat.webp";
 import sleighBodyUrl from "@/assets/christmas/sleigh_body.webp";
 import snowbankUrl from "@/assets/christmas/snowbank.webp";
 import snowmanUrl from "@/assets/christmas/snowman.webp";
 import treeUrl from "@/assets/christmas/tree.webp";
+import xiaoUuSantaUrl from "@/assets/christmas/xiao_uu_santa.webp";
 
 export const CHRISTMAS_ASSETS = {
   garland: garlandUrl,
   snowbank: snowbankUrl,
   tree: treeUrl,
   snowman: snowmanUrl,
-  gingerbread: gingerbreadUrl,
+  xiaoUuSanta: xiaoUuSantaUrl,
   hat: hatUrl,
   sleighBody: sleighBodyUrl,
   deer1: deer1Url,

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { ChristmasWelcomeHeader } from "@/components/christmas/ChristmasWelcomeHeader";
 import { HolidayCornerAccent } from "@/components/christmas/HolidayCornerAccent";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
@@ -74,17 +75,8 @@ function NeteaseHomeView() {
     <div className="mx-auto max-w-[1200px] space-y-12 pb-14">
       {/* Section 1: Welcome Greeting + Daily Tracks & Personal FM */}
       <section>
-        <div className="mb-5 flex items-baseline justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[30px] font-extrabold tracking-tight text-white">
-              {ncmUser ? `Welcome, ${ncmUser.nickname}` : "Welcome"}
-            </h2>
-            {holidayActive && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/14 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-300/30">
-                🎄 圣诞极光限定
-              </span>
-            )}
-          </div>
+        <div className="mb-5 flex items-baseline justify-between gap-3">
+          <ChristmasWelcomeHeader nickname={ncmUser?.nickname} holidayActive={holidayActive} />
           {!ncmUser && (
             <div className="flex items-center gap-2">
               <button

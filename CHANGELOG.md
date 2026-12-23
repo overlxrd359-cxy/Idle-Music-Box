@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.5.1] - 2026-12-23
+
+- 完整说明：[`docs/release-notes-v1.5.1.md`](docs/release-notes-v1.5.1.md)
+- 核心变化：顶栏彩灯全面焕新为通透高级的**北欧冰晶钻石垂坠灯串**（客户端与官网同步）、圣诞模式双平台首页欢迎语升级为**双行电影感鎏金艺术字 `Merry Christmas`**、移除底栏姜饼人并上线界面内可自由拖动/位置记忆/待机摇摆打盹/单击摸头/双击快捷播控与一键潜行的**「小uu」音乐桌宠**（潜行零开销），全仓自动化单测扩充至 118 项（75 Rust + 43 Vitest）。
+
 ## [v1.5.0] - 2026-12-23
 
 - 完整说明：[`docs/release-notes-v1.5.0.md`](docs/release-notes-v1.5.0.md)

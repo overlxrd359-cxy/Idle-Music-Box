@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect } from "react";
 import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
 import { ChristmasSnowCanvas } from "@/components/christmas/ChristmasSnowCanvas";
+import { XiaoUuPet } from "@/components/christmas/XiaoUuPet";
 import { ListenTogetherModal } from "@/components/ListenTogetherModal";
 import { LyricsStageModal } from "@/components/LyricsStageModal";
 import { Navbar } from "@/components/Navbar";
@@ -17,6 +18,7 @@ import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { shouldShowWhatsNew } from "@/data/releaseHighlights";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
+import { isHolidayDecorActive } from "@/lib/holiday";
 import { extractVisualSettings } from "@/lib/settingsHydration";
 import { isTauriEnv, settingsApi, wallpaperApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
@@ -62,6 +64,8 @@ export function App() {
   const setWallpaperBlur = useAppStore((s) => s.setWallpaperBlur);
   const setWallpaperAccent = useAppStore((s) => s.setWallpaperAccent);
   const setHolidayDecorMode = useAppStore((s) => s.setHolidayDecorMode);
+  const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
+  const holidayActive = isHolidayDecorActive(holidayDecorMode);
   const setHolidaySnowEnabled = useAppStore((s) => s.setHolidaySnowEnabled);
   const isWindowFocused = useAppStore((s) => s.isWindowFocused);
   const setWindowFocused = useAppStore((s) => s.setWindowFocused);
@@ -321,6 +325,7 @@ export function App() {
       </main>
 
       <PlayerBar />
+      {holidayActive && !isLyricsOpen && <XiaoUuPet />}
 
       <LyricsStageModal />
       <QueueDrawer />

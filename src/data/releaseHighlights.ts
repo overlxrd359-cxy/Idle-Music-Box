@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.5.1": {
+    version: "1.5.1",
+    headline: "💎 北欧冰晶钻石彩灯、电影感 Merry Christmas 欢迎语与「小uu」音乐桌宠",
+    subtitle:
+      "圣诞视觉精致度与交互体验精修：摒弃繁杂花环换上通透北欧冰晶灯串，首页升级双行鎏金艺术字欢迎语，吉祥物「小uu」正式化身为可自由拖动的界面桌宠。",
+    items: [
+      {
+        tag: "冰晶彩灯",
+        title: "顶栏焕新「北欧冰晶钻石垂坠灯串」（客户端 & 官网同步）",
+        description:
+          "以纤细银金微灯丝、多面体钻石冰晶棱镜与极光青/香槟金微光露珠取代旧版松枝条，85% 留白通透克制，失焦/极简自动 0fps 冻结。",
+      },
+      {
+        tag: "艺术欢迎语",
+        title: "圣诞模式首页升级双行电影感艺术字 Merry Christmas",
+        description:
+          "网易云与 QQ 音乐双视角首页同步升级：上方呈现鎏金流光花体 Merry Christmas 与星芒点缀，下方配专属冬夜音乐祝福副标题。",
+      },
+      {
+        tag: "小uu 桌宠",
+        title: "移除底栏姜饼人，上线可自由拖动与快捷播控的「小uu」桌宠",
+        description:
+          "原版动漫圣诞帽小uu 进驻主界面：支持自由拖拽与位置记忆、听歌随拍摇摆/暂停打盹 Zzz、单击摸头撒星对话，双击或右键一键切歌/暂停/潜行，潜行销毁 WebView 依然 0 MB / 0% GPU。",
+      },
+    ],
+  },
   "1.5.0": {
     version: "1.5.0",
     headline: "🎄 3D 圣诞极光限定特别版（3D 松枝彩灯 · 真冰晶飘雪 · 物理驯鹿雪橇）",

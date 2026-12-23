@@ -300,12 +300,13 @@ export function ThemeWallpaperSection({
             <div>
               <p className="text-xs font-bold text-white">圣诞极光限定装扮（北欧主题）</p>
               <p className="text-[11px] text-white/50">
-                顶栏极光彩灯、底栏积雪、可点击圣诞树彩蛋与雪人/姜饼人挂饰 · 潜行零开销
+                北欧冰晶钻石彩灯、双行艺术字 Merry Christmas、底栏积雪与可拖动「小uu」音乐桌宠 ·
+                潜行零开销
               </p>
             </div>
           </div>
           <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200 ring-1 ring-amber-300/25">
-            v1.5.0 限定
+            v1.5.1 精修
           </span>
         </div>
 

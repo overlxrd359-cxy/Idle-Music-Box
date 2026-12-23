@@ -2,6 +2,7 @@ import { AlertTriangle, Compass, FolderPlus, Heart, LogIn, Play, Sparkles } from
 import { useEffect, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
+import { ChristmasWelcomeHeader } from "@/components/christmas/ChristmasWelcomeHeader";
 import { HolidayCornerAccent } from "@/components/christmas/HolidayCornerAccent";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
@@ -72,19 +73,11 @@ export function QqHomeView() {
       {/* Section 1: Welcome + QQ Liked Songs & Curated Mix Hero */}
       <section>
         <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <h2 className="text-[30px] font-extrabold tracking-tight text-white">
-              {qqUser ? `Welcome, ${qqUser.nickname}` : "Welcome · QQ 音乐"}
-            </h2>
-            <span className="rounded-full bg-emerald-500/18 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
-              QQ 音乐
-            </span>
-            {holidayActive && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/14 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-300/30">
-                🎄 圣诞极光限定
-              </span>
-            )}
-          </div>
+          <ChristmasWelcomeHeader
+            nickname={qqUser?.nickname}
+            holidayActive={holidayActive}
+            providerBadge="QQ 音乐"
+          />
 
           {!qqSessionUsable && (
             <div className="flex items-center gap-2">

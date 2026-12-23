@@ -1622,8 +1622,8 @@ body.xmas-active .xmas-merry-stage {
   position: absolute;
   left: 14px;
   right: 14px;
-  top: calc(100% - 6px);
-  height: 38px;
+  top: calc(100% - 4px);
+  height: 44px;
   pointer-events: none;
   z-index: 30;
   opacity: 0;
