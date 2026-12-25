@@ -79,6 +79,9 @@ pub struct AppSettings {
     /// Independent toggle for holiday snowfall Canvas particles (0fps when unfocused/lite).
     #[serde(default = "default_true")]
     pub holiday_snow_enabled: bool,
+    /// Independent toggle for the in-window "小uu" music pet (enabled by default; 0 MB / 0% GPU in Stealth Mode).
+    #[serde(default = "default_true")]
+    pub pet_enabled: bool,
     /// Last application version acknowledged by the user in the What's New dialog (local only).
     #[serde(default)]
     pub last_seen_version: Option<String>,
@@ -127,6 +130,7 @@ impl Default for AppSettings {
             wallpaper_accent: None,
             holiday_decor_mode: default_holiday_decor_mode(),
             holiday_snow_enabled: true,
+            pet_enabled: true,
             last_seen_version: None,
             audio_output_device: None,
             system_media_controls: true,
@@ -495,6 +499,7 @@ mod tests {
         assert!(!s.auto_check_updates);
         assert_eq!(s.holiday_decor_mode, "auto");
         assert!(s.holiday_snow_enabled);
+        assert!(s.pet_enabled);
     }
 
     #[test]
@@ -508,6 +513,7 @@ mod tests {
         let parsed: AppSettings = serde_json::from_str(legacy).expect("valid legacy settings");
         assert_eq!(parsed.holiday_decor_mode, "auto");
         assert!(parsed.holiday_snow_enabled);
+        assert!(parsed.pet_enabled);
     }
 
     #[test]

@@ -41,6 +41,7 @@ export const DEFAULT_APP_SETTINGS: AppSettingsDto = {
   wallpaperAccent: null,
   holidayDecorMode: "auto",
   holidaySnowEnabled: true,
+  petEnabled: true,
   lastSeenVersion: null,
   audioOutputDevice: null,
   systemMediaControls: true,
@@ -57,6 +58,7 @@ export interface HydratedVisualSettings {
   wallpaperAccent: string | null;
   holidayDecorMode: HolidayDecorMode;
   holidaySnowEnabled: boolean;
+  petEnabled: boolean;
 }
 
 /**
@@ -103,6 +105,9 @@ export function normalizeAppSettings(
       ? cfg.holidaySnowEnabled
       : DEFAULT_APP_SETTINGS.holidaySnowEnabled;
 
+  const petEnabled =
+    typeof cfg?.petEnabled === "boolean" ? cfg.petEnabled : DEFAULT_APP_SETTINGS.petEnabled;
+
   return {
     ...DEFAULT_APP_SETTINGS,
     ...(cfg ?? {}),
@@ -115,6 +120,7 @@ export function normalizeAppSettings(
     wallpaperAccent: cfg?.wallpaperAccent ?? null,
     holidayDecorMode,
     holidaySnowEnabled,
+    petEnabled,
     shortcuts: {
       ...DEFAULT_GLOBAL_SHORTCUTS,
       ...(cfg?.shortcuts ?? {}),
@@ -134,5 +140,6 @@ export function extractVisualSettings(cfg: AppSettingsDto): HydratedVisualSettin
     wallpaperAccent: normalized.wallpaperAccent,
     holidayDecorMode: normalized.holidayDecorMode as HolidayDecorMode,
     holidaySnowEnabled: normalized.holidaySnowEnabled,
+    petEnabled: normalized.petEnabled,
   };
 }

@@ -18,7 +18,6 @@ import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { shouldShowWhatsNew } from "@/data/releaseHighlights";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
-import { isHolidayDecorActive } from "@/lib/holiday";
 import { extractVisualSettings } from "@/lib/settingsHydration";
 import { isTauriEnv, settingsApi, wallpaperApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
@@ -64,9 +63,9 @@ export function App() {
   const setWallpaperBlur = useAppStore((s) => s.setWallpaperBlur);
   const setWallpaperAccent = useAppStore((s) => s.setWallpaperAccent);
   const setHolidayDecorMode = useAppStore((s) => s.setHolidayDecorMode);
-  const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
-  const holidayActive = isHolidayDecorActive(holidayDecorMode);
   const setHolidaySnowEnabled = useAppStore((s) => s.setHolidaySnowEnabled);
+  const petEnabled = useAppStore((s) => s.petEnabled);
+  const setPetEnabled = useAppStore((s) => s.setPetEnabled);
   const isWindowFocused = useAppStore((s) => s.isWindowFocused);
   const setWindowFocused = useAppStore((s) => s.setWindowFocused);
   const isLyricsOpen = useAppStore((s) => s.isLyricsOpen);
@@ -145,6 +144,7 @@ export function App() {
           setWallpaperAccent(visual.wallpaperAccent);
           setHolidayDecorMode(visual.holidayDecorMode);
           setHolidaySnowEnabled(visual.holidaySnowEnabled);
+          setPetEnabled(visual.petEnabled);
 
           if (visual.themePreset === "custom_wallpaper") {
             void wallpaperApi
@@ -198,6 +198,7 @@ export function App() {
     setWallpaperAccent,
     setHolidayDecorMode,
     setHolidaySnowEnabled,
+    setPetEnabled,
     openWhatsNew,
     loadAppVersion,
     checkUpdates,
@@ -325,7 +326,7 @@ export function App() {
       </main>
 
       <PlayerBar />
-      {holidayActive && !isLyricsOpen && <XiaoUuPet />}
+      {petEnabled && !isLyricsOpen && <XiaoUuPet />}
 
       <LyricsStageModal />
       <QueueDrawer />

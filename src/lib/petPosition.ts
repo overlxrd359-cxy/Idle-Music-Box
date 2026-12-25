@@ -115,28 +115,68 @@ export function savePetPosition(pos: PetPosition): void {
   }
 }
 
+export const PET_VOLUME_STEP = 0.05;
+
+/**
+ * Step playback volume smoothly when scrolling the mouse wheel over 小uu.
+ * Scrolling up (`deltaY < 0`) increases volume; scrolling down (`deltaY > 0`) lowers volume.
+ */
+export function adjustPetVolume(currentVolume: number, deltaY: number): number {
+  const safeCurrent = Number.isFinite(currentVolume)
+    ? Math.min(1, Math.max(0, currentVolume))
+    : 0.8;
+  if (!Number.isFinite(deltaY) || deltaY === 0) {
+    return Math.round(safeCurrent * 100) / 100;
+  }
+  const direction = deltaY < 0 ? 1 : -1;
+  const next = Math.min(1, Math.max(0, safeCurrent + direction * PET_VOLUME_STEP));
+  return Math.round(next * 100) / 100;
+}
+
+export function formatPetVolumeBubble(volume: number): string {
+  const pct = Math.round((Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0) * 100);
+  return pct <= 0 ? "🔇 已静音 (0%)" : `🔊 音量 ${pct}%`;
+}
+
 export const XIAO_UU_PLAYING_LINES: readonly string[] = [
   "♪ 呀呼！我是小uu，正在陪你听无损音乐～",
-  "🎄 Merry Christmas！摸摸头会好运加倍哦～",
   "👻 放心开黑，进潜行后小uu只占 0% GPU！",
-  "✨ 双击或右键小uu，可以直接帮你切歌、暂停或一键潜行！",
-  "❄️ 把我拖到你最顺手的角落吧，我会记住位置哒～",
-  "🎧 耳机里响着好歌，外面下着小雪，今天也很温柔呢！",
+  "✨ 双击或右键小uu，可以切歌、点红心或一键潜行！",
+  "🔊 鼠标悬停在我身上滚动滚轮，就能直接调音量哦～",
+  "🎧 耳机里响着好歌，把小uu拖到最顺手的角落吧，我会记住位置哒～",
   "🌟 网易云、QQ 音乐和本地无损，小uu全都帮你连播好啦！",
+];
+
+export const XIAO_UU_HOLIDAY_PLAYING_LINES: readonly string[] = [
+  ...XIAO_UU_PLAYING_LINES,
+  "🎄 Merry Christmas！摸摸头会好运加倍哦～",
+  "❄️ 窗外下着小雪，耳机里有好歌，这个冬天也很温柔呢！",
 ];
 
 export const XIAO_UU_PAUSED_LINES: readonly string[] = [
   "💤 音乐暂停啦，小uu先打个盹～双击我可以随时继续播放！",
-  "⛄ 歇一会儿也很好，想听歌的时候戳戳小uu就行～",
+  "✨ 歇一会儿也很好，想听歌的时候戳戳小uu就行～",
+  "🎧 随时等你回来继续放歌，小uu一直都在这里陪着你～",
+];
+
+export const XIAO_UU_HOLIDAY_PAUSED_LINES: readonly string[] = [
+  ...XIAO_UU_PAUSED_LINES,
   "🎄 Merry Christmas！点我一下，立刻陪你接着听歌！",
 ];
 
 export function pickNextXiaoUuLine(
   prevIndex: number,
   isPlaying: boolean,
+  holidayActive = true,
   randomValue: number = Math.random(),
 ): { index: number; message: string } {
-  const bank = isPlaying ? XIAO_UU_PLAYING_LINES : XIAO_UU_PAUSED_LINES;
+  const bank = isPlaying
+    ? holidayActive
+      ? XIAO_UU_HOLIDAY_PLAYING_LINES
+      : XIAO_UU_PLAYING_LINES
+    : holidayActive
+      ? XIAO_UU_HOLIDAY_PAUSED_LINES
+      : XIAO_UU_PAUSED_LINES;
   const count = bank.length;
   const clamped = Number.isFinite(randomValue) ? Math.min(0.999999, Math.max(0, randomValue)) : 0;
   let index = Math.floor(clamped * count);

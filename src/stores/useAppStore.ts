@@ -54,6 +54,11 @@ export type TrackContextMenuState =
       track: QqTrackDto;
       queue?: QqTrackDto[];
       index?: number;
+      removableFromPlaylist?: {
+        dirId: number;
+        playlistTitle: string;
+        onRemoved?: (songMid: string) => void;
+      };
     };
 
 const DEFAULT_AURORA: AuroraPalette = {
@@ -100,6 +105,8 @@ interface AppStore {
   setHolidayDecorMode: (mode: HolidayDecorMode) => void;
   holidaySnowEnabled: boolean;
   setHolidaySnowEnabled: (enabled: boolean) => void;
+  petEnabled: boolean;
+  setPetEnabled: (enabled: boolean) => void;
   isWindowFocused: boolean;
   setWindowFocused: (focused: boolean) => void;
   activeAurora: AuroraPalette;
@@ -210,6 +217,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setHolidayDecorMode: (holidayDecorMode) => set({ holidayDecorMode }),
   holidaySnowEnabled: true,
   setHolidaySnowEnabled: (holidaySnowEnabled) => set({ holidaySnowEnabled }),
+  petEnabled: true,
+  setPetEnabled: (petEnabled) => set({ petEnabled }),
   isWindowFocused: true,
   setWindowFocused: (isWindowFocused) => set({ isWindowFocused }),
   activeAurora: DEFAULT_AURORA,

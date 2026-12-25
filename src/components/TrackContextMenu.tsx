@@ -1,4 +1,4 @@
-import { Disc3, Heart, ListEnd, ListPlus, ListStart, Play, User } from "lucide-react";
+import { Disc3, Heart, ListEnd, ListPlus, ListStart, Play, Trash2, User } from "lucide-react";
 import { useEffect } from "react";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { qqTrackToMusicTrack } from "@/lib/qqSession";
@@ -19,6 +19,7 @@ export function TrackContextMenu() {
   const toggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
   const qqLikedMids = useQqStore((s) => s.likedSongMids);
   const toggleLikeQq = useQqStore((s) => s.toggleLikeQq);
+  const removeTrackFromQqPlaylist = useQqStore((s) => s.removeTrackFromQqPlaylist);
   const showToast = useToastStore((s) => s.showToast);
 
   const {
@@ -48,7 +49,7 @@ export function TrackContextMenu() {
   const top = Math.min(menu.y, window.innerHeight - 310);
 
   if (menu.provider === "qq") {
-    const { track, queue, index } = menu;
+    const { track, queue, index, removableFromPlaylist } = menu;
     const primarySinger = track.singers?.find((s) => Boolean(s.singerMid));
     const qqLiked = qqLikedMids.includes(track.songMid);
 
@@ -129,6 +130,28 @@ export function TrackContextMenu() {
             <ListPlus className="h-3.5 w-3.5 text-white/70" />
             收藏到 QQ 歌单
           </button>
+
+          {removableFromPlaylist && track.songId > 0 && (
+            <button
+              onClick={() => {
+                const { dirId, playlistTitle, onRemoved } = removableFromPlaylist;
+                openContextMenu(null);
+                void removeTrackFromQqPlaylist(
+                  dirId,
+                  track.songId,
+                  playlistTitle,
+                  track.songMid,
+                  track.title,
+                ).then((ok) => {
+                  if (ok) onRemoved?.(track.songMid);
+                });
+              }}
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-rose-300 transition hover:bg-rose-500/15"
+            >
+              <Trash2 className="h-3.5 w-3.5 text-rose-400" />
+              从当前歌单移出
+            </button>
+          )}
 
           {primarySinger && (
             <button

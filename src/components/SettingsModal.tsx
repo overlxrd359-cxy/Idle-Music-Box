@@ -65,6 +65,8 @@ export function SettingsModal() {
   const setHolidayDecorMode = useAppStore((s) => s.setHolidayDecorMode);
   const holidaySnowEnabled = useAppStore((s) => s.holidaySnowEnabled);
   const setHolidaySnowEnabled = useAppStore((s) => s.setHolidaySnowEnabled);
+  const petEnabled = useAppStore((s) => s.petEnabled);
+  const setPetEnabled = useAppStore((s) => s.setPetEnabled);
 
   const scrobble = usePlayerStore((s) => s.snapshot.scrobbleStatus);
   const stealthCount = usePlayerStore((s) => s.snapshot.stealthCount);
@@ -100,6 +102,7 @@ export function SettingsModal() {
         setWallpaperAccent(visual.wallpaperAccent);
         setHolidayDecorMode(visual.holidayDecorMode);
         setHolidaySnowEnabled(visual.holidaySnowEnabled);
+        setPetEnabled(visual.petEnabled);
       }),
       settingsApi.getPlatformInfo().then(setPlatform),
       settingsApi.getCacheStats().then(setCache),
@@ -122,6 +125,7 @@ export function SettingsModal() {
     setWallpaperAccent,
     setHolidayDecorMode,
     setHolidaySnowEnabled,
+    setPetEnabled,
     setWallpaperDataUrl,
     showToast,
   ]);
@@ -294,6 +298,7 @@ export function SettingsModal() {
             wallpaperAccent={wallpaperAccent}
             holidayDecorMode={holidayDecorMode}
             holidaySnowEnabled={holidaySnowEnabled}
+            petEnabled={petEnabled}
             importingWp={importingWp}
             onSelectTheme={handleSelectTheme}
             onSelectVisualMode={(mode) => {
@@ -311,6 +316,10 @@ export function SettingsModal() {
             onToggleHolidaySnow={(enabled) => {
               setHolidaySnowEnabled(enabled);
               void persist({ ...settings, holidaySnowEnabled: enabled });
+            }}
+            onTogglePetEnabled={(enabled) => {
+              setPetEnabled(enabled);
+              void persist({ ...settings, petEnabled: enabled });
             }}
             onPickWallpaper={() => void handlePickWallpaper()}
             onClearWallpaper={() => void handleClearWallpaper()}

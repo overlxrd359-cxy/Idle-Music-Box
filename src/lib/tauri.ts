@@ -242,6 +242,7 @@ export interface AppSettingsDto {
   wallpaperAccent: string | null;
   holidayDecorMode: string;
   holidaySnowEnabled: boolean;
+  petEnabled: boolean;
   lastSeenVersion: string | null;
   audioOutputDevice: string | null;
   systemMediaControls: boolean;
@@ -439,6 +440,8 @@ export const qqApi = {
   likeTrack: (songId: number, like: boolean) => invoke<boolean>("qq_like_track", { songId, like }),
   playlistAddTrack: (dirId: number, songId: number) =>
     invoke<boolean>("qq_playlist_add_track", { dirId, songId }),
+  playlistRemoveTrack: (dirId: number, songId: number) =>
+    invoke<boolean>("qq_playlist_remove_track", { dirId, songId }),
 };
 
 export const settingsApi = {

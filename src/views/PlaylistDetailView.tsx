@@ -1,5 +1,5 @@
-import { Heart, ListEnd, ListPlus, Play, Search, SkipForward, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Heart, ListEnd, ListPlus, Play, Search, SkipForward, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
@@ -40,8 +40,12 @@ export function PlaylistDetailView({
 
   const ncmLikedIds = useNeteaseStore((s) => s.likedTrackIds);
   const ncmToggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
+  const qqUser = useQqStore((s) => s.user);
+  const qqUserPlaylists = useQqStore((s) => s.userPlaylists);
   const qqLikedMids = useQqStore((s) => s.likedSongMids);
   const qqToggleLike = useQqStore((s) => s.toggleLikeQq);
+  const qqRemoveFromPlaylist = useQqStore((s) => s.removeTrackFromQqPlaylist);
+  const qqRemovePendingKeys = useQqStore((s) => s.playlistRemovePendingKeys);
 
   const { currentTrack, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
     useUnifiedPlayback();
@@ -94,6 +98,31 @@ export function PlaylistDetailView({
       };
     }
   }, [neteaseId, qqDissId, showToast]);
+
+  const ownedQqPlaylist = useMemo(() => {
+    if (!qqDissId || !qqUser || qqUser.isExpired) return null;
+    const matched = qqUserPlaylists.find((p) => p.id === qqDissId && p.isUserCreated);
+    if (!matched) return null;
+    const dirId =
+      matched.dirId && matched.dirId > 0 ? matched.dirId : (qqDetail?.playlist.dirId ?? 0);
+    return dirId > 0 ? { ...matched, dirId } : null;
+  }, [qqDissId, qqUser, qqUserPlaylists, qqDetail]);
+
+  const handleQqTrackRemovedLocally = useCallback((removedMid: string) => {
+    setQqDetail((prev) => {
+      if (!prev) return prev;
+      const nextTracks = prev.tracks.filter((t) => t.songMid !== removedMid);
+      if (nextTracks.length === prev.tracks.length) return prev;
+      return {
+        ...prev,
+        playlist: {
+          ...prev.playlist,
+          trackCount: Math.max(0, prev.playlist.trackCount - 1),
+        },
+        tracks: nextTracks,
+      };
+    });
+  }, []);
 
   if (qqDissId) {
     if (loading && !qqDetail) {
@@ -214,6 +243,13 @@ export function PlaylistDetailView({
                     track: tr,
                     queue: filtered,
                     index: idx,
+                    removableFromPlaylist: ownedQqPlaylist
+                      ? {
+                          dirId: ownedQqPlaylist.dirId,
+                          playlistTitle: playlist.title,
+                          onRemoved: handleQqTrackRemovedLocally,
+                        }
+                      : undefined,
                   });
                 }}
                 className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition ${
@@ -301,6 +337,31 @@ export function PlaylistDetailView({
                   >
                     <ListPlus className="h-4 w-4" />
                   </button>
+                  {ownedQqPlaylist && tr.songId > 0 && (
+                    <button
+                      type="button"
+                      disabled={Boolean(
+                        qqRemovePendingKeys[`${ownedQqPlaylist.dirId}:${tr.songId}`],
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void qqRemoveFromPlaylist(
+                          ownedQqPlaylist.dirId,
+                          tr.songId,
+                          playlist.title,
+                          tr.songMid,
+                          tr.title,
+                        ).then((ok) => {
+                          if (ok) handleQqTrackRemovedLocally(tr.songMid);
+                        });
+                      }}
+                      title="从当前自建歌单移出"
+                      aria-label={`从当前歌单移出 ${tr.title}`}
+                      className="cursor-pointer rounded-lg p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-rose-500/15 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => {

@@ -656,6 +656,15 @@ async fn qq_playlist_add_track(
     Ok(qq.modify_playlist_song(dir_id, song_id, true).await?)
 }
 
+#[tauri::command]
+async fn qq_playlist_remove_track(
+    dir_id: i64,
+    song_id: i64,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<bool, AppError> {
+    Ok(qq.modify_playlist_song(dir_id, song_id, false).await?)
+}
+
 // ---------- NetEase Listen Together (一起听) Commands ----------
 
 #[tauri::command]
@@ -876,6 +885,7 @@ pub fn run() {
             qq_toplist_detail,
             qq_like_track,
             qq_playlist_add_track,
+            qq_playlist_remove_track,
             listen_together_state,
             listen_together_create,
             listen_together_join,

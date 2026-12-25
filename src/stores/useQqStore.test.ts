@@ -11,6 +11,7 @@ const { mockQqApi } = vi.hoisted(() => ({
     getToplists: vi.fn(),
     likeTrack: vi.fn(),
     playlistAddTrack: vi.fn(),
+    playlistRemoveTrack: vi.fn(),
     logout: vi.fn(),
     getLyric: vi.fn(),
   },
@@ -57,6 +58,7 @@ describe("useQqStore", () => {
       likedTracks: [],
       likedSongMids: [],
       likePendingMids: {},
+      playlistRemovePendingKeys: {},
       featuredPlaylists: [],
       toplists: [],
       lyricsCache: {},
@@ -220,5 +222,101 @@ describe("useQqStore", () => {
     expect(ok).toBe(true);
     expect(mockQqApi.playlistAddTrack).toHaveBeenCalledWith(201, 97773);
     expect(useQqStore.getState().likedSongMids).toContain("0039MnYb0qxYhV");
+  });
+
+  it("removes QQ track from owned playlist, syncs liked state for dirId 201, and deduplicates concurrent calls", async () => {
+    useQqStore.setState({
+      user: SAMPLE_USER,
+      userPlaylists: [
+        { ...SAMPLE_PLAYLIST, dirId: 201, isUserCreated: true, trackCount: 12 },
+        {
+          id: 888001,
+          dirId: 7,
+          title: "深夜刷副本",
+          subtitle: "5 首歌曲",
+          creator: "QQ测试用户",
+          coverUrl: "",
+          trackCount: 5,
+          isLiked: false,
+          isUserCreated: true,
+        },
+      ],
+      likedSongMids: ["0039MnYb0qxYhV"],
+    });
+
+    let resolveRemove!: (val: boolean) => void;
+    mockQqApi.playlistRemoveTrack.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveRemove = resolve;
+        }),
+    );
+    mockQqApi.getUserPlaylists.mockResolvedValueOnce([
+      { ...SAMPLE_PLAYLIST, dirId: 201, isUserCreated: true, trackCount: 12 },
+      {
+        id: 888001,
+        dirId: 7,
+        title: "深夜刷副本",
+        subtitle: "4 首歌曲",
+        creator: "QQ测试用户",
+        coverUrl: "",
+        trackCount: 4,
+        isLiked: false,
+        isUserCreated: true,
+      },
+    ]);
+
+    const p1 = useQqStore
+      .getState()
+      .removeTrackFromQqPlaylist(7, 97773, "深夜刷副本", "0039MnYb0qxYhV", "晴天");
+    const p2 = useQqStore
+      .getState()
+      .removeTrackFromQqPlaylist(7, 97773, "深夜刷副本", "0039MnYb0qxYhV", "晴天");
+    expect(mockQqApi.playlistRemoveTrack).toHaveBeenCalledTimes(1);
+
+    resolveRemove(true);
+    const [ok1, ok2] = await Promise.all([p1, p2]);
+    expect(ok1).toBe(true);
+    expect(ok2).toBe(false);
+    expect(useQqStore.getState().userPlaylists[1].trackCount).toBe(4);
+    expect(useQqStore.getState().likedSongMids).toContain("0039MnYb0qxYhV");
+
+    // Removing from dirId=201 ("我喜欢") also strips the track from likedSongMids
+    mockQqApi.playlistRemoveTrack.mockResolvedValueOnce(true);
+    mockQqApi.getUserPlaylists.mockResolvedValueOnce([
+      { ...SAMPLE_PLAYLIST, dirId: 201, isUserCreated: true, trackCount: 11 },
+      {
+        id: 888001,
+        dirId: 7,
+        title: "深夜刷副本",
+        subtitle: "4 首歌曲",
+        creator: "QQ测试用户",
+        coverUrl: "",
+        trackCount: 4,
+        isLiked: false,
+        isUserCreated: true,
+      },
+    ]);
+    const okLiked = await useQqStore
+      .getState()
+      .removeTrackFromQqPlaylist(201, 97773, "我喜欢", "0039MnYb0qxYhV", "晴天");
+    expect(okLiked).toBe(true);
+    expect(useQqStore.getState().likedSongMids).not.toContain("0039MnYb0qxYhV");
+    expect(useQqStore.getState().userPlaylists[0].trackCount).toBe(11);
+  });
+
+  it("marks QQ session expired when removeTrackFromQqPlaylist returns authExpired", async () => {
+    useQqStore.setState({ user: SAMPLE_USER });
+    mockQqApi.playlistRemoveTrack.mockRejectedValueOnce({
+      kind: "authExpired",
+      message: "QQ 音乐登录态已失效，请重新扫码登录",
+    });
+
+    const ok = await useQqStore
+      .getState()
+      .removeTrackFromQqPlaylist(7, 97773, "深夜刷副本", "0039MnYb0qxYhV", "晴天");
+    expect(ok).toBe(false);
+    expect(useQqStore.getState().user?.isExpired).toBe(true);
+    expect(useToastStore.getState().toasts.length).toBeGreaterThan(0);
   });
 });

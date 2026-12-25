@@ -29,6 +29,7 @@ interface QqStore {
   likedTracks: QqTrackDto[];
   likedSongMids: string[];
   likePendingMids: Record<string, boolean>;
+  playlistRemovePendingKeys: Record<string, boolean>;
   featuredPlaylists: QqPlaylistDto[];
   toplists: QqToplistCardDto[];
   lyricsCache: Record<string, LyricLineDto[]>;
@@ -52,6 +53,13 @@ interface QqStore {
     playlistTitle: string,
     songMid?: string,
   ) => Promise<boolean>;
+  removeTrackFromQqPlaylist: (
+    dirId: number,
+    songId: number,
+    playlistTitle: string,
+    songMid?: string,
+    trackTitle?: string,
+  ) => Promise<boolean>;
   logout: () => Promise<void>;
   loadLyric: (songId: number, songMid: string, title: string) => Promise<LyricLineDto[]>;
 }
@@ -63,6 +71,7 @@ export const useQqStore = create<QqStore>((set, get) => ({
   likedTracks: [],
   likedSongMids: [],
   likePendingMids: {},
+  playlistRemovePendingKeys: {},
   featuredPlaylists: [],
   toplists: [],
   lyricsCache: {},
@@ -321,6 +330,69 @@ export const useQqStore = create<QqStore>((set, get) => ({
     }
   },
 
+  removeTrackFromQqPlaylist: async (dirId, songId, playlistTitle, songMid, trackTitle) => {
+    const { user, playlistRemovePendingKeys } = get();
+    if (!user || evaluateQqSessionHealth(user).status === "expired") {
+      set({ preferredLoginTab: "qq" });
+      useNeteaseStore.getState().setLoginModalOpen(true);
+      useToastStore.getState().showToast("请先登录 QQ 音乐后再管理自建歌单", "info", 3200);
+      return false;
+    }
+    if (dirId <= 0 || songId <= 0) {
+      useToastStore.getState().showToast("该歌单或曲目缺少有效标识，暂无法移出", "error", 3200);
+      return false;
+    }
+
+    const pendingKey = `${dirId}:${songId}`;
+    if (playlistRemovePendingKeys[pendingKey]) {
+      return false;
+    }
+    if (!isTauriEnv()) return false;
+
+    set((s) => ({
+      playlistRemovePendingKeys: { ...s.playlistRemovePendingKeys, [pendingKey]: true },
+    }));
+
+    try {
+      await qqApi.playlistRemoveTrack(dirId, songId);
+      set((s) => ({
+        likedSongMids:
+          dirId === 201 && songMid ? s.likedSongMids.filter((m) => m !== songMid) : s.likedSongMids,
+        likedTracks:
+          dirId === 201 && songMid
+            ? s.likedTracks.filter((t) => t.songMid !== songMid)
+            : s.likedTracks,
+        userPlaylists: s.userPlaylists.map((pl) =>
+          pl.dirId === dirId || (dirId === 201 && pl.isLiked)
+            ? { ...pl, trackCount: Math.max(0, pl.trackCount - 1) }
+            : pl,
+        ),
+      }));
+      void get().refreshUserPlaylists();
+      const label = trackTitle ? `《${trackTitle}》` : "该曲目";
+      useToastStore
+        .getState()
+        .showToast(`已从 QQ 歌单「${playlistTitle}」移出${label}`, "success", 2600);
+      return true;
+    } catch (err) {
+      const parsed = parseAppError(err);
+      if (parsed.kind === "authExpired") {
+        set((s) => ({
+          user: s.user ? { ...s.user, isExpired: true } : null,
+          preferredLoginTab: "qq",
+        }));
+      }
+      useToastStore.getState().showToast(parsed.message, "error", 3800);
+      return false;
+    } finally {
+      set((s) => {
+        const nextPending = { ...s.playlistRemovePendingKeys };
+        delete nextPending[pendingKey];
+        return { playlistRemovePendingKeys: nextPending };
+      });
+    }
+  },
+
   logout: async () => {
     if (isTauriEnv()) {
       await qqApi.logout();
@@ -332,6 +404,7 @@ export const useQqStore = create<QqStore>((set, get) => ({
       likedTracks: [],
       likedSongMids: [],
       likePendingMids: {},
+      playlistRemovePendingKeys: {},
       lastNotifiedExpiryKey: null,
     });
   },

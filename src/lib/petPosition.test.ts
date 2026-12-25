@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  adjustPetVolume,
   clampPetPosition,
   defaultPetPosition,
+  formatPetVolumeBubble,
   PET_BOTTOM_CLEARANCE_PX,
   PET_EDGE_MARGIN_PX,
   PET_MIN_TOP_PX,
   pickBubblePlacement,
   pickNextXiaoUuLine,
+  XIAO_UU_HOLIDAY_PLAYING_LINES,
   XIAO_UU_PAUSED_LINES,
   XIAO_UU_PLAYING_LINES,
 } from "@/lib/petPosition";
@@ -43,16 +46,35 @@ describe("petPosition", () => {
     expect(pos.y).toBeGreaterThanOrEqual(PET_MIN_TOP_PX);
   });
 
-  it("picks non-repeating Xiao UU lines matching playback state", () => {
-    const first = pickNextXiaoUuLine(-1, true, 0);
+  it("picks non-repeating Xiao UU lines matching playback and holiday state", () => {
+    const first = pickNextXiaoUuLine(-1, true, false, 0);
     expect(first.message).toBe(XIAO_UU_PLAYING_LINES[0]);
 
-    const second = pickNextXiaoUuLine(0, true, 0);
+    const second = pickNextXiaoUuLine(0, true, false, 0);
     expect(second.index).toBe(1);
     expect(second.message).toBe(XIAO_UU_PLAYING_LINES[1]);
 
-    const paused = pickNextXiaoUuLine(-1, false, 0.5);
+    // Non-holiday mode excludes seasonal Christmas greetings
+    for (const line of XIAO_UU_PLAYING_LINES) {
+      expect(line).not.toContain("Merry Christmas");
+    }
+    expect(XIAO_UU_HOLIDAY_PLAYING_LINES.length).toBeGreaterThan(XIAO_UU_PLAYING_LINES.length);
+
+    const paused = pickNextXiaoUuLine(-1, false, false, 0.5);
     expect(XIAO_UU_PAUSED_LINES).toContain(paused.message);
+  });
+
+  it("adjusts and formats Xiao UU wheel volume with strict [0, 1] clamping", () => {
+    expect(adjustPetVolume(0.5, -100)).toBe(0.55);
+    expect(adjustPetVolume(0.5, 100)).toBe(0.45);
+    expect(adjustPetVolume(0.98, -100)).toBe(1);
+    expect(adjustPetVolume(0.02, 100)).toBe(0);
+    expect(adjustPetVolume(0.5, 0)).toBe(0.5);
+    expect(adjustPetVolume(Number.NaN, -100)).toBe(0.85);
+
+    expect(formatPetVolumeBubble(0)).toBe("🔇 已静音 (0%)");
+    expect(formatPetVolumeBubble(0.75)).toBe("🔊 音量 75%");
+    expect(formatPetVolumeBubble(1.5)).toBe("🔊 音量 100%");
   });
 
   it("moves the bubble beside Xiao UU when there is no room above (never under the navbar)", () => {

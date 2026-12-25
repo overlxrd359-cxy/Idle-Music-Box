@@ -1,4 +1,14 @@
-import { Ghost, Pause, Play, RotateCcw, SkipBack, SkipForward, Sparkles, X } from "lucide-react";
+import {
+  Ghost,
+  Heart,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  Sparkles,
+  X,
+} from "lucide-react";
 import {
   type CSSProperties,
   useCallback,
@@ -10,10 +20,13 @@ import {
 import { CHRISTMAS_ASSETS } from "@/components/christmas/christmasAssets";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
+import { isHolidayDecorActive } from "@/lib/holiday";
 import {
+  adjustPetVolume,
   type BubbleSize,
   clampPetPosition,
   defaultPetPosition,
+  formatPetVolumeBubble,
   loadSavedPetPosition,
   type PetBubbleAlign,
   type PetBubbleSide,
@@ -75,8 +88,24 @@ type PetAnimMode = "vibing" | "sleep" | "pop" | "spin";
  */
 export function XiaoUuPet() {
   const visualMode = useAppStore((s) => s.visualMode);
+  const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
+  const holidayActive = isHolidayDecorActive(holidayDecorMode);
   const showToast = useToastStore((s) => s.showToast);
-  const { isPlaying, togglePlay, next: nextTrack, prev: prevTrack } = useUnifiedPlayback();
+  const {
+    currentTrack,
+    isPlaying,
+    isLiked,
+    volume,
+    setVolume,
+    togglePlay,
+    toggleCurrentLike,
+    next: nextTrack,
+    prev: prevTrack,
+  } = useUnifiedPlayback();
+
+  const petRef = useRef<HTMLElement>(null);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
 
   const [viewport, setViewport] = useState(() => ({
     width: window.innerWidth,
@@ -151,6 +180,24 @@ export function XiaoUuPet() {
     }, durationMs);
   }, []);
 
+  // Non-passive wheel listener so scrolling over 小uu adjusts volume cleanly without scrolling the page
+  useEffect(() => {
+    const el = petRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if ((e.target as HTMLElement | null)?.closest("[data-uu-bubble]")) return;
+      if (e.deltaY === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const nextVolume = adjustPetVolume(volumeRef.current, e.deltaY);
+      volumeRef.current = nextVolume;
+      setVolume(nextVolume);
+      showBubble(formatPetVolumeBubble(nextVolume), 1400);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [setVolume, showBubble]);
+
   const triggerActionAnim = useCallback((kind: "pop" | "spin", durationMs: number) => {
     setActionAnim(kind);
     setBurstKey((k) => k + 1);
@@ -215,7 +262,7 @@ export function XiaoUuPet() {
     // Delay single-click briefly so double-click opens quick actions cleanly without flashing a toast
     if (clickTimerRef.current !== null) window.clearTimeout(clickTimerRef.current);
     clickTimerRef.current = window.setTimeout(() => {
-      const picked = pickNextXiaoUuLine(lastLineIdxRef.current, isPlaying);
+      const picked = pickNextXiaoUuLine(lastLineIdxRef.current, isPlaying, holidayActive);
       lastLineIdxRef.current = picked.index;
       triggerActionAnim("pop", 480);
       showBubble(picked.message, 3200);
@@ -276,8 +323,9 @@ export function XiaoUuPet() {
 
   return (
     <section
+      ref={petRef}
       aria-label="小uu 音乐桌宠"
-      title="拖动小uu移动位置 · 单击摸头 · 双击或右键呼出播控"
+      title="拖动移动位置 · 滚轮调音量 · 单击摸头 · 双击或右键呼出播控"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -348,8 +396,34 @@ export function XiaoUuPet() {
               <button
                 type="button"
                 onClick={() => {
+                  if (!currentTrack) {
+                    showBubble("🎵 还没有正在播放的曲目哦～", 1800);
+                    return;
+                  }
+                  const willLike = !isLiked;
+                  toggleCurrentLike();
+                  triggerActionAnim("pop", 460);
+                  showBubble(willLike ? "❤️ 已请求为你点亮红心～" : "🤍 已请求取消红心收藏～", 1800);
+                }}
+                title={isLiked ? "取消喜欢当前曲目" : "喜欢当前曲目"}
+                className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${
+                  isLiked
+                    ? "bg-rose-500/25 text-rose-400 hover:bg-rose-500/35"
+                    : "bg-white/10 text-white/85 hover:bg-white/20 hover:text-rose-300"
+                }`}
+              >
+                <Heart className={`h-3.5 w-3.5 ${isLiked ? "fill-rose-500 text-rose-400" : ""}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   triggerActionAnim("spin", 780);
-                  showBubble("🌟 Merry Christmas！撒一把极光星屑～", 2400);
+                  showBubble(
+                    holidayActive
+                      ? "🌟 Merry Christmas！撒一把极光星屑～"
+                      : "🌟 撒一把极光星屑，祝你听歌好心情～",
+                    2400,
+                  );
                 }}
                 title="开心转圈圈"
                 className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-amber-400/20 text-amber-200 transition hover:bg-amber-400/32"

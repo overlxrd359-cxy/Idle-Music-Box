@@ -1,4 +1,12 @@
-import { Image as ImageIcon, Palette, Snowflake, Trash2, TreePine, Upload } from "lucide-react";
+import {
+  Ghost,
+  Image as ImageIcon,
+  Palette,
+  Snowflake,
+  Trash2,
+  TreePine,
+  Upload,
+} from "lucide-react";
 import type { WallpaperInfoDto } from "@/lib/tauri";
 import type { HolidayDecorMode, ThemePreset, VisualMode } from "@/types/music";
 
@@ -53,12 +61,14 @@ interface ThemeWallpaperSectionProps {
   wallpaperAccent: string | null;
   holidayDecorMode: HolidayDecorMode;
   holidaySnowEnabled: boolean;
+  petEnabled: boolean;
   importingWp: boolean;
   onSelectTheme: (preset: ThemePreset) => void;
   onSelectVisualMode: (mode: VisualMode) => void;
   onToggleAudioReactive: (enabled: boolean) => void;
   onSelectHolidayMode: (mode: HolidayDecorMode) => void;
   onToggleHolidaySnow: (enabled: boolean) => void;
+  onTogglePetEnabled: (enabled: boolean) => void;
   onPickWallpaper: () => void;
   onClearWallpaper: () => void;
   onChangeDim: (dim: number) => void;
@@ -79,12 +89,14 @@ export function ThemeWallpaperSection({
   wallpaperAccent,
   holidayDecorMode,
   holidaySnowEnabled,
+  petEnabled,
   importingWp,
   onSelectTheme,
   onSelectVisualMode,
   onToggleAudioReactive,
   onSelectHolidayMode,
   onToggleHolidaySnow,
+  onTogglePetEnabled,
   onPickWallpaper,
   onClearWallpaper,
   onChangeDim,
@@ -300,13 +312,12 @@ export function ThemeWallpaperSection({
             <div>
               <p className="text-xs font-bold text-white">圣诞极光限定装扮（北欧主题）</p>
               <p className="text-[11px] text-white/50">
-                北欧冰晶钻石彩灯、双行艺术字 Merry Christmas、底栏积雪与可拖动「小uu」音乐桌宠 ·
-                潜行零开销
+                北欧冰晶钻石彩灯、双行艺术字 Merry Christmas 与底栏积雪 · 潜行零开销
               </p>
             </div>
           </div>
           <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200 ring-1 ring-amber-300/25">
-            v1.5.1 精修
+            冬日限定
           </span>
         </div>
 
@@ -354,6 +365,30 @@ export function ThemeWallpaperSection({
             className="h-4 w-4 cursor-pointer accent-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
           />
         </div>
+      </div>
+
+      {/* Standalone Xiao UU Music Pet Toggle (decoupled from seasonal holiday mode) */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-teal-400/18 bg-white/[0.04] px-4 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <Ghost className="h-4 w-4 shrink-0 text-teal-300" />
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-bold text-white">「小uu」音乐桌宠（全年常驻可选）</p>
+              <span className="rounded-full bg-teal-400/15 px-2 py-0.5 text-[10px] font-semibold text-teal-200 ring-1 ring-teal-300/25">
+                独立开关
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-white/48">
+              拖动记位、悬停滚轮调音量、双击/右键快捷切歌与点红心 · 潜行销毁窗口后 0 MB / 0% GPU
+            </p>
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          checked={petEnabled}
+          onChange={(e) => onTogglePetEnabled(e.target.checked)}
+          className="h-4 w-4 shrink-0 cursor-pointer accent-teal-400"
+        />
       </div>
     </section>
   );
