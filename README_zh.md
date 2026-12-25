@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.5.2-10B981?style=flat-square" alt="Release v1.5.2" />
+    <img src="https://img.shields.io/badge/Release-v1.5.3-10B981?style=flat-square" alt="Release v1.5.3" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -260,6 +260,9 @@ pnpm tauri build
 <details>
 <summary><strong>📝 近期版本发布记录</strong></summary>
 
+- [**v1.5.3**](./docs/release-notes-v1.5.3.md) — 「小uu」桌宠独立常驻开关（与圣诞装扮解耦，默认常驻）、悬停滚轮调音量与播控胶囊一键红心，以及本人自建 QQ 音乐歌单「从歌单移出」行操作与右键菜单闭环（**129 项自动化单测**）。
+- [**v1.5.2**](./docs/release-notes-v1.5.2.md) — 小uu 对话气泡与播控胶囊智能避让顶栏及边缘，网易云与 QQ 双平台音乐库「我喜欢的音乐」Hero 卡片焕新（封面叠层、单首真歌词摘录与一键随机播放）。
+- [**v1.5.1**](./docs/release-notes-v1.5.1.md) — 顶栏焕新北欧冰晶钻石垂坠彩灯（双端同步）、电影感鎏金 Merry Christmas 欢迎语、上线可拖动与快捷播控的「小uu」音乐桌宠。
 - [**v1.5.0**](./docs/release-notes-v1.5.0.md) — **圣诞极光限定特别版**：零新增依赖打造顶栏北欧极光彩灯串、两层景深飘雪 Canvas（≤54 粒子 + 全屏歌词慢雪、失焦/极简 0fps 冻结、潜行零占用）、底栏磨砂积雪与可点击圣诞树星屑祝福彩蛋、雪人/姜饼人挂饰、封面圣诞帽、首页冬青铃铛角标，以及离线持久化应季（12.20–1.3）/ 常驻 / 关闭控制开关（**114 项自动化单测**）。
 - [**v1.4.4**](./docs/release-notes-v1.4.4.md) — `prev_track` 抽纯函数补齐单测、`PlayerSnapshot` 引入锁内单调 `revision` 序号杜绝前端旧包竞态覆盖并清理 `usePlayerStore.error` 死字段、双语 README 细节口径全面对齐、统一 Windows/macOS `bench-stealth` CPU/内存测量方法论。
 - [**v1.4.3**](./docs/release-notes-v1.4.3.md) — 一起听全生命周期移交具名枚举 FSM（`Idle | Active`）、音频与存储加固（备份回滚式安全替换 `replace_file_safely` + 显式敏感目录校验）、本地加密会话升级至标准 RFC 2104 HMAC-SHA256（`IMB_FK_V2`，100% 兼容 `IMB_FK_V1`）。

@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.5.3] - 2026-12-25
+
+- 完整说明：[`docs/release-notes-v1.5.3.md`](docs/release-notes-v1.5.3.md)
+- 核心变化：将「小uu」音乐桌宠从圣诞装扮解耦为全年默认常驻独立开关（`petEnabled`，设置页随时独立开关、非圣诞自动切日常台词），新增悬停滚轮微调音量（不误滚页面）与双击/右键胶囊一键红心收藏；新增本人自建 QQ 音乐歌单「从歌单移出」行操作与右键菜单闭环（复用后端 `DelSonglist`，内置防并发去重锁与红心同步），全仓自动化单测扩充至 129 项（75 Rust + 54 Vitest）。
+
 ## [v1.5.2] - 2026-12-23
 
 - 完整说明：[`docs/release-notes-v1.5.2.md`](docs/release-notes-v1.5.2.md)

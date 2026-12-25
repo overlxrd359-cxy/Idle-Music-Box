@@ -12,6 +12,26 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.5.3": {
+    version: "1.5.3",
+    headline: "👻 小uu 全年常驻独立开关 & QQ 自建歌单移出单曲",
+    subtitle:
+      "将「小uu」从圣诞限定解耦为全年默认常驻桌宠并补齐滚轮调音量与一键红心；同时补齐本人自建 QQ 音乐歌单的「从歌单移出」闭环。",
+    items: [
+      {
+        tag: "小uu 升级",
+        title: "「小uu」桌宠独立常驻开关、滚轮调音量与胶囊一键红心",
+        description:
+          "小uu 与圣诞装扮正式解耦（默认常驻，设置页随时独立开关），非圣诞季自动切换全年通用台词；悬停小uu 滚轮即可顺滑微调音量（不误滚页面），双击/右键胶囊新增一键红心收藏当前曲目。",
+      },
+      {
+        tag: "QQ 歌单",
+        title: "本人自建 QQ 音乐歌单支持「从歌单移出」",
+        description:
+          "复用后端已验证的 DelSonglist 接口，在本人自建 QQ 歌单详情页行操作与右键菜单新增「从当前歌单移出」，即时更新列表与曲目计数，并同步维护「我喜欢」红心状态。",
+      },
+    ],
+  },
   "1.5.2": {
     version: "1.5.2",
     headline: "👻 小uu 气泡智能避让顶栏 & 双平台「我喜欢」质感 Hero 卡片",
@@ -386,10 +406,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.5.0",
-      headline: `已更新至 v${clean || "1.5.0"}`,
+      version: clean || "1.5.3",
+      headline: `已更新至 v${clean || "1.5.3"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.5.0"].items,
+      items: RELEASE_HIGHLIGHTS["1.5.3"].items,
     }
   );
 }

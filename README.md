@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.5.2-10B981?style=flat-square" alt="Release v1.5.2" />
+    <img src="https://img.shields.io/badge/Release-v1.5.3-10B981?style=flat-square" alt="Release v1.5.3" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -260,6 +260,9 @@ pnpm tauri build
 <details>
 <summary><strong>📝 Recent Release Highlights</strong></summary>
 
+- [**v1.5.3**](./docs/release-notes-v1.5.3.md) — Decoupled Xiao UU music pet from seasonal holiday mode with a persistent standalone toggle (enabled by default), added wheel volume control & quick-like capsule button, and shipped remove-track actions for user-owned QQ Music playlists (**129 automated tests**).
+- [**v1.5.2**](./docs/release-notes-v1.5.2.md) — Smart Xiao UU bubble/menu avoidance around the topbar & window edges, plus upgraded dual-platform Liked Songs Hero cards with cover stack, real lyric excerpts, and one-click shuffle.
+- [**v1.5.1**](./docs/release-notes-v1.5.1.md) — Nordic crystal prism topbar lights (app & website), cinematic Merry Christmas greeting, and draggable Xiao UU music pet with quick controls.
 - [**v1.5.0**](./docs/release-notes-v1.5.0.md) — **Nordic Aurora Christmas Edition**: zero-dependency topbar fairy lights, two-layer depth snowfall Canvas (`≤54` particles + slow Lyrics Stage snow, 0fps blur freeze, 0 MB/GPU in Stealth Mode), frosted PlayerBar snow cap, clickable Christmas tree with 12 winter music greetings, snowman/gingerbread charms, album cover Santa hats, holly & bell Home accents, and offline persistent Auto (Dec 20–Jan 3) / Always / Off controls (**114 automated tests**).
 - [**v1.4.4**](./docs/release-notes-v1.4.4.md) — Extracted pure `compute_prev_action` with unit tests, added linearizable monotonic `revision` to `PlayerSnapshot` (dropping stale IPC/event race packets) and removed dead `usePlayerStore.error`, aligned bilingual README technical details, and unified macOS/Windows `bench-stealth` CPU/memory measurement methodology.
 - [**v1.4.3**](./docs/release-notes-v1.4.3.md) — Refactored Listen Together lifecycle into a named-enum FSM (`Idle | Active`), hardened audio/storage with backup-and-restore `replace_file_safely` & explicit `resolve_app_data_dir()`, and upgraded Unix/macOS session MAC to standard RFC 2104 HMAC-SHA256 (`IMB_FK_V2`, 100% compatible with `IMB_FK_V1`).

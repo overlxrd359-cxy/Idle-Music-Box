@@ -77,11 +77,20 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 126 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 129 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v153c1Title": "👻 小uu 全年常驻独立开关",
+      "cl.v153c1i1": "「小uu」与圣诞限定装扮彻底解耦，设置页新增独立常驻开关（默认开启，1 月 3 日后依然陪伴，随时可关）。",
+      "cl.v153c1i2": "自动区分圣诞季与日常暖心台词；潜行销毁 WebView 依然 0 MB / 0% GPU。",
+      "cl.v153c2Title": "🔊 滚轮调音量 & 胶囊一键红心",
+      "cl.v153c2i1": "鼠标悬停小uu 滚动滚轮即可以 5% 步长微调音量（不误滚页面），并弹出实时音量百分比气泡。",
+      "cl.v153c2i2": "双击/右键播控胶囊新增一键红心收藏按钮，无缝支持网易云、QQ 音乐与本地曲目。",
+      "cl.v153c3Title": "🗑️ QQ 自建歌单移出 & 129 项单测",
+      "cl.v153c3i1": "本人自建 QQ 歌单详情页行操作与右键菜单新增「从当前歌单移出」，即时更新曲目列表并同步「我喜欢」红心状态。",
+      "cl.v153c3i2": "增补设置归一化、滚轮音量钳制与 QQ 移出并发防重单测，全仓自动化测试增至 129 项（75 Rust + 54 Vitest）。",
       "cl.v152c1Title": "👻 小uu 气泡智能避让顶栏",
       "cl.v152c1i1": "小uu 拖至窗口偏上位置时，对话气泡与快捷播控胶囊优先自动移至右侧（右上改左侧、窄窗退下方），绝不被顶栏遮挡。",
       "cl.v152c1i2": "修复贴边气泡压成窄条及 7 键播控胶囊限宽溢出问题，窗口缩放时实时重算避让方向。",
@@ -358,11 +367,20 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 126 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 129 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v153c1Title": "👻 Standalone Year-Round Xiao UU",
+      "cl.v153c1i1": "Decoupled Xiao UU from seasonal Christmas decor with a persistent toggle in Settings (enabled by default, stays after Jan 3, disable anytime).",
+      "cl.v153c1i2": "Automatically switches between festive and year-round dialogue lines while maintaining 0 MB / 0% GPU in Stealth Mode.",
+      "cl.v153c2Title": "🔊 Wheel Volume & Quick Like",
+      "cl.v153c2i1": "Scroll the mouse wheel over Xiao UU to adjust volume smoothly in 5% steps with live percentage bubble feedback and zero page scroll leakage.",
+      "cl.v153c2i2": "Added a one-click Like/Unlike button to the double-click/right-click control capsule across NetEase, QQ Music, and local tracks.",
+      "cl.v153c3Title": "🗑️ QQ Playlist Remove & 129 Tests",
+      "cl.v153c3i1": "Added row and context-menu remove actions for user-owned QQ playlists using DelSonglist, updating track counts and Liked Songs sync cleanly.",
+      "cl.v153c3i2": "Expanded unit tests for settings hydration, wheel volume clamping, and QQ removal concurrency guards to 129 tests (75 Rust + 54 Vitest).",
       "cl.v152c1Title": "👻 Smart Xiao UU Bubble Avoidance",
       "cl.v152c1i1": "Automatically shifts Xiao UU's speech bubble and quick controls to the right side when near the topbar (left near top-right, below on narrow windows) so nothing clips behind the navbar.",
       "cl.v152c1i2": "Fixed edge-squished narrow bubbles and 7-button quick-menu overflow, with live recomputation on window resize.",
@@ -566,7 +584,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.5.2", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.5.3", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

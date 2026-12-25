@@ -38,7 +38,7 @@
               <img class="brand-icon" src="./assets/icon.png" alt="Idle Music Box Logo" />
             </span>
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.5.2</span>
+            <span class="brand-version" id="nav-version">v1.5.3</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -92,7 +92,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.5.2 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.5.3 · MIT 开源免费</span>
             </a>
 
             <!-- Festive 3D Metallic Gold Merry Christmas Hero Display (xmas-active only) -->
@@ -682,13 +682,13 @@
               </div>
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.5.2">
-                    v1.5.2 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.5.3">
+                    v1.5.3 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.5.2">v1.5.2</button>
                   <button type="button" class="ver-btn" data-ver="1.5.1">v1.5.1</button>
                   <button type="button" class="ver-btn" data-ver="1.5.0">v1.5.0</button>
                   <button type="button" class="ver-btn" data-ver="1.4.4">v1.4.4</button>
-                  <button type="button" class="ver-btn" data-ver="1.4.0">v1.4.0</button>
                 </div>
                 <a
                   class="nav-github"
@@ -701,8 +701,35 @@
                 </a>
               </div>
 
+              <!-- v1.5.3 -->
+              <div class="changelog-panel active" data-ver-panel="1.5.3">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v153c1Title">👻 小uu 全年常驻独立开关</h4>
+                    <ul>
+                      <li data-i18n="cl.v153c1i1">「小uu」与圣诞限定装扮彻底解耦，设置页新增独立常驻开关（默认开启，1 月 3 日后依然陪伴，随时可关）。</li>
+                      <li data-i18n="cl.v153c1i2">自动区分圣诞季与日常暖心台词；潜行销毁 WebView 依然 0 MB / 0% GPU。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v153c2Title">🔊 滚轮调音量 & 胶囊一键红心</h4>
+                    <ul>
+                      <li data-i18n="cl.v153c2i1">鼠标悬停小uu 滚动滚轮即可以 5% 步长微调音量（不误滚页面），并弹出实时音量百分比气泡。</li>
+                      <li data-i18n="cl.v153c2i2">双击/右键播控胶囊新增一键红心收藏按钮，无缝支持网易云、QQ 音乐与本地曲目。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v153c3Title">🗑️ QQ 自建歌单移出 & 129 项单测</h4>
+                    <ul>
+                      <li data-i18n="cl.v153c3i1">本人自建 QQ 歌单详情页行操作与右键菜单新增「从当前歌单移出」，即时更新曲目列表并同步「我喜欢」红心状态。</li>
+                      <li data-i18n="cl.v153c3i2">增补设置归一化、滚轮音量钳制与 QQ 移出并发防重单测，全仓自动化测试增至 129 项（75 Rust + 54 Vitest）。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.5.2 -->
-              <div class="changelog-panel active" data-ver-panel="1.5.2">
+              <div class="changelog-panel" data-ver-panel="1.5.2">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v152c1Title">👻 小uu 气泡智能避让顶栏</h4>
