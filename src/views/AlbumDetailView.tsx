@@ -45,6 +45,9 @@ export function AlbumDetailView({
   const ncmToggleLike = useNeteaseStore((s) => s.toggleLikeNetease);
   const qqLikedMids = useQqStore((s) => s.likedSongMids);
   const qqToggleLike = useQqStore((s) => s.toggleLikeQq);
+  const qqSubscribedAlbums = useQqStore((s) => s.subscribedAlbums);
+  const qqToggleFavAlbum = useQqStore((s) => s.toggleFavQqAlbum);
+  const qqAlbumFavPendingMids = useQqStore((s) => s.albumFavPendingMids);
 
   const { currentTrack, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
     useUnifiedPlayback();
@@ -173,6 +176,27 @@ export function AlbumDetailView({
               >
                 <Play className="h-4 w-4 fill-current" />
                 播放全部
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(qqAlbumFavPendingMids[album.albumMid])}
+                onClick={() => void qqToggleFavAlbum(album)}
+                className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                  qqSubscribedAlbums.some((a) => a.albumMid === album.albumMid)
+                    ? "bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/40 hover:bg-rose-500/30"
+                    : "bg-white/10 text-white/85 hover:bg-white/16"
+                }`}
+              >
+                <Heart
+                  className={`h-3.5 w-3.5 ${
+                    qqSubscribedAlbums.some((a) => a.albumMid === album.albumMid)
+                      ? "fill-rose-400 text-rose-400"
+                      : ""
+                  }`}
+                />
+                {qqSubscribedAlbums.some((a) => a.albumMid === album.albumMid)
+                  ? "已收藏专辑"
+                  : "收藏专辑"}
               </button>
             </div>
           </div>

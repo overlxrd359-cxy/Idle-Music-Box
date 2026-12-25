@@ -12,6 +12,9 @@ const { mockQqApi } = vi.hoisted(() => ({
     likeTrack: vi.fn(),
     playlistAddTrack: vi.fn(),
     playlistRemoveTrack: vi.fn(),
+    getDailyTracks: vi.fn(),
+    favPlaylist: vi.fn(),
+    favAlbum: vi.fn(),
     logout: vi.fn(),
     getLyric: vi.fn(),
   },
@@ -59,6 +62,12 @@ describe("useQqStore", () => {
       likedSongMids: [],
       likePendingMids: {},
       playlistRemovePendingKeys: {},
+      playlistFavPendingIds: {},
+      albumFavPendingMids: {},
+      dailyTracks: [],
+      dailyTitle: "",
+      dailyCoverUrl: "",
+      dailyLoading: false,
       featuredPlaylists: [],
       toplists: [],
       lyricsCache: {},
@@ -318,5 +327,126 @@ describe("useQqStore", () => {
     expect(ok).toBe(false);
     expect(useQqStore.getState().user?.isExpired).toBe(true);
     expect(useToastStore.getState().toasts.length).toBeGreaterThan(0);
+  });
+
+  it("loads and caches QQ Daily 30 tracks when logged in and clears on logout", async () => {
+    // Logged out: zero network calls
+    const loggedOut = await useQqStore.getState().loadDailyTracks();
+    expect(loggedOut).toEqual([]);
+    expect(mockQqApi.getDailyTracks).not.toHaveBeenCalled();
+
+    useQqStore.setState({ user: SAMPLE_USER });
+    mockQqApi.getDailyTracks.mockResolvedValueOnce({
+      playlist: {
+        ...SAMPLE_PLAYLIST,
+        id: 8986620973,
+        title: "今日私享",
+        coverUrl: "https://example.com/daily.jpg",
+      },
+      tracks: [
+        {
+          songId: 97773,
+          songMid: "0039MnYb0qxYhV",
+          mediaMid: "003Qui1q2u1Zho",
+          title: "晴天",
+          artist: "周杰伦",
+          album: "叶惠美",
+          albumMid: "000MkMni19ClKG",
+          coverUrl: "https://example.com/song.jpg",
+          durationSecs: 269,
+          payPlay: 1,
+          qualityTag: "FLAC",
+        },
+      ],
+    });
+
+    const tracks = await useQqStore.getState().loadDailyTracks();
+    expect(tracks).toHaveLength(1);
+    expect(useQqStore.getState().dailyTitle).toBe("今日私享");
+    expect(useQqStore.getState().dailyCoverUrl).toBe("https://example.com/daily.jpg");
+
+    // Second call hits cache without extra API request
+    await useQqStore.getState().loadDailyTracks();
+    expect(mockQqApi.getDailyTracks).toHaveBeenCalledTimes(1);
+
+    mockQqApi.logout.mockResolvedValueOnce(undefined);
+    await useQqStore.getState().logout();
+    expect(useQqStore.getState().dailyTracks).toEqual([]);
+  });
+
+  it("optimistically favorites/unfavorites third-party QQ playlists and rolls back on failure", async () => {
+    const ownPl: QqPlaylistDto = { ...SAMPLE_PLAYLIST, dirId: 201, isUserCreated: true };
+    const publicPl: QqPlaylistDto = {
+      id: 7382629476,
+      title: "精选热歌",
+      subtitle: "50 首",
+      creator: "官方歌单",
+      coverUrl: "",
+      trackCount: 50,
+      isLiked: false,
+      isUserCreated: false,
+    };
+    useQqStore.setState({ user: SAMPLE_USER, userPlaylists: [ownPl] });
+
+    // Refuses own created playlist without calling API
+    const ownRes = await useQqStore.getState().toggleFavQqPlaylist(ownPl);
+    expect(ownRes).toBe(false);
+    expect(mockQqApi.favPlaylist).not.toHaveBeenCalled();
+
+    let resolveFav!: (val: boolean) => void;
+    mockQqApi.favPlaylist.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveFav = resolve;
+        }),
+    );
+    mockQqApi.getUserPlaylists.mockResolvedValueOnce([ownPl, publicPl]);
+
+    const p1 = useQqStore.getState().toggleFavQqPlaylist(publicPl);
+    const p2 = useQqStore.getState().toggleFavQqPlaylist(publicPl);
+    expect(mockQqApi.favPlaylist).toHaveBeenCalledTimes(1);
+    expect(useQqStore.getState().userPlaylists.some((p) => p.id === publicPl.id)).toBe(true);
+
+    resolveFav(true);
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1).toBe(true);
+    expect(r2).toBe(false);
+
+    // Failed unfavorite rolls back to kept state
+    mockQqApi.favPlaylist.mockRejectedValueOnce({ kind: "network", message: "write failed" });
+    const unfavRes = await useQqStore.getState().toggleFavQqPlaylist(publicPl);
+    expect(unfavRes).toBe(false);
+    expect(useQqStore.getState().userPlaylists.some((p) => p.id === publicPl.id)).toBe(true);
+  });
+
+  it("optimistically favorites/unfavorites QQ albums and handles authExpired rollback", async () => {
+    const album = {
+      albumMid: "000MkMni19ClKG",
+      name: "叶惠美",
+      artist: "周杰伦",
+      coverUrl: "",
+      publishDate: "2003-07-31",
+      songCount: 11,
+    };
+    useQqStore.setState({ user: SAMPLE_USER, subscribedAlbums: [] });
+
+    mockQqApi.favAlbum.mockResolvedValueOnce(true);
+    const favOk = await useQqStore.getState().toggleFavQqAlbum(album);
+    expect(favOk).toBe(true);
+    expect(mockQqApi.favAlbum).toHaveBeenCalledWith(album.albumMid, true);
+    expect(useQqStore.getState().subscribedAlbums.some((a) => a.albumMid === album.albumMid)).toBe(
+      true,
+    );
+
+    mockQqApi.favAlbum.mockRejectedValueOnce({
+      kind: "authExpired",
+      message: "QQ 音乐登录态已失效",
+    });
+    const unfavOk = await useQqStore.getState().toggleFavQqAlbum(album);
+    expect(unfavOk).toBe(false);
+    expect(useQqStore.getState().user?.isExpired).toBe(true);
+    expect(useQqStore.getState().subscribedAlbums.some((a) => a.albumMid === album.albumMid)).toBe(
+      true,
+    );
   });
 });

@@ -1,6 +1,7 @@
 mod albums;
 mod artists;
 pub mod client;
+mod daily;
 pub mod models;
 mod mutations;
 pub mod parser;

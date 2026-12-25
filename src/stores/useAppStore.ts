@@ -144,8 +144,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const shouldRedirectHome =
         (provider === "qq" &&
           curRoute &&
-          (curRoute.name === "daily" ||
-            (curRoute.name === "artist" && Boolean(curRoute.artistId) && !curRoute.qqSingerMid))) ||
+          curRoute.name === "artist" &&
+          Boolean(curRoute.artistId) &&
+          !curRoute.qqSingerMid) ||
         (provider === "netease" &&
           curRoute &&
           (curRoute.name === "toplist" ||

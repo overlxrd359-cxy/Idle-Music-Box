@@ -1,4 +1,12 @@
-import { AlertTriangle, Compass, FolderPlus, Heart, LogIn, Play, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarHeart,
+  FolderPlus,
+  Heart,
+  LogIn,
+  Play,
+  Sparkles,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
@@ -31,6 +39,10 @@ export function QqHomeView() {
   const qqUser = useQqStore((s) => s.user);
   const qqUserPlaylists = useQqStore((s) => s.userPlaylists);
   const qqLikedTracks = useQqStore((s) => s.likedTracks);
+  const qqDailyTracks = useQqStore((s) => s.dailyTracks);
+  const qqDailyTitle = useQqStore((s) => s.dailyTitle);
+  const qqDailyCoverUrl = useQqStore((s) => s.dailyCoverUrl);
+  const loadDailyTracks = useQqStore((s) => s.loadDailyTracks);
   const qqFeatured = useQqStore((s) => s.featuredPlaylists);
   const loadFeatured = useQqStore((s) => s.loadFeaturedPlaylists);
   const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
@@ -39,16 +51,22 @@ export function QqHomeView() {
   const { playQqTracks, pickLocalFiles } = useUnifiedPlayback();
   const [showCoverflow, setShowCoverflow] = useState(false);
 
+  const sessionHealth = evaluateQqSessionHealth(qqUser);
+  const qqSessionUsable = Boolean(qqUser && sessionHealth.status !== "expired");
+
   useEffect(() => {
     void loadFeatured();
     notifySessionHealthIfNeeded();
   }, [loadFeatured, notifySessionHealthIfNeeded]);
 
-  const sessionHealth = evaluateQqSessionHealth(qqUser);
-  const qqSessionUsable = Boolean(qqUser && sessionHealth.status !== "expired");
+  useEffect(() => {
+    if (qqSessionUsable) {
+      void loadDailyTracks();
+    }
+  }, [qqSessionUsable, loadDailyTracks]);
 
   const likedPlaylist = qqUserPlaylists.find((p) => p.isLiked) ?? qqUserPlaylists[0] ?? null;
-  const featuredHero = qqFeatured[0] ?? null;
+  const dailyBackdrop = qqDailyCoverUrl || qqDailyTracks[0]?.coverUrl || qqFeatured[0]?.coverUrl;
 
   const openQqLogin = () => {
     setPreferredLoginTab("qq");
@@ -181,17 +199,13 @@ export function QqHomeView() {
             </button>
           </div>
 
-          {/* Right Hero: Featured QQ Playlist / Explore Jump */}
+          {/* Right Hero: QQ Personalized Daily 30 Recommend */}
           <div
             onClick={() => {
-              if (featuredHero) {
-                navigate({
-                  name: "playlist",
-                  id: `qq-${featuredHero.id}`,
-                  qqDissId: featuredHero.id,
-                });
+              if (qqSessionUsable) {
+                navigate({ name: "daily" });
               } else {
-                navigate({ name: "explore" });
+                openQqLogin();
               }
             }}
             className="glass-hero group relative flex h-48 cursor-pointer items-end justify-between overflow-hidden rounded-2xl p-7 transition duration-300 hover:brightness-110"
@@ -200,9 +214,9 @@ export function QqHomeView() {
                 "linear-gradient(135deg, rgba(16, 62, 92, 0.52) 0%, rgba(22, 42, 82, 0.45) 55%, rgba(8, 13, 26, 0.65) 100%)",
             }}
           >
-            {featuredHero?.coverUrl && (
+            {dailyBackdrop && (
               <img
-                src={featuredHero.coverUrl}
+                src={dailyBackdrop}
                 alt=""
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-26 mix-blend-luminosity transition duration-500 group-hover:scale-105"
               />
@@ -210,16 +224,18 @@ export function QqHomeView() {
             {holidayActive && <HolidayCornerAccent />}
             <div className="z-10 min-w-0 pr-4">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.22em] text-sky-300/90 uppercase">
-                <Compass className="h-3 w-3" />
-                QQ CURATED MIX
+                <CalendarHeart className="h-3 w-3" />
+                QQ DAILY 30
               </p>
-              <h3 className="mt-1 truncate text-3xl font-extrabold tracking-tight text-white">
-                {featuredHero ? featuredHero.title : "发现 QQ 歌单"}
+              <h3 className="mt-1 truncate text-4xl font-extrabold tracking-tight text-white">
+                每日 30 首
               </h3>
               <p className="mt-2 truncate text-xs font-medium text-white/65">
-                {featuredHero
-                  ? `${featuredHero.trackCount > 0 ? `${featuredHero.trackCount} 首 · ` : ""}${featuredHero.creator || "QQ 音乐精选"}`
-                  : "探索华语、游戏、轻音乐等热门分类歌单"}
+                {qqSessionUsable
+                  ? qqDailyTracks.length > 0
+                    ? `${qqDailyTracks.length} 首今日私享 · ${qqDailyTitle || "根据你的口味每日精选"}`
+                    : "正在获取你的 QQ 音乐今日私享歌单..."
+                  : "扫码登录 QQ 音乐，解锁每日 30 首专属推荐"}
               </p>
             </div>
 
@@ -227,13 +243,19 @@ export function QqHomeView() {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (featuredHero) {
-                  void playQqPlaylist(featuredHero.id);
+                if (!qqSessionUsable) {
+                  openQqLogin();
+                  return;
+                }
+                if (qqDailyTracks.length > 0) {
+                  playQqTracks(qqDailyTracks, 0);
                 } else {
-                  navigate({ name: "explore" });
+                  void loadDailyTracks(true).then((tracks) => {
+                    if (tracks.length > 0) playQqTracks(tracks, 0);
+                  });
                 }
               }}
-              aria-label="播放精选歌单"
+              aria-label="播放 QQ 每日 30 首"
               className="z-10 flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-emerald-400 text-slate-950 shadow-xl transition group-hover:scale-105"
             >
               <Play className="ml-0.5 h-5 w-5 fill-current" />

@@ -55,6 +55,49 @@ pub(crate) fn check_qq_write_response(res: &Value, action_label: &str) -> Result
     Err(AppError::Network(detail).into())
 }
 
+pub(crate) fn check_qq_fav_write_response(
+    res: &Value,
+    action_label: &str,
+    failed_list_field: &str,
+) -> Result<()> {
+    let top_code = res.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
+    let req_code = res.pointer("/req_0/code").and_then(|v| v.as_i64());
+    let result_code = res
+        .pointer("/req_0/data/result")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
+    let failed_non_empty = res
+        .pointer(&format!("/req_0/data/{failed_list_field}"))
+        .and_then(|v| v.as_array())
+        .is_some_and(|arr| !arr.is_empty());
+
+    if top_code == 0 && req_code == Some(0) && result_code == 0 && !failed_non_empty {
+        return Ok(());
+    }
+
+    let effective = req_code.filter(|&c| c != 0).unwrap_or(if result_code != 0 {
+        result_code
+    } else {
+        top_code
+    });
+    if matches!(effective, 1000 | 1001 | 104400 | 200001 | 40001) {
+        return Err(AppError::AuthExpired("QQ 音乐登录态已失效，请重新扫码登录".into()).into());
+    }
+
+    let reason = res
+        .pointer("/req_0/data/reason")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    let detail = match reason {
+        Some(r) => format!("{action_label}失败：{r}（code={effective}）"),
+        None if failed_non_empty => format!("{action_label}失败：目标资源不可操作"),
+        None => format!("{action_label}失败（code={effective}）"),
+    };
+    Err(AppError::Network(detail).into())
+}
+
 impl QqClient {
     /// Add or remove a track from a user-owned QQ Music playlist (`dir_id=201` for Liked Songs).
     pub async fn modify_playlist_song(&self, dir_id: i64, song_id: i64, add: bool) -> Result<bool> {
@@ -110,6 +153,89 @@ impl QqClient {
         self.modify_playlist_song(QQ_LIKED_DIR_ID, song_id, like)
             .await
     }
+
+    /// Favorite or unfavorite another user's / public QQ Music playlist (`PlaylistFavWrite`).
+    pub async fn fav_playlist(&self, dissid: i64, fav: bool) -> Result<bool> {
+        let Some(sess) = self.active_session() else {
+            return Err(
+                AppError::AuthExpired("QQ 音乐登录已过期或未登录，请先扫码登录".into()).into(),
+            );
+        };
+        if dissid <= 0 {
+            return Err(AppError::InvalidInput("QQ 音乐歌单 ID 无效".into()).into());
+        }
+
+        let method = if fav {
+            "FavPlaylist"
+        } else {
+            "CancelFavPlaylist"
+        };
+        let action_label = if fav {
+            "收藏 QQ 音乐歌单"
+        } else {
+            "取消收藏 QQ 音乐歌单"
+        };
+
+        let cookie = Self::build_session_cookie_header(&sess);
+        let res = self
+            .musicu_post(
+                json!({
+                    "comm": build_write_comm(&sess),
+                    "req_0": {
+                        "module": "music.musicasset.PlaylistFavWrite",
+                        "method": method,
+                        "param": {
+                            "v_playlistId": [dissid]
+                        }
+                    }
+                }),
+                Some(&cookie),
+            )
+            .await?;
+
+        check_qq_fav_write_response(&res, action_label, "v_failedPlaylistId")?;
+        Ok(true)
+    }
+
+    /// Favorite or unfavorite a QQ Music album (`AlbumFavWrite`).
+    pub async fn fav_album(&self, album_mid: &str, fav: bool) -> Result<bool> {
+        let Some(sess) = self.active_session() else {
+            return Err(
+                AppError::AuthExpired("QQ 音乐登录已过期或未登录，请先扫码登录".into()).into(),
+            );
+        };
+        let trimmed = album_mid.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::InvalidInput("QQ 音乐专辑标识不能为空".into()).into());
+        }
+
+        let method = if fav { "FavAlbum" } else { "CancelFavAlbum" };
+        let action_label = if fav {
+            "收藏 QQ 音乐专辑"
+        } else {
+            "取消收藏 QQ 音乐专辑"
+        };
+
+        let cookie = Self::build_session_cookie_header(&sess);
+        let res = self
+            .musicu_post(
+                json!({
+                    "comm": build_write_comm(&sess),
+                    "req_0": {
+                        "module": "music.musicasset.AlbumFavWrite",
+                        "method": method,
+                        "param": {
+                            "v_albumMid": [trimmed]
+                        }
+                    }
+                }),
+                Some(&cookie),
+            )
+            .await?;
+
+        check_qq_fav_write_response(&res, action_label, "v_failedAlbumMid")?;
+        Ok(true)
+    }
 }
 
 #[cfg(test)]
@@ -163,5 +289,42 @@ mod tests {
         let err = check_qq_write_response(&biz, "收藏").unwrap_err();
         let app_err = err.downcast_ref::<AppError>().expect("typed AppError");
         assert!(matches!(app_err, AppError::Network(_)));
+    }
+
+    #[test]
+    fn fav_write_response_checker_handles_ok_failed_list_and_auth_expired() {
+        let ok = json!({
+            "code": 0,
+            "req_0": {
+                "code": 0,
+                "data": { "reason": "", "result": 0, "v_failedPlaylistId": [] }
+            }
+        });
+        assert!(check_qq_fav_write_response(&ok, "收藏歌单", "v_failedPlaylistId").is_ok());
+
+        let partial_fail = json!({
+            "code": 0,
+            "req_0": {
+                "code": 0,
+                "data": { "reason": "", "result": 0, "v_failedAlbumMid": ["000MkMni19ClKG"] }
+            }
+        });
+        let err =
+            check_qq_fav_write_response(&partial_fail, "收藏专辑", "v_failedAlbumMid").unwrap_err();
+        assert!(matches!(
+            err.downcast_ref::<AppError>(),
+            Some(AppError::Network(_))
+        ));
+
+        let expired = json!({
+            "code": 0,
+            "req_0": { "code": 1001, "data": { "reason": "not login", "result": 1001 } }
+        });
+        let err =
+            check_qq_fav_write_response(&expired, "收藏歌单", "v_failedPlaylistId").unwrap_err();
+        assert!(matches!(
+            err.downcast_ref::<AppError>(),
+            Some(AppError::AuthExpired(_))
+        ));
     }
 }

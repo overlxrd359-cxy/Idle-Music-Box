@@ -46,6 +46,8 @@ export function PlaylistDetailView({
   const qqToggleLike = useQqStore((s) => s.toggleLikeQq);
   const qqRemoveFromPlaylist = useQqStore((s) => s.removeTrackFromQqPlaylist);
   const qqRemovePendingKeys = useQqStore((s) => s.playlistRemovePendingKeys);
+  const qqToggleFavPlaylist = useQqStore((s) => s.toggleFavQqPlaylist);
+  const qqPlaylistFavPendingIds = useQqStore((s) => s.playlistFavPendingIds);
 
   const { currentTrack, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
     useUnifiedPlayback();
@@ -195,6 +197,30 @@ export function PlaylistDetailView({
                 <Play className="h-4 w-4 fill-current" />
                 播放全部
               </button>
+
+              {!ownedQqPlaylist && (
+                <button
+                  type="button"
+                  disabled={Boolean(qqPlaylistFavPendingIds[playlist.id])}
+                  onClick={() => void qqToggleFavPlaylist(playlist)}
+                  className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                    qqUserPlaylists.some((p) => p.id === playlist.id && !p.isUserCreated)
+                      ? "bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/40 hover:bg-rose-500/30"
+                      : "bg-white/10 text-white/85 hover:bg-white/16"
+                  }`}
+                >
+                  <Heart
+                    className={`h-3.5 w-3.5 ${
+                      qqUserPlaylists.some((p) => p.id === playlist.id && !p.isUserCreated)
+                        ? "fill-rose-400 text-rose-400"
+                        : ""
+                    }`}
+                  />
+                  {qqUserPlaylists.some((p) => p.id === playlist.id && !p.isUserCreated)
+                    ? "已收藏歌单"
+                    : "收藏歌单"}
+                </button>
+              )}
 
               <div className="relative ml-auto flex items-center gap-2">
                 {filter.trim() && (

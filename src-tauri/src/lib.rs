@@ -665,6 +665,29 @@ async fn qq_playlist_remove_track(
     Ok(qq.modify_playlist_song(dir_id, song_id, false).await?)
 }
 
+#[tauri::command]
+async fn qq_daily_tracks(qq: State<'_, Arc<QqClient>>) -> Result<QqPlaylistDetail, AppError> {
+    Ok(qq.get_daily_tracks().await?)
+}
+
+#[tauri::command]
+async fn qq_fav_playlist(
+    dissid: i64,
+    fav: bool,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<bool, AppError> {
+    Ok(qq.fav_playlist(dissid, fav).await?)
+}
+
+#[tauri::command]
+async fn qq_fav_album(
+    album_mid: String,
+    fav: bool,
+    qq: State<'_, Arc<QqClient>>,
+) -> Result<bool, AppError> {
+    Ok(qq.fav_album(&album_mid, fav).await?)
+}
+
 // ---------- NetEase Listen Together (一起听) Commands ----------
 
 #[tauri::command]
@@ -886,6 +909,9 @@ pub fn run() {
             qq_like_track,
             qq_playlist_add_track,
             qq_playlist_remove_track,
+            qq_daily_tracks,
+            qq_fav_playlist,
+            qq_fav_album,
             listen_together_state,
             listen_together_create,
             listen_together_join,

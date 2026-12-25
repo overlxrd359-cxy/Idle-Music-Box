@@ -73,20 +73,23 @@ describe("useAppStore", () => {
     expect(useAppStore.getState().currentRoute()).toEqual({ name: "albums" });
   });
 
-  it("switches activeProvider and redirects NetEase-only routes back to home when switching to QQ", () => {
-    useAppStore.getState().navigate({ name: "daily" });
-    expect(useAppStore.getState().currentRoute()).toEqual({ name: "daily" });
+  it("switches activeProvider, keeps shared routes like daily/albums, and redirects provider-only routes", () => {
+    useAppStore.getState().navigate({ name: "artist", artistId: 6452 });
+    expect(useAppStore.getState().currentRoute()).toEqual({ name: "artist", artistId: 6452 });
 
     useAppStore.getState().setActiveProvider("qq");
     expect(useAppStore.getState().activeProvider).toBe("qq");
     expect(useAppStore.getState().activeProviderExplicit).toBe(true);
     expect(useAppStore.getState().currentRoute()).toEqual({ name: "home" });
 
-    // Shared routes (albums, library) stay in place when switching providers
-    useAppStore.getState().navigate({ name: "albums" });
+    // Shared routes (daily, albums, library) stay in place when switching providers
+    useAppStore.getState().navigate({ name: "daily" });
     useAppStore.getState().setActiveProvider("netease");
     expect(useAppStore.getState().activeProvider).toBe("netease");
-    expect(useAppStore.getState().currentRoute()).toEqual({ name: "albums" });
+    expect(useAppStore.getState().currentRoute()).toEqual({ name: "daily" });
+
+    useAppStore.getState().setActiveProvider("qq");
+    expect(useAppStore.getState().currentRoute()).toEqual({ name: "daily" });
   });
 });
 

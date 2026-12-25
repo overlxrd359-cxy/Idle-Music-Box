@@ -30,6 +30,12 @@ interface QqStore {
   likedSongMids: string[];
   likePendingMids: Record<string, boolean>;
   playlistRemovePendingKeys: Record<string, boolean>;
+  playlistFavPendingIds: Record<number, boolean>;
+  albumFavPendingMids: Record<string, boolean>;
+  dailyTracks: QqTrackDto[];
+  dailyTitle: string;
+  dailyCoverUrl: string;
+  dailyLoading: boolean;
   featuredPlaylists: QqPlaylistDto[];
   toplists: QqToplistCardDto[];
   lyricsCache: Record<string, LyricLineDto[]>;
@@ -46,6 +52,7 @@ interface QqStore {
   refreshUserPlaylists: () => Promise<void>;
   loadFeaturedPlaylists: () => Promise<void>;
   loadToplists: () => Promise<void>;
+  loadDailyTracks: (force?: boolean) => Promise<QqTrackDto[]>;
   toggleLikeQq: (target: QqLikeTarget, fullTrack?: QqTrackDto) => Promise<void>;
   addTrackToQqPlaylist: (
     dirId: number,
@@ -60,6 +67,8 @@ interface QqStore {
     songMid?: string,
     trackTitle?: string,
   ) => Promise<boolean>;
+  toggleFavQqPlaylist: (playlist: QqPlaylistDto) => Promise<boolean>;
+  toggleFavQqAlbum: (album: QqAlbumCardDto) => Promise<boolean>;
   logout: () => Promise<void>;
   loadLyric: (songId: number, songMid: string, title: string) => Promise<LyricLineDto[]>;
 }
@@ -72,6 +81,12 @@ export const useQqStore = create<QqStore>((set, get) => ({
   likedSongMids: [],
   likePendingMids: {},
   playlistRemovePendingKeys: {},
+  playlistFavPendingIds: {},
+  albumFavPendingMids: {},
+  dailyTracks: [],
+  dailyTitle: "",
+  dailyCoverUrl: "",
+  dailyLoading: false,
   featuredPlaylists: [],
   toplists: [],
   lyricsCache: {},
@@ -160,7 +175,15 @@ export const useQqStore = create<QqStore>((set, get) => ({
 
         get().notifySessionHealthIfNeeded();
       } else {
-        set({ userPlaylists: [], subscribedAlbums: [], likedTracks: [], likedSongMids: [] });
+        set({
+          userPlaylists: [],
+          subscribedAlbums: [],
+          likedTracks: [],
+          likedSongMids: [],
+          dailyTracks: [],
+          dailyTitle: "",
+          dailyCoverUrl: "",
+        });
         if (account?.isExpired) {
           get().notifySessionHealthIfNeeded();
         }
@@ -206,6 +229,38 @@ export const useQqStore = create<QqStore>((set, get) => ({
       set({ toplists });
     } catch (err) {
       console.warn("Failed to load QQ official toplists:", parseAppError(err).message);
+    }
+  },
+
+  loadDailyTracks: async (force = false) => {
+    const { user, dailyTracks, dailyLoading } = get();
+    if (!force && dailyTracks.length > 0) return dailyTracks;
+    if (dailyLoading) return dailyTracks;
+    if (!isTauriEnv() || !user || evaluateQqSessionHealth(user).status === "expired") {
+      return [];
+    }
+
+    set({ dailyLoading: true });
+    try {
+      const detail = await qqApi.getDailyTracks();
+      set({
+        dailyTracks: detail.tracks,
+        dailyTitle: detail.playlist.title || "每日 30 首",
+        dailyCoverUrl: detail.playlist.coverUrl || detail.tracks[0]?.coverUrl || "",
+      });
+      return detail.tracks;
+    } catch (err) {
+      const parsed = parseAppError(err);
+      if (parsed.kind === "authExpired") {
+        set((s) => ({
+          user: s.user ? { ...s.user, isExpired: true } : null,
+          preferredLoginTab: "qq",
+        }));
+      }
+      useToastStore.getState().showToast(`QQ 每日 30 首加载失败：${parsed.message}`, "error", 3600);
+      return [];
+    } finally {
+      set({ dailyLoading: false });
     }
   },
 
@@ -393,6 +448,140 @@ export const useQqStore = create<QqStore>((set, get) => ({
     }
   },
 
+  toggleFavQqPlaylist: async (playlist) => {
+    const { user, userPlaylists, playlistFavPendingIds } = get();
+    if (!user || evaluateQqSessionHealth(user).status === "expired") {
+      set({ preferredLoginTab: "qq" });
+      useNeteaseStore.getState().setLoginModalOpen(true);
+      useToastStore.getState().showToast("请先登录 QQ 音乐后再收藏歌单", "info", 3200);
+      return false;
+    }
+    if (playlist.id <= 0) return false;
+    const ownCreated = userPlaylists.some((p) => p.id === playlist.id && p.isUserCreated);
+    if (ownCreated) {
+      useToastStore
+        .getState()
+        .showToast("该歌单是你本人创建的 QQ 歌单，无需重复收藏", "info", 2600);
+      return false;
+    }
+    if (playlistFavPendingIds[playlist.id]) return false;
+
+    const wasFav = userPlaylists.some((p) => p.id === playlist.id && !p.isUserCreated);
+    const wantFav = !wasFav;
+    const prevPlaylists = userPlaylists;
+    const nextPlaylists = wantFav
+      ? [...userPlaylists, { ...playlist, isUserCreated: false, isLiked: false }]
+      : userPlaylists.filter((p) => !(p.id === playlist.id && !p.isUserCreated));
+
+    set((s) => ({
+      userPlaylists: nextPlaylists,
+      playlistFavPendingIds: { ...s.playlistFavPendingIds, [playlist.id]: true },
+    }));
+
+    if (!isTauriEnv()) {
+      set((s) => {
+        const nextPending = { ...s.playlistFavPendingIds };
+        delete nextPending[playlist.id];
+        return { playlistFavPendingIds: nextPending };
+      });
+      return true;
+    }
+
+    try {
+      await qqApi.favPlaylist(playlist.id, wantFav);
+      void get().refreshUserPlaylists();
+      useToastStore
+        .getState()
+        .showToast(
+          wantFav
+            ? `已收藏 QQ 歌单「${playlist.title}」`
+            : `已取消收藏 QQ 歌单「${playlist.title}」`,
+          "success",
+          2600,
+        );
+      return true;
+    } catch (err) {
+      const parsed = parseAppError(err);
+      set({ userPlaylists: prevPlaylists });
+      if (parsed.kind === "authExpired") {
+        set((s) => ({
+          user: s.user ? { ...s.user, isExpired: true } : null,
+          preferredLoginTab: "qq",
+        }));
+      }
+      useToastStore.getState().showToast(parsed.message, "error", 3800);
+      return false;
+    } finally {
+      set((s) => {
+        const nextPending = { ...s.playlistFavPendingIds };
+        delete nextPending[playlist.id];
+        return { playlistFavPendingIds: nextPending };
+      });
+    }
+  },
+
+  toggleFavQqAlbum: async (album) => {
+    const { user, subscribedAlbums, albumFavPendingMids } = get();
+    if (!user || evaluateQqSessionHealth(user).status === "expired") {
+      set({ preferredLoginTab: "qq" });
+      useNeteaseStore.getState().setLoginModalOpen(true);
+      useToastStore.getState().showToast("请先登录 QQ 音乐后再收藏专辑", "info", 3200);
+      return false;
+    }
+    const mid = album.albumMid.trim();
+    if (!mid || albumFavPendingMids[mid]) return false;
+
+    const wasFav = subscribedAlbums.some((a) => a.albumMid === mid);
+    const wantFav = !wasFav;
+    const prevAlbums = subscribedAlbums;
+    const nextAlbums = wantFav
+      ? [album, ...subscribedAlbums.filter((a) => a.albumMid !== mid)]
+      : subscribedAlbums.filter((a) => a.albumMid !== mid);
+
+    set((s) => ({
+      subscribedAlbums: nextAlbums,
+      albumFavPendingMids: { ...s.albumFavPendingMids, [mid]: true },
+    }));
+
+    if (!isTauriEnv()) {
+      set((s) => {
+        const nextPending = { ...s.albumFavPendingMids };
+        delete nextPending[mid];
+        return { albumFavPendingMids: nextPending };
+      });
+      return true;
+    }
+
+    try {
+      await qqApi.favAlbum(mid, wantFav);
+      useToastStore
+        .getState()
+        .showToast(
+          wantFav ? `已收藏 QQ 专辑《${album.name}》` : `已取消收藏 QQ 专辑《${album.name}》`,
+          "success",
+          2600,
+        );
+      return true;
+    } catch (err) {
+      const parsed = parseAppError(err);
+      set({ subscribedAlbums: prevAlbums });
+      if (parsed.kind === "authExpired") {
+        set((s) => ({
+          user: s.user ? { ...s.user, isExpired: true } : null,
+          preferredLoginTab: "qq",
+        }));
+      }
+      useToastStore.getState().showToast(parsed.message, "error", 3800);
+      return false;
+    } finally {
+      set((s) => {
+        const nextPending = { ...s.albumFavPendingMids };
+        delete nextPending[mid];
+        return { albumFavPendingMids: nextPending };
+      });
+    }
+  },
+
   logout: async () => {
     if (isTauriEnv()) {
       await qqApi.logout();
@@ -405,6 +594,12 @@ export const useQqStore = create<QqStore>((set, get) => ({
       likedSongMids: [],
       likePendingMids: {},
       playlistRemovePendingKeys: {},
+      playlistFavPendingIds: {},
+      albumFavPendingMids: {},
+      dailyTracks: [],
+      dailyTitle: "",
+      dailyCoverUrl: "",
+      dailyLoading: false,
       lastNotifiedExpiryKey: null,
     });
   },

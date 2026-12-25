@@ -442,6 +442,10 @@ export const qqApi = {
     invoke<boolean>("qq_playlist_add_track", { dirId, songId }),
   playlistRemoveTrack: (dirId: number, songId: number) =>
     invoke<boolean>("qq_playlist_remove_track", { dirId, songId }),
+  getDailyTracks: () => invoke<QqPlaylistDetailDto>("qq_daily_tracks"),
+  favPlaylist: (dissid: number, fav: boolean) =>
+    invoke<boolean>("qq_fav_playlist", { dissid, fav }),
+  favAlbum: (albumMid: string, fav: boolean) => invoke<boolean>("qq_fav_album", { albumMid, fav }),
 };
 
 export const settingsApi = {
