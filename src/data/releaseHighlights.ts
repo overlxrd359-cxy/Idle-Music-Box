@@ -12,6 +12,26 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.5.4": {
+    version: "1.5.4",
+    headline: "🎵 QQ 音乐「每日 30 首」个性化推荐 & 收藏他人歌单/专辑",
+    subtitle:
+      "补齐 QQ 音乐最后两块高频核心拼图：首页与每日推荐页正式接入 QQ 每日 30 首今日私享，支持云端收藏/取消收藏他人 QQ 歌单与专辑。",
+    items: [
+      {
+        tag: "每日 30 首",
+        title: "纯 Rust 接入 QQ 音乐「每日 30 首」个性化推荐",
+        description:
+          "QQ 首页右侧 Hero 卡片升级为「每日 30 首」，点击直达每日推荐页（与网易云对称支持），支持整页播放、单曲红心、收藏歌单、插播/加队列与右键菜单。",
+      },
+      {
+        tag: "云端收藏",
+        title: "支持收藏 / 取消收藏他人 QQ 歌单与专辑",
+        description:
+          "在他人 QQ 歌单详情页与 QQ 专辑详情页新增一键收藏/取消收藏按钮（0ms 乐观更新 + 防并发去重 + 失败自动回滚），即时同步至 QQ 音乐库与手机端。",
+      },
+    ],
+  },
   "1.5.3": {
     version: "1.5.3",
     headline: "👻 小uu 全年常驻独立开关 & QQ 自建歌单移出单曲",
@@ -406,10 +426,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.5.3",
-      headline: `已更新至 v${clean || "1.5.3"}`,
+      version: clean || "1.5.4",
+      headline: `已更新至 v${clean || "1.5.4"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.5.3"].items,
+      items: RELEASE_HIGHLIGHTS["1.5.4"].items,
     }
   );
 }

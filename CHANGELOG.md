@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.5.4] - 2026-12-25
+
+- 完整说明：[`docs/release-notes-v1.5.4.md`](docs/release-notes-v1.5.4.md)
+- 核心变化：纯 Rust 新增 QQ 音乐「每日 30 首」个性化推荐（`qq/daily.rs` + QQ 首页 Hero 卡片 + 共享 `DailyTracksView` 详情页与刷新/播控闭环）；新增云端收藏 / 取消收藏他人 QQ 歌单与专辑（`PlaylistFavWrite` / `AlbumFavWrite`，详情页一键操作 + 0ms 乐观更新 + 并发防重 + 失败回滚），全仓自动化单测扩充至 135 项（78 Rust + 57 Vitest）。
+
 ## [v1.5.3] - 2026-12-25
 
 - 完整说明：[`docs/release-notes-v1.5.3.md`](docs/release-notes-v1.5.3.md)

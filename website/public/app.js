@@ -77,11 +77,20 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 129 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 135 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v154c1Title": "🎵 QQ 音乐「每日 30 首」推荐",
+      "cl.v154c1i1": "新增纯 Rust 每日推荐解析模块，QQ 首页右侧 Hero 卡片升级为「每日 30 首」，一键畅听今日私享。",
+      "cl.v154c1i2": "每日推荐页同步适配 QQ 视角（与网易云平滑共享路由），支持刷新、红心收藏、插播与右键菜单。",
+      "cl.v154c2Title": "❤️ 收藏他人 QQ 歌单与专辑",
+      "cl.v154c2i1": "打通 PlaylistFavWrite 与 AlbumFavWrite 云端写接口，他人 QQ 歌单页与专辑页新增「收藏 / 已收藏」按钮。",
+      "cl.v154c2i2": "具备 0ms 乐观更新、按目标 ID 防并发去重与失败自动回滚，实时同步至 QQ 音乐库与手机端。",
+      "cl.v154c3Title": "🧪 135 项单测 · 零新增依赖",
+      "cl.v154c3i1": "新增每日 30 首提取、收藏写回校验与 Store 乐观回滚单测，全仓自动化单测增至 135 项（78 Rust + 57 Vitest）。",
+      "cl.v154c3i2": "坚持零新增依赖与零静默外联，潜行模式依然保持 ~10–15 MB 内存与 0% GPU。",
       "cl.v153c1Title": "👻 小uu 全年常驻独立开关",
       "cl.v153c1i1": "「小uu」与圣诞限定装扮彻底解耦，设置页新增独立常驻开关（默认开启，1 月 3 日后依然陪伴，随时可关）。",
       "cl.v153c1i2": "自动区分圣诞季与日常暖心台词；潜行销毁 WebView 依然 0 MB / 0% GPU。",
@@ -367,11 +376,20 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 129 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 135 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v154c1Title": "🎵 QQ Music Daily 30 Recommend",
+      "cl.v154c1i1": "Added a pure-Rust Daily 30 module and upgraded QQ Home's right Hero card to Daily 30 for one-click personalized playback.",
+      "cl.v154c1i2": "Extended DailyTracksView to natively support QQ Music as a shared route with NetEase, including refresh, likes, and context menus.",
+      "cl.v154c2Title": "❤️ Favorite QQ Playlists & Albums",
+      "cl.v154c2i1": "Wired PlaylistFavWrite and AlbumFavWrite cloud endpoints to third-party QQ playlist and album detail headers.",
+      "cl.v154c2i2": "0ms optimistic UI updates with per-target concurrency guards and automatic rollback on failure, syncing directly with your QQ Library.",
+      "cl.v154c3Title": "🧪 135 Tests · Zero New Deps",
+      "cl.v154c3i1": "Added unit tests for Daily 30 extraction, fav write checkers, and Store optimistic rollbacks—reaching 135 tests (78 Rust + 57 Vitest).",
+      "cl.v154c3i2": "Zero new dependencies and zero silent network calls, preserving ~10–15 MB RAM & 0% GPU in Stealth Mode.",
       "cl.v153c1Title": "👻 Standalone Year-Round Xiao UU",
       "cl.v153c1i1": "Decoupled Xiao UU from seasonal Christmas decor with a persistent toggle in Settings (enabled by default, stays after Jan 3, disable anytime).",
       "cl.v153c1i2": "Automatically switches between festive and year-round dialogue lines while maintaining 0 MB / 0% GPU in Stealth Mode.",
@@ -584,7 +602,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.5.3", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.5.4", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

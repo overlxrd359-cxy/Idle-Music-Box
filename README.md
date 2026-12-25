@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.5.3-10B981?style=flat-square" alt="Release v1.5.3" />
+    <img src="https://img.shields.io/badge/Release-v1.5.4-10B981?style=flat-square" alt="Release v1.5.4" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -260,6 +260,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 Recent Release Highlights</strong></summary>
 
+- [**v1.5.4**](./docs/release-notes-v1.5.4.md) — Added pure-Rust QQ Music Daily 30 personalized recommendations (QQ Home Hero + shared `DailyTracksView`) and cloud favorite/unfavorite sync for third-party QQ playlists & albums (**135 automated tests**).
 - [**v1.5.3**](./docs/release-notes-v1.5.3.md) — Decoupled Xiao UU music pet from seasonal holiday mode with a persistent standalone toggle (enabled by default), added wheel volume control & quick-like capsule button, and shipped remove-track actions for user-owned QQ Music playlists (**129 automated tests**).
 - [**v1.5.2**](./docs/release-notes-v1.5.2.md) — Smart Xiao UU bubble/menu avoidance around the topbar & window edges, plus upgraded dual-platform Liked Songs Hero cards with cover stack, real lyric excerpts, and one-click shuffle.
 - [**v1.5.1**](./docs/release-notes-v1.5.1.md) — Nordic crystal prism topbar lights (app & website), cinematic Merry Christmas greeting, and draggable Xiao UU music pet with quick controls.

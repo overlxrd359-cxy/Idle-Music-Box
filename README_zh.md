@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.5.3-10B981?style=flat-square" alt="Release v1.5.3" />
+    <img src="https://img.shields.io/badge/Release-v1.5.4-10B981?style=flat-square" alt="Release v1.5.4" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -260,6 +260,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 近期版本发布记录</strong></summary>
 
+- [**v1.5.4**](./docs/release-notes-v1.5.4.md) — 纯 Rust 接入 QQ 音乐「每日 30 首」个性化推荐（QQ 首页 Hero 卡片 + 共享每日推荐页），新增云端收藏 / 取消收藏他人 QQ 歌单与专辑（0ms 乐观更新 + 防重 + 失败回滚，**135 项自动化单测**）。
 - [**v1.5.3**](./docs/release-notes-v1.5.3.md) — 「小uu」桌宠独立常驻开关（与圣诞装扮解耦，默认常驻）、悬停滚轮调音量与播控胶囊一键红心，以及本人自建 QQ 音乐歌单「从歌单移出」行操作与右键菜单闭环（**129 项自动化单测**）。
 - [**v1.5.2**](./docs/release-notes-v1.5.2.md) — 小uu 对话气泡与播控胶囊智能避让顶栏及边缘，网易云与 QQ 双平台音乐库「我喜欢的音乐」Hero 卡片焕新（封面叠层、单首真歌词摘录与一键随机播放）。
 - [**v1.5.1**](./docs/release-notes-v1.5.1.md) — 顶栏焕新北欧冰晶钻石垂坠彩灯（双端同步）、电影感鎏金 Merry Christmas 欢迎语、上线可拖动与快捷播控的「小uu」音乐桌宠。
