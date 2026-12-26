@@ -38,7 +38,7 @@
               <img class="brand-icon" src="./assets/icon.png" alt="Idle Music Box Logo" />
             </span>
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.5.4</span>
+            <span class="brand-version" id="nav-version">v1.6.0</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -92,7 +92,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.5.4 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.6.0 · MIT 开源免费</span>
             </a>
 
             <!-- Festive 3D Metallic Gold Merry Christmas Hero Display (xmas-active only) -->
@@ -682,13 +682,13 @@
               </div>
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.5.4">
-                    v1.5.4 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.6.0">
+                    v1.6.0 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.5.4">v1.5.4</button>
                   <button type="button" class="ver-btn" data-ver="1.5.3">v1.5.3</button>
-                  <button type="button" class="ver-btn" data-ver="1.5.2">v1.5.2</button>
-                  <button type="button" class="ver-btn" data-ver="1.5.1">v1.5.1</button>
                   <button type="button" class="ver-btn" data-ver="1.5.0">v1.5.0</button>
+                  <button type="button" class="ver-btn" data-ver="1.4.4">v1.4.4</button>
                 </div>
                 <a
                   class="nav-github"
@@ -701,8 +701,35 @@
                 </a>
               </div>
 
+              <!-- v1.6.0 -->
+              <div class="changelog-panel active" data-ver-panel="1.6.0">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v160c1Title">🎨 五大主题重塑 & 封面真取色</h4>
+                    <ul>
+                      <li data-i18n="cl.v160c1i1">新增 32×32 离屏封面取色与全站 CSS 强调色联动换肤，流体弥散光斑随每首歌呼吸变色。</li>
+                      <li data-i18n="cl.v160c1i2">黑胶暗房焕新暖金胆机光晕与旋转微沟槽，北欧晨雾升级建筑自然窗光，失焦/极简 0fps 冻结。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v160c2Title">💿 多样式底栏 & 4 套全屏舞台</h4>
+                    <ul>
+                      <li data-i18n="cl.v160c2i1">底部播放栏支持「经典全宽 / 悬浮灵动岛 / 黑胶紧凑条」自由切换并持久保存。</li>
+                      <li data-i18n="cl.v160c2i2">全屏舞台提供流体画报、拟真黑胶唱机（播放落针/暂停抬针）、大字专注（静置自动隐控件）与 3D 队列。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v160c3Title">⌨️ Cmd/Ctrl+K & 队列排序 (141 单测)</h4>
+                    <ul>
+                      <li data-i18n="cl.v160c3i1">新增全局快捷指令面板、Rust 驱动队列搜歌/拖拽排序/一键置顶下一首、L/Q/M/↑↓ 快捷键与微光骨架屏。</li>
+                      <li data-i18n="cl.v160c3i2">零新增依赖，全仓自动化单测增至 141 项（79 Rust + 62 Vitest），潜行依然 ~10–15 MB 与 0% GPU。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.5.4 -->
-              <div class="changelog-panel active" data-ver-panel="1.5.4">
+              <div class="changelog-panel" data-ver-panel="1.5.4">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v154c1Title">🎵 QQ 音乐「每日 30 首」推荐</h4>

@@ -77,11 +77,20 @@
         "可视化录制全局快捷键（冲突自动拦截），搭配潜行级睡眠定时器（定时 3 秒渐弱停播或播完本曲自动暂停）。",
       "feat.c7Title": "严格隐私与 MIT 开源",
       "feat.c7Desc":
-        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 135 项前后端自动化单测与双平台 CI 门禁。",
+        "零遥测、零静默外联、严格 CSP、零 unsafe 音频核心与潜行零唤醒守护，配备 141 项前后端自动化单测与双平台 CI 门禁。",
       "cl.title": "持续打磨的版本演进",
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v160c1Title": "🎨 五大主题重塑 & 封面真取色",
+      "cl.v160c1i1": "新增 32×32 离屏封面取色与全站 CSS 强调色联动换肤，流体弥散光斑随每首歌呼吸变色。",
+      "cl.v160c1i2": "黑胶暗房焕新暖金胆机光晕与旋转微沟槽，北欧晨雾升级建筑自然窗光，失焦/极简 0fps 冻结。",
+      "cl.v160c2Title": "💿 多样式底栏 & 4 套全屏舞台",
+      "cl.v160c2i1": "底部播放栏支持「经典全宽 / 悬浮灵动岛 / 黑胶紧凑条」自由切换并持久保存。",
+      "cl.v160c2i2": "全屏舞台提供流体画报、拟真黑胶唱机（播放落针/暂停抬针）、大字专注（静置自动隐控件）与 3D 队列。",
+      "cl.v160c3Title": "⌨️ Cmd/Ctrl+K & 队列排序 (141 单测)",
+      "cl.v160c3i1": "新增全局快捷指令面板、Rust 驱动队列搜歌/拖拽排序/一键置顶下一首、L/Q/M/↑↓ 快捷键与微光骨架屏。",
+      "cl.v160c3i2": "零新增依赖，全仓自动化单测增至 141 项（79 Rust + 62 Vitest），潜行依然 ~10–15 MB 与 0% GPU。",
       "cl.v154c1Title": "🎵 QQ 音乐「每日 30 首」推荐",
       "cl.v154c1i1": "新增纯 Rust 每日推荐解析模块，QQ 首页右侧 Hero 卡片升级为「每日 30 首」，一键畅听今日私享。",
       "cl.v154c1i2": "每日推荐页同步适配 QQ 视角（与网易云平滑共享路由），支持刷新、红心收藏、插播与右键菜单。",
@@ -376,11 +385,20 @@
         "Record custom global shortcuts with conflict checks, paired with a Stealth-safe sleep timer featuring 3-second fade-out or stop-after-current-track.",
       "feat.c7Title": "Privacy-First & MIT Open Source",
       "feat.c7Desc":
-        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 135 Rust + TypeScript unit tests and dual-OS CI gates.",
+        "Zero telemetry, zero silent network calls, strict CSP, zero unsafe audio code, and zero-wakeup Stealth Game Guard—backed by 141 Rust + TypeScript unit tests and dual-OS CI gates.",
       "cl.title": "Relentless Iteration, Transparent Releases",
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v160c1Title": "🎨 5 Rebuilt Themes & Cover Palette",
+      "cl.v160c1i1": "Real 32×32 offscreen cover-art color extraction drives live Fluid Mesh orbs and site-wide CSS accent tokens.",
+      "cl.v160c1i2": "Upgraded Vinyl Atelier (warm tube-gold halo & spinning sheen) and Nordic Studio daylight beams with automatic 0fps blur freeze.",
+      "cl.v160c2Title": "💿 3 PlayerBars × 4 Lyrics Stages",
+      "cl.v160c2i1": "Switch bottom bar layouts anytime between Classic Dock, Floating Island Pill, and Vinyl Compact.",
+      "cl.v160c2i2": "4 full-screen stages: Editorial 2.0, Vinyl Turntable (articulated tonearm drop/lift), Cinema Focus (auto-hide chrome), and 3D Coverflow.",
+      "cl.v160c3Title": "⌨️ Cmd/Ctrl+K & Queue Reorder (141 Tests)",
+      "cl.v160c3i1": "Added global Command Palette, Rust-backed queue search/drag-reorder/play-next bump, L/Q/M/↑↓ shortcuts, and glass shimmer skeletons.",
+      "cl.v160c3i2": "Zero new dependencies, 141 automated tests (79 Rust + 62 Vitest), keeping ~10–15 MB RAM & 0% GPU in Stealth Mode.",
       "cl.v154c1Title": "🎵 QQ Music Daily 30 Recommend",
       "cl.v154c1i1": "Added a pure-Rust Daily 30 module and upgraded QQ Home's right Hero card to Daily 30 for one-click personalized playback.",
       "cl.v154c1i2": "Extended DailyTracksView to natively support QQ Music as a shared route with NetEase, including refresh, likes, and context menus.",
@@ -602,7 +620,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.5.4", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.6.0", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

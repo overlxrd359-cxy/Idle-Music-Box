@@ -2,6 +2,12 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.6.0] - 2026-12-26
+
+- 完整说明：[`docs/release-notes-v1.6.0.md`](docs/release-notes-v1.6.0.md)
+- 更新说明图：[`docs/promo-v1.6.0.png`](docs/promo-v1.6.0.png)
+- 核心变化：**视觉美学重塑、多样式播放器与桌面级顺手交互大版本**——新增 32×32 离屏封面取色引擎与全站 CSS 强调色联动，将「流体弥散 / 黑胶暗房 / 北欧晨雾 / 壁纸工坊」全面升级至极光级质感；上线 3 套底栏形态（经典全宽 / 悬浮灵动岛 / 黑胶紧凑条）× 4 套全屏沉浸舞台（流体画报 / 拟真黑胶唱机含落针抬针动画 / 大字专注自动隐控件 / 3D 队列）与景深双语歌词；新增 `Cmd/Ctrl+K` 全局快捷指令面板、Rust 驱动的队列拖拽排序/一键置顶下一首/队内搜索、`L/Q/M/↑↓` 窗内快捷键与玻璃微光骨架屏，全仓自动化单测扩充至 141 项（79 Rust + 62 Vitest），潜行依然维持 ~10–15 MB 与 0% GPU。
+
 ## [v1.5.4] - 2026-12-25
 
 - 完整说明：[`docs/release-notes-v1.5.4.md`](docs/release-notes-v1.5.4.md)

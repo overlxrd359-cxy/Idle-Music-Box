@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.6.0": {
+    version: "1.6.0",
+    headline: "🎨 五大主题质感重塑 · 多样式播放器 · 桌面级顺手交互大升级",
+    subtitle:
+      "零新增依赖打造精品级视觉与操控体验：真实封面取色流体弥散与全站联动换肤、3 套底栏 × 4 套全屏沉浸舞台（含拟真黑胶唱机与专注大字），以及 Cmd/Ctrl+K 快捷面板与队列拖拽排序。",
+    items: [
+      {
+        tag: "主题重塑",
+        title: "五大主题全面升级 + 真实封面动态取色与全站换肤",
+        description:
+          "新增 32×32 离屏封面取色引擎，彻底让「流体弥散」随每首歌呼吸变色；「黑胶暗房」焕新暖金胆机光晕与旋转微沟槽，「北欧晨雾」升级建筑自然窗光，进度条与全站强调色同步换肤，失焦/极简自动 0fps 冻结。",
+      },
+      {
+        tag: "多样式舞台",
+        title: "3 套底栏形态 × 4 套全屏沉浸舞台（含拟真黑胶唱片机）",
+        description:
+          "底部播放栏支持「经典全宽 / 悬浮灵动岛 / 黑胶紧凑条」自由切换；全屏舞台升级「流体画报 / 拟真黑胶唱机（播放落针、暂停抬针）/ 大字专注模式（静置 3.5 秒自动隐控件）/ 3D 队列」，歌词支持景深微模糊。",
+      },
+      {
+        tag: "顺手交互",
+        title: "Cmd/Ctrl+K 全局快捷指令面板、队列搜歌/拖拽排序与全套快捷键",
+        description:
+          "按下 Cmd/Ctrl+K 秒搜曲目或一键切主题/舞台/潜行/睡眠定时；队列抽屉支持队内搜歌、拖拽调序与一键置顶下一首；补齐 L/Q/M/↑↓ 窗内快捷键与玻璃微光骨架屏，潜行依然 ~10–15 MB 与 0% GPU。",
+      },
+    ],
+  },
   "1.5.4": {
     version: "1.5.4",
     headline: "🎵 QQ 音乐「每日 30 首」个性化推荐 & 收藏他人歌单/专辑",
@@ -426,10 +452,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.5.4",
-      headline: `已更新至 v${clean || "1.5.4"}`,
+      version: clean || "1.6.0",
+      headline: `已更新至 v${clean || "1.6.0"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.5.4"].items,
+      items: RELEASE_HIGHLIGHTS["1.6.0"].items,
     }
   );
 }

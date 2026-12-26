@@ -13,7 +13,7 @@
     <img src="https://github.com/overlxrd359-cxy/Idle-Music-Box/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.5.4-10B981?style=flat-square" alt="Release v1.5.4" />
+    <img src="https://img.shields.io/badge/Release-v1.6.0-10B981?style=flat-square" alt="Release v1.6.0" />
   </a>
   <a href="https://github.com/overlxrd359-cxy/Idle-Music-Box/releases">
     <img src="https://img.shields.io/github/downloads/overlxrd359-cxy/Idle-Music-Box/total?style=flat-square&color=38BDF8&label=Downloads" alt="Downloads" />
@@ -260,6 +260,7 @@ pnpm tauri build
 <details>
 <summary><strong>📝 近期版本发布记录</strong></summary>
 
+- [**v1.6.0**](./docs/release-notes-v1.6.0.md) — **视觉美学重塑、多样式播放器与桌面级顺手交互大版本**：新增 32×32 离屏封面取色与全站 CSS 强调色联动换肤（五大主题全面升级至旗舰质感），上线 3 套底栏形态（经典全宽 / 悬浮灵动岛 / 黑胶紧凑条）× 4 套全屏沉浸舞台（流体画报 / 拟真黑胶唱机含落针抬针动画 / 大字专注自动隐控件 / 3D 队列）与景深双语歌词，新增 `Cmd/Ctrl+K` 全局快捷指令面板、Rust 驱动队列搜歌/拖拽调序/置顶下一首、`L/Q/M/↑↓` 窗内快捷键与微光骨架屏（**141 项自动化单测**）。
 - [**v1.5.4**](./docs/release-notes-v1.5.4.md) — 纯 Rust 接入 QQ 音乐「每日 30 首」个性化推荐（QQ 首页 Hero 卡片 + 共享每日推荐页），新增云端收藏 / 取消收藏他人 QQ 歌单与专辑（0ms 乐观更新 + 防重 + 失败回滚，**135 项自动化单测**）。
 - [**v1.5.3**](./docs/release-notes-v1.5.3.md) — 「小uu」桌宠独立常驻开关（与圣诞装扮解耦，默认常驻）、悬停滚轮调音量与播控胶囊一键红心，以及本人自建 QQ 音乐歌单「从歌单移出」行操作与右键菜单闭环（**129 项自动化单测**）。
 - [**v1.5.2**](./docs/release-notes-v1.5.2.md) — 小uu 对话气泡与播控胶囊智能避让顶栏及边缘，网易云与 QQ 双平台音乐库「我喜欢的音乐」Hero 卡片焕新（封面叠层、单首真歌词摘录与一键随机播放）。
