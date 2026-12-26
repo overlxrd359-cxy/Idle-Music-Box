@@ -1,9 +1,23 @@
 import { DEFAULT_GLOBAL_SHORTCUTS } from "@/lib/shortcuts";
 import type { AppSettingsDto } from "@/lib/tauri";
-import type { AudioQualityLevel, HolidayDecorMode, ThemePreset, VisualMode } from "@/types/music";
+import type {
+  AudioQualityLevel,
+  HolidayDecorMode,
+  LyricsStageStyle,
+  PlayerBarStyle,
+  ThemePreset,
+  VisualMode,
+} from "@/types/music";
 
 export const VALID_VISUAL_MODES: readonly VisualMode[] = ["full", "balanced", "lite"];
 export const VALID_HOLIDAY_MODES: readonly HolidayDecorMode[] = ["auto", "always", "off"];
+export const VALID_PLAYER_BAR_STYLES: readonly PlayerBarStyle[] = ["classic", "floating", "vinyl"];
+export const VALID_LYRICS_STAGE_STYLES: readonly LyricsStageStyle[] = [
+  "editorial",
+  "vinyl",
+  "focus",
+  "coverflow",
+];
 export const VALID_THEMES: readonly ThemePreset[] = [
   "aurora",
   "vinyl_obsidian",
@@ -42,6 +56,8 @@ export const DEFAULT_APP_SETTINGS: AppSettingsDto = {
   holidayDecorMode: "auto",
   holidaySnowEnabled: true,
   petEnabled: true,
+  playerBarStyle: "classic",
+  lyricsStageStyle: "editorial",
   lastSeenVersion: null,
   audioOutputDevice: null,
   systemMediaControls: true,
@@ -59,6 +75,8 @@ export interface HydratedVisualSettings {
   holidayDecorMode: HolidayDecorMode;
   holidaySnowEnabled: boolean;
   petEnabled: boolean;
+  playerBarStyle: PlayerBarStyle;
+  lyricsStageStyle: LyricsStageStyle;
 }
 
 /**
@@ -108,6 +126,18 @@ export function normalizeAppSettings(
   const petEnabled =
     typeof cfg?.petEnabled === "boolean" ? cfg.petEnabled : DEFAULT_APP_SETTINGS.petEnabled;
 
+  const playerBarStyle: PlayerBarStyle = VALID_PLAYER_BAR_STYLES.includes(
+    cfg?.playerBarStyle as PlayerBarStyle,
+  )
+    ? (cfg?.playerBarStyle as PlayerBarStyle)
+    : "classic";
+
+  const lyricsStageStyle: LyricsStageStyle = VALID_LYRICS_STAGE_STYLES.includes(
+    cfg?.lyricsStageStyle as LyricsStageStyle,
+  )
+    ? (cfg?.lyricsStageStyle as LyricsStageStyle)
+    : "editorial";
+
   return {
     ...DEFAULT_APP_SETTINGS,
     ...(cfg ?? {}),
@@ -121,6 +151,8 @@ export function normalizeAppSettings(
     holidayDecorMode,
     holidaySnowEnabled,
     petEnabled,
+    playerBarStyle,
+    lyricsStageStyle,
     shortcuts: {
       ...DEFAULT_GLOBAL_SHORTCUTS,
       ...(cfg?.shortcuts ?? {}),
@@ -141,5 +173,7 @@ export function extractVisualSettings(cfg: AppSettingsDto): HydratedVisualSettin
     holidayDecorMode: normalized.holidayDecorMode as HolidayDecorMode,
     holidaySnowEnabled: normalized.holidaySnowEnabled,
     petEnabled: normalized.petEnabled,
+    playerBarStyle: normalized.playerBarStyle as PlayerBarStyle,
+    lyricsStageStyle: normalized.lyricsStageStyle as LyricsStageStyle,
   };
 }

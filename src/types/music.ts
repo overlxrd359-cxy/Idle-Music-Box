@@ -5,6 +5,10 @@ export type HolidayDecorMode = "auto" | "always" | "off";
 export type ThemePreset =
   "aurora" | "vinyl_obsidian" | "album_glow" | "matte_slate" | "custom_wallpaper";
 
+export type PlayerBarStyle = "classic" | "floating" | "vinyl";
+
+export type LyricsStageStyle = "editorial" | "vinyl" | "focus" | "coverflow";
+
 export type AudioQualityLevel = "standard" | "exhigh" | "lossless" | "hires";
 
 export type ActiveProvider = "netease" | "qq";

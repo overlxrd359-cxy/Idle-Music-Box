@@ -2,6 +2,7 @@ import { Heart, ListEnd, ListPlus, LogIn, Play, RefreshCw, SkipForward } from "l
 import { useEffect } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
+import { TrackRowsSkeleton } from "@/components/Skeletons";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { evaluateQqSessionHealth, qqTrackToMusicTrack } from "@/lib/qqSession";
 import { useAppStore } from "@/stores/useAppStore";
@@ -117,9 +118,7 @@ export function DailyTracksView() {
         </div>
 
         {qqDailyLoading && qqDailyTracks.length === 0 ? (
-          <div className="py-20 text-center text-sm text-white/50">
-            正在加载 QQ 音乐每日 30 首推荐...
-          </div>
+          <TrackRowsSkeleton rows={10} />
         ) : qqDailyTracks.length === 0 ? (
           <div className="py-20 text-center text-sm text-white/50">
             暂未获取到今日推荐曲目，请点击右上角「刷新」重试

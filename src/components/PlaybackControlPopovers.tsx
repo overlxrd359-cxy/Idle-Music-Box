@@ -188,7 +188,7 @@ export function VolumeControlPopover({
           <div className="relative flex h-28 w-6 items-center justify-center">
             <div className="relative h-full w-1.5 overflow-hidden rounded-full bg-white/14">
               <div
-                className="absolute right-0 bottom-0 left-0 rounded-full bg-gradient-to-t from-indigo-400 via-sky-400 to-teal-300"
+                className="theme-progress-fill-vertical absolute right-0 bottom-0 left-0 rounded-full"
                 style={{ height: `${pct}%` }}
               />
             </div>

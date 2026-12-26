@@ -2,6 +2,7 @@ import { Heart, ListEnd, ListPlus, Play, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
+import { DetailViewSkeleton } from "@/components/Skeletons";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import { qqTrackToMusicTrack } from "@/lib/qqSession";
@@ -107,9 +108,7 @@ export function AlbumDetailView({
 
   if (qqAlbumMid) {
     if (loading && !qqDetail) {
-      return (
-        <div className="py-20 text-center text-sm text-white/50">正在加载 QQ 音乐专辑详情...</div>
-      );
+      return <DetailViewSkeleton />;
     }
     if (!qqDetail) {
       return <div className="py-20 text-center text-sm text-white/50">QQ 音乐专辑加载失败</div>;
@@ -321,7 +320,7 @@ export function AlbumDetailView({
   }
 
   if (loading && !detail) {
-    return <div className="py-20 text-center text-sm text-white/50">正在加载专辑详情...</div>;
+    return <DetailViewSkeleton />;
   }
 
   if (!detail) {

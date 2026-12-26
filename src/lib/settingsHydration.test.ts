@@ -18,6 +18,8 @@ describe("settingsHydration", () => {
       holidayDecorMode: "always",
       holidaySnowEnabled: false,
       petEnabled: false,
+      playerBarStyle: "floating",
+      lyricsStageStyle: "vinyl",
     });
 
     expect(normalized.visualMode).toBe("balanced");
@@ -30,6 +32,8 @@ describe("settingsHydration", () => {
     expect(normalized.holidayDecorMode).toBe("always");
     expect(normalized.holidaySnowEnabled).toBe(false);
     expect(normalized.petEnabled).toBe(false);
+    expect(normalized.playerBarStyle).toBe("floating");
+    expect(normalized.lyricsStageStyle).toBe("vinyl");
     expect(normalized.shortcuts.playPause).toBe(DEFAULT_APP_SETTINGS.shortcuts.playPause);
   });
 
@@ -39,6 +43,8 @@ describe("settingsHydration", () => {
       themePreset: "unknown_theme" as never,
       audioQuality: "ultra_fake" as never,
       holidayDecorMode: "invalid_holiday" as never,
+      playerBarStyle: "broken_bar" as never,
+      lyricsStageStyle: "broken_stage" as never,
       wallpaperDim: 99,
       wallpaperBlur: -5,
     });
@@ -50,6 +56,8 @@ describe("settingsHydration", () => {
     expect(visual.holidayDecorMode).toBe("auto");
     expect(visual.holidaySnowEnabled).toBe(true);
     expect(visual.petEnabled).toBe(true);
+    expect(visual.playerBarStyle).toBe("classic");
+    expect(visual.lyricsStageStyle).toBe("editorial");
     expect(visual.wallpaperDim).toBe(0.85);
     expect(visual.wallpaperBlur).toBe(0);
   });

@@ -150,6 +150,15 @@ fn remove_from_queue(index: usize, ctrl: State<'_, Arc<PlayerController>>) -> Pl
 }
 
 #[tauri::command]
+fn move_queue_item(
+    from: usize,
+    to: usize,
+    ctrl: State<'_, Arc<PlayerController>>,
+) -> PlayerSnapshot {
+    ctrl.inner().move_queue_item(from, to)
+}
+
+#[tauri::command]
 fn clear_persisted_playback_state(ctrl: State<'_, Arc<PlayerController>>) {
     ctrl.clear_persisted_state();
 }
@@ -847,6 +856,7 @@ pub fn run() {
             enqueue_netease,
             enqueue_qq,
             remove_from_queue,
+            move_queue_item,
             clear_persisted_playback_state,
             play_index,
             toggle_play,

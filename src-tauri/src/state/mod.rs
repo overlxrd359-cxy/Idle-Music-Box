@@ -25,7 +25,9 @@ use crate::shutdown::ShutdownSignal;
 use crate::tray;
 
 use persistence::{load_persisted_state, remove_persisted_state, save_persisted_state};
-use queue::{compute_next_index, compute_prev_action, PrevTrackAction};
+use queue::{
+    compute_moved_current_index, compute_next_index, compute_prev_action, PrevTrackAction,
+};
 pub use sleep_timer::SleepTimerMode;
 use sleep_timer::SleepTimerState;
 use types::{
@@ -452,6 +454,32 @@ impl PlayerController {
 
         self.mark_dirty();
         self.play_index(safe_idx, true)
+    }
+
+    /// Reorder a track inside the active queue while keeping `current_index` and Deck B preload in sync.
+    pub fn move_queue_item(self: &Arc<Self>, from: usize, to: usize) -> PlayerSnapshot {
+        let moved = {
+            let mut st = self.state.lock();
+            let len = st.queue.len();
+            if from < len && to < len && from != to {
+                let item = st.queue.remove(from);
+                st.queue.insert(to, item);
+                st.current_index = compute_moved_current_index(st.current_index, from, to, len);
+                true
+            } else {
+                false
+            }
+        };
+
+        if moved {
+            self.mark_dirty();
+            self.preload_upcoming();
+            let snap = self.snapshot();
+            self.emit_state_if_window_alive(&self.app);
+            snap
+        } else {
+            self.snapshot()
+        }
     }
 
     /// Remove a single track from the queue by index while keeping current playback & Deck B consistent.

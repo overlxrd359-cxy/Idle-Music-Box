@@ -65,6 +65,7 @@ export function Navbar() {
   const route = useAppStore((s) => s.currentRoute());
   const navigate = useAppStore((s) => s.navigate);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
+  const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const activeProvider = useAppStore((s) => s.activeProvider);
   const setActiveProvider = useAppStore((s) => s.setActiveProvider);
   const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
@@ -91,17 +92,6 @@ export function Navbar() {
   const inTauri = isTauriEnv();
   const isMac = detectIsMac();
   const showWinControls = inTauri && !isMac;
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
 
   // Track maximized state on Windows/Linux frameless window
   useEffect(() => {
@@ -250,8 +240,16 @@ export function Navbar() {
                 ? "搜索 QQ 音乐歌曲、艺人、专辑、歌单"
                 : "搜索网易云歌曲、艺人、专辑、歌单"
             }
-            className="w-full rounded-xl bg-white/8 py-1.5 pr-4 pl-10 text-xs font-medium text-white placeholder-white/40 transition-all focus:bg-white/13 focus:outline-none"
+            className="w-full rounded-xl bg-white/8 py-1.5 pr-14 pl-10 text-xs font-medium text-white placeholder-white/40 transition-all focus:bg-white/13 focus:outline-none"
           />
+          <button
+            type="button"
+            onClick={() => setCommandPaletteOpen(true)}
+            title="打开快捷指令面板 (⌘K / Ctrl+K)"
+            className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-md bg-white/8 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/55 transition hover:bg-white/16 hover:text-white"
+          >
+            {isMac ? "⌘K" : "Ctrl K"}
+          </button>
         </form>
       </div>
 

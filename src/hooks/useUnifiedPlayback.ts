@@ -36,6 +36,7 @@ export function useUnifiedPlayback() {
   const rustEnqueueNetease = usePlayerStore((s) => s.enqueueNetease);
   const rustEnqueueQq = usePlayerStore((s) => s.enqueueQq);
   const rustRemoveFromQueue = usePlayerStore((s) => s.removeFromQueue);
+  const rustMoveQueueItem = usePlayerStore((s) => s.moveQueueItem);
   const rustClearQueue = usePlayerStore((s) => s.clearQueue);
   const rustToggleLike = usePlayerStore((s) => s.toggleLike);
   const rustPickFiles = usePlayerStore((s) => s.pickAndAddFiles);
@@ -227,6 +228,7 @@ export function useUnifiedPlayback() {
     enqueueNetease,
     enqueueQq,
     removeFromQueue: rustRemoveFromQueue,
+    moveQueueItem: rustMoveQueueItem,
     clearQueue: rustClearQueue,
     playRustIndex: rustPlayIndex,
     togglePlay: () => {

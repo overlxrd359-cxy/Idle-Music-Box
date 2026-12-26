@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
+import { CommandPaletteModal } from "@/components/CommandPaletteModal";
 import { ChristmasSnowCanvas } from "@/components/christmas/ChristmasSnowCanvas";
 import { XiaoUuPet } from "@/components/christmas/XiaoUuPet";
 import { ListenTogetherModal } from "@/components/ListenTogetherModal";
@@ -17,6 +18,11 @@ import { ThemeBackdrop } from "@/components/visuals/ThemeBackdrop";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { shouldShowWhatsNew } from "@/data/releaseHighlights";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import {
+  applyThemeAccentTokens,
+  computeThemeAccentTokens,
+  extractCoverPalette,
+} from "@/lib/colorPalette";
 import { parseAppError } from "@/lib/errors";
 import { extractVisualSettings } from "@/lib/settingsHydration";
 import { isTauriEnv, settingsApi, wallpaperApi } from "@/lib/tauri";
@@ -56,22 +62,30 @@ export function App() {
   const visualMode = useAppStore((s) => s.visualMode);
   const setVisualMode = useAppStore((s) => s.setVisualMode);
   const setAuroraAudioReactive = useAppStore((s) => s.setAuroraAudioReactive);
+  const themePreset = useAppStore((s) => s.themePreset);
   const setThemePreset = useAppStore((s) => s.setThemePreset);
   const setAudioQuality = useAppStore((s) => s.setAudioQuality);
   const setWallpaperDataUrl = useAppStore((s) => s.setWallpaperDataUrl);
   const setWallpaperDim = useAppStore((s) => s.setWallpaperDim);
   const setWallpaperBlur = useAppStore((s) => s.setWallpaperBlur);
+  const wallpaperAccent = useAppStore((s) => s.wallpaperAccent);
   const setWallpaperAccent = useAppStore((s) => s.setWallpaperAccent);
   const setHolidayDecorMode = useAppStore((s) => s.setHolidayDecorMode);
   const setHolidaySnowEnabled = useAppStore((s) => s.setHolidaySnowEnabled);
   const petEnabled = useAppStore((s) => s.petEnabled);
   const setPetEnabled = useAppStore((s) => s.setPetEnabled);
+  const setPlayerBarStyle = useAppStore((s) => s.setPlayerBarStyle);
+  const setLyricsStageStyle = useAppStore((s) => s.setLyricsStageStyle);
+  const activeAurora = useAppStore((s) => s.activeAurora);
+  const setActiveAurora = useAppStore((s) => s.setActiveAurora);
   const isWindowFocused = useAppStore((s) => s.isWindowFocused);
   const setWindowFocused = useAppStore((s) => s.setWindowFocused);
   const isLyricsOpen = useAppStore((s) => s.isLyricsOpen);
   const setLyricsOpen = useAppStore((s) => s.setLyricsOpen);
+  const isQueueOpen = useAppStore((s) => s.isQueueOpen);
   const setQueueOpen = useAppStore((s) => s.setQueueOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
+  const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const isWhatsNewOpen = useAppStore((s) => s.isWhatsNewOpen);
   const whatsNewIsUpgrade = useAppStore((s) => s.whatsNewIsUpgrade);
   const openWhatsNew = useAppStore((s) => s.openWhatsNew);
@@ -79,7 +93,12 @@ export function App() {
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const openContextMenu = useAppStore((s) => s.openContextMenu);
 
-  const { togglePlay, seek, positionSecs, durationSecs } = useUnifiedPlayback();
+  const { currentTrack, togglePlay, seek, positionSecs, durationSecs, volume, setVolume } =
+    useUnifiedPlayback();
+  const lastNonZeroVolumeRef = useRef(0.8);
+  if (volume > 0.01) {
+    lastNonZeroVolumeRef.current = volume;
+  }
 
   const handleDismissWhatsNew = useCallback(() => {
     closeWhatsNew();
@@ -145,6 +164,8 @@ export function App() {
           setHolidayDecorMode(visual.holidayDecorMode);
           setHolidaySnowEnabled(visual.holidaySnowEnabled);
           setPetEnabled(visual.petEnabled);
+          setPlayerBarStyle(visual.playerBarStyle);
+          setLyricsStageStyle(visual.lyricsStageStyle);
 
           if (visual.themePreset === "custom_wallpaper") {
             void wallpaperApi
@@ -199,6 +220,8 @@ export function App() {
     setHolidayDecorMode,
     setHolidaySnowEnabled,
     setPetEnabled,
+    setPlayerBarStyle,
+    setLyricsStageStyle,
     openWhatsNew,
     loadAppVersion,
     checkUpdates,
@@ -220,10 +243,46 @@ export function App() {
     };
   }, [setWindowFocused]);
 
-  // In-window keyboard ergonomics: Esc closes overlays; Space play/pause; Left/Right seek 5s
+  // Extract real dynamic album palette whenever the active track / cover changes
+  const activeCoverUrl = currentTrack?.coverUrl;
+  const activeTrackSeed = currentTrack ? `${currentTrack.id}:${currentTrack.title}` : "";
+  useEffect(() => {
+    if (!activeTrackSeed) return;
+    let cancelled = false;
+    void extractCoverPalette(activeCoverUrl, activeTrackSeed).then((palette) => {
+      if (!cancelled) {
+        setActiveAurora(palette);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCoverUrl, activeTrackSeed, setActiveAurora]);
+
+  // Synchronize site-wide CSS accent tokens with active theme & dynamic cover palette
+  useEffect(() => {
+    applyThemeAccentTokens(computeThemeAccentTokens(themePreset, activeAurora, wallpaperAccent));
+  }, [themePreset, activeAurora, wallpaperAccent]);
+
+  // In-window keyboard ergonomics:
+  // Cmd/Ctrl+K command palette; Cmd/Ctrl+, settings; Esc closes overlays;
+  // Space play/pause; Left/Right seek 5s; Up/Down volume ±5%; L lyrics; Q queue; M mute
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const lowerKey = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && lowerKey === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen(!useAppStore.getState().isCommandPaletteOpen);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+        e.preventDefault();
+        setSettingsOpen(true);
+        return;
+      }
+
       if (e.key === "Escape") {
+        setCommandPaletteOpen(false);
         setLyricsOpen(false);
         setQueueOpen(false);
         setSettingsOpen(false);
@@ -237,8 +296,19 @@ export function App() {
         return;
       }
 
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) {
+      if (useAppStore.getState().isCommandPaletteOpen) return;
+
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
+      ) {
         return;
       }
 
@@ -251,14 +321,37 @@ export function App() {
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
         seek(Math.max(0, positionSecs - 5));
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        const nextVol = Math.min(1, Number((volume + 0.05).toFixed(2)));
+        void setVolume(nextVol);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        const nextVol = Math.max(0, Number((volume - 0.05).toFixed(2)));
+        void setVolume(nextVol);
+      } else if (lowerKey === "l") {
+        if (currentTrack) {
+          e.preventDefault();
+          setLyricsOpen(!isLyricsOpen);
+        }
+      } else if (lowerKey === "q") {
+        e.preventDefault();
+        setQueueOpen(!isQueueOpen);
+      } else if (lowerKey === "m") {
+        e.preventDefault();
+        void setVolume(volume > 0.001 ? 0 : lastNonZeroVolumeRef.current || 0.8);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
+    isLyricsOpen,
+    isQueueOpen,
+    currentTrack,
     setLyricsOpen,
     setQueueOpen,
     setSettingsOpen,
+    setCommandPaletteOpen,
     setLtModalOpen,
     setUpdateModalOpen,
     handleDismissWhatsNew,
@@ -268,6 +361,8 @@ export function App() {
     seek,
     positionSecs,
     durationSecs,
+    volume,
+    setVolume,
   ]);
 
   return (
@@ -330,6 +425,7 @@ export function App() {
 
       <LyricsStageModal />
       <QueueDrawer />
+      <CommandPaletteModal />
       <AddToPlaylistModal />
       <QrLoginModal />
       <SettingsModal />

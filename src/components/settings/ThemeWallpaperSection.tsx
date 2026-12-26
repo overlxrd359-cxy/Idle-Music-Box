@@ -1,6 +1,8 @@
 import {
+  Disc3,
   Ghost,
   Image as ImageIcon,
+  LayoutTemplate,
   Palette,
   Snowflake,
   Trash2,
@@ -8,7 +10,13 @@ import {
   Upload,
 } from "lucide-react";
 import type { WallpaperInfoDto } from "@/lib/tauri";
-import type { HolidayDecorMode, ThemePreset, VisualMode } from "@/types/music";
+import type {
+  HolidayDecorMode,
+  LyricsStageStyle,
+  PlayerBarStyle,
+  ThemePreset,
+  VisualMode,
+} from "@/types/music";
 
 const THEME_PRESETS: Array<{
   key: ThemePreset;
@@ -19,33 +27,47 @@ const THEME_PRESETS: Array<{
   {
     key: "aurora",
     label: "极光夜空",
-    desc: "经典极光 + 流星氛围",
+    desc: "WebGL2 极光 + 流星氛围",
     preview: "linear-gradient(135deg, #0b1628 0%, #115e59 52%, #1d4ed8 100%)",
   },
   {
     key: "vinyl_obsidian",
-    label: "黑胶黑曜",
-    desc: "零动效深邃护眼纯黑",
-    preview: "radial-gradient(circle at 30% 25%, #27272a 0%, #09090b 65%, #050507 100%)",
+    label: "黑胶暗房",
+    desc: "暖金胆机光晕 + 唱盘微沟槽",
+    preview: "radial-gradient(circle at 50% 22%, #6d4c1d 0%, #141210 52%, #040507 100%)",
   },
   {
     key: "album_glow",
-    label: "专辑漫反射",
-    desc: "封面柔焦光晕随曲变换",
-    preview: "linear-gradient(135deg, #1e1b4b 0%, #4c1d95 45%, #0f172a 100%)",
+    label: "流体弥散",
+    desc: "随封面真取色呼吸流光",
+    preview:
+      "radial-gradient(circle at 22% 24%, #2dd4bf 0%, transparent 55%), radial-gradient(circle at 80% 78%, #a855f7 0%, #090d1a 78%)",
   },
   {
     key: "matte_slate",
-    label: "磨砂雾灰",
-    desc: "低对比度极简办公美学",
-    preview: "linear-gradient(135deg, #1e293b 0%, #111827 55%, #0b0f17 100%)",
+    label: "北欧晨雾",
+    desc: "建筑自然光束 + 柔雾纸感",
+    preview: "linear-gradient(125deg, #273852 0%, #111827 54%, #090d16 100%)",
   },
   {
     key: "custom_wallpaper",
-    label: "本地壁纸 DIY",
-    desc: "静态图 + 智能提色",
+    label: "壁纸工坊",
+    desc: "静态图 + 智能提色换肤",
     preview: "linear-gradient(135deg, #0f172a 0%, #0d9488 45%, #6366f1 100%)",
   },
+];
+
+const PLAYER_BAR_OPTIONS: Array<{ key: PlayerBarStyle; label: string; desc: string }> = [
+  { key: "classic", label: "经典全宽栏", desc: "稳重铺底 · 顶边细进度条" },
+  { key: "floating", label: "悬浮灵动岛", desc: "圆角悬浮 · 透出极光呼吸感" },
+  { key: "vinyl", label: "黑胶紧凑条", desc: "迷你旋转黑胶 · 中置进度条" },
+];
+
+const LYRICS_STAGE_OPTIONS: Array<{ key: LyricsStageStyle; label: string; desc: string }> = [
+  { key: "editorial", label: "流体画报", desc: "大封面 + 景深双语歌词" },
+  { key: "vinyl", label: "黑胶唱机", desc: "旋转黑胶 + 落针/抬针动画" },
+  { key: "focus", label: "大字专注", desc: "居中大字 · 静置自动隐控件" },
+  { key: "coverflow", label: "3D 队列", desc: "3D 唱片封面流直切队列" },
 ];
 
 const ACCENT_SWATCHES = ["#5eead4", "#38bdf8", "#818cf8", "#c084fc", "#f472b6", "#fbbf24"];
@@ -62,6 +84,8 @@ interface ThemeWallpaperSectionProps {
   holidayDecorMode: HolidayDecorMode;
   holidaySnowEnabled: boolean;
   petEnabled: boolean;
+  playerBarStyle: PlayerBarStyle;
+  lyricsStageStyle: LyricsStageStyle;
   importingWp: boolean;
   onSelectTheme: (preset: ThemePreset) => void;
   onSelectVisualMode: (mode: VisualMode) => void;
@@ -69,6 +93,8 @@ interface ThemeWallpaperSectionProps {
   onSelectHolidayMode: (mode: HolidayDecorMode) => void;
   onToggleHolidaySnow: (enabled: boolean) => void;
   onTogglePetEnabled: (enabled: boolean) => void;
+  onSelectPlayerBarStyle: (style: PlayerBarStyle) => void;
+  onSelectLyricsStageStyle: (style: LyricsStageStyle) => void;
   onPickWallpaper: () => void;
   onClearWallpaper: () => void;
   onChangeDim: (dim: number) => void;
@@ -90,6 +116,8 @@ export function ThemeWallpaperSection({
   holidayDecorMode,
   holidaySnowEnabled,
   petEnabled,
+  playerBarStyle,
+  lyricsStageStyle,
   importingWp,
   onSelectTheme,
   onSelectVisualMode,
@@ -97,6 +125,8 @@ export function ThemeWallpaperSection({
   onSelectHolidayMode,
   onToggleHolidaySnow,
   onTogglePetEnabled,
+  onSelectPlayerBarStyle,
+  onSelectLyricsStageStyle,
   onPickWallpaper,
   onClearWallpaper,
   onChangeDim,
@@ -364,6 +394,69 @@ export function ThemeWallpaperSection({
             onChange={(e) => onToggleHolidaySnow(e.target.checked)}
             className="h-4 w-4 cursor-pointer accent-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
           />
+        </div>
+      </div>
+
+      {/* v1.6.0 Player Style Studio (Bottom Bar + Full-Screen Stage) */}
+      <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <LayoutTemplate className="h-4 w-4 text-sky-300" />
+            <div>
+              <p className="text-xs font-bold text-white">播放器样式工坊（底栏 & 全屏舞台）</p>
+              <p className="text-[11px] text-white/48">
+                自由搭配底栏形态与沉浸歌词舞台，全纯 CSS/SVG 合成 · 失焦与潜行零开销
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-sky-400/15 px-2 py-0.5 text-[10px] font-semibold text-sky-200 ring-1 ring-sky-300/25">
+            v1.6.0 新增
+          </span>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold text-white/60">底部播放栏形态</p>
+          <div className="grid grid-cols-3 gap-2">
+            {PLAYER_BAR_OPTIONS.map((item) => (
+              <button
+                type="button"
+                key={item.key}
+                onClick={() => onSelectPlayerBarStyle(item.key)}
+                className={`cursor-pointer rounded-xl p-2.5 text-left transition ${
+                  playerBarStyle === item.key
+                    ? "bg-teal-400/20 ring-1 ring-teal-300/55"
+                    : "bg-white/5 hover:bg-white/10"
+                }`}
+              >
+                <p className="text-xs font-bold text-white">{item.label}</p>
+                <p className="mt-0.5 text-[10px] text-white/45">{item.desc}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white/60">
+            <Disc3 className="h-3.5 w-3.5 text-amber-200/80" />
+            全屏沉浸播放舞台（亦可在全屏页顶栏一键切换）
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {LYRICS_STAGE_OPTIONS.map((item) => (
+              <button
+                type="button"
+                key={item.key}
+                onClick={() => onSelectLyricsStageStyle(item.key)}
+                className={`cursor-pointer rounded-xl p-2.5 text-left transition ${
+                  lyricsStageStyle === item.key
+                    ? "bg-teal-400/20 ring-1 ring-teal-300/55"
+                    : "bg-white/5 hover:bg-white/10"
+                }`}
+              >
+                <p className="text-xs font-bold text-white">{item.label}</p>
+                <p className="mt-0.5 text-[10px] text-white/45">{item.desc}</p>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

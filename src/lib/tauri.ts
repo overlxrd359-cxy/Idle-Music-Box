@@ -243,6 +243,8 @@ export interface AppSettingsDto {
   holidayDecorMode: string;
   holidaySnowEnabled: boolean;
   petEnabled: boolean;
+  playerBarStyle: string;
+  lyricsStageStyle: string;
   lastSeenVersion: string | null;
   audioOutputDevice: string | null;
   systemMediaControls: boolean;
@@ -343,6 +345,8 @@ export const playerApi = {
     }),
   enqueueQq: (track: QqTrackDto) => invoke<PlayerSnapshot>("enqueue_qq", { track }),
   removeFromQueue: (index: number) => invoke<PlayerSnapshot>("remove_from_queue", { index }),
+  moveQueueItem: (from: number, to: number) =>
+    invoke<PlayerSnapshot>("move_queue_item", { from, to }),
   clearPersistedPlaybackState: () => invoke<void>("clear_persisted_playback_state"),
   playIndex: (index: number) => invoke<PlayerSnapshot>("play_index", { index }),
   togglePlay: () => invoke<PlayerSnapshot>("toggle_play"),

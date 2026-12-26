@@ -2,6 +2,7 @@ import { Heart, ListEnd, ListPlus, Play, Search, SkipForward, Trash2, X } from "
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
+import { DetailViewSkeleton } from "@/components/Skeletons";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import { qqTrackToMusicTrack } from "@/lib/qqSession";
@@ -128,9 +129,7 @@ export function PlaylistDetailView({
 
   if (qqDissId) {
     if (loading && !qqDetail) {
-      return (
-        <div className="py-20 text-center text-sm text-white/50">正在加载 QQ 音乐歌单详情...</div>
-      );
+      return <DetailViewSkeleton />;
     }
     if (!qqDetail) {
       return (
@@ -426,9 +425,7 @@ export function PlaylistDetailView({
 
   if (neteaseId) {
     if (loading && !ncmDetail) {
-      return (
-        <div className="py-20 text-center text-sm text-white/50">正在加载网易云歌单详情...</div>
-      );
+      return <DetailViewSkeleton />;
     }
     if (!ncmDetail) {
       return (

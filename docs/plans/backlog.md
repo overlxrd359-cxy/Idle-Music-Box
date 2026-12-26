@@ -12,8 +12,11 @@
 
 ## 可选锦上添花池（低优先级，不阻塞主线）
 
+- **极简迷你小窗模式（Mini Player Mode）**：
+  - 评估在主窗口之外或通过窗口缩放切换「极简迷你小窗」（紧凑小卡片挂在桌面一角，支持封面/播控/进度并随时一键还原主窗口，需严格核对红线 A 潜行内存与双平台无边框窗口行为）。
 - **「小uu」桌宠更多互动**（`v1.5.3` 已上线全年独立开关 / 滚轮调音量 / 胶囊一键红心）：
   - 评估未来是否增加拖到播放栏切歌、或非圣诞日常造型切换（需保持零新增重依赖）。
-- **工程预防性整备（红线 E 前瞻，适合作为 `v1.6.0` 前置或穿插收口）**：
-  - 后续扩展核心协议或新增 Tauri Command 时，按领域拆分逼近 1000 行的 `netease/client.rs`（973 行）、`qq/client.rs`（937 行）、`lib.rs`（~960 行）。
-  - 清零全仓 13 条前端 Biome warning 并补跑一次 `scripts/bench-stealth.sh` 刷新基准。
+- **工程预防性整备（CI & 红线 E 前瞻）**：
+  - 将 `.github/workflows/release.yml` 拆分为 `verify-windows → build-windows` 与 `verify-macos → build-macos` 双端解耦，避免 GitHub macOS arm64 runner 排队超时阻塞 Windows 出包。
+  - 后续扩展核心协议或新增 Tauri Command 时，按领域拆分逼近 1000 行的 `netease/client.rs`（973 行）、`qq/client.rs`（937 行）、`lib.rs`（~970 行）。
+  - 清零全仓前端 Biome warning。

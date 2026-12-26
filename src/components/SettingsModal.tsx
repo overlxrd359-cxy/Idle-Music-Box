@@ -67,6 +67,10 @@ export function SettingsModal() {
   const setHolidaySnowEnabled = useAppStore((s) => s.setHolidaySnowEnabled);
   const petEnabled = useAppStore((s) => s.petEnabled);
   const setPetEnabled = useAppStore((s) => s.setPetEnabled);
+  const playerBarStyle = useAppStore((s) => s.playerBarStyle);
+  const setPlayerBarStyle = useAppStore((s) => s.setPlayerBarStyle);
+  const lyricsStageStyle = useAppStore((s) => s.lyricsStageStyle);
+  const setLyricsStageStyle = useAppStore((s) => s.setLyricsStageStyle);
 
   const scrobble = usePlayerStore((s) => s.snapshot.scrobbleStatus);
   const stealthCount = usePlayerStore((s) => s.snapshot.stealthCount);
@@ -103,6 +107,8 @@ export function SettingsModal() {
         setHolidayDecorMode(visual.holidayDecorMode);
         setHolidaySnowEnabled(visual.holidaySnowEnabled);
         setPetEnabled(visual.petEnabled);
+        setPlayerBarStyle(visual.playerBarStyle);
+        setLyricsStageStyle(visual.lyricsStageStyle);
       }),
       settingsApi.getPlatformInfo().then(setPlatform),
       settingsApi.getCacheStats().then(setCache),
@@ -126,6 +132,8 @@ export function SettingsModal() {
     setHolidayDecorMode,
     setHolidaySnowEnabled,
     setPetEnabled,
+    setPlayerBarStyle,
+    setLyricsStageStyle,
     setWallpaperDataUrl,
     showToast,
   ]);
@@ -299,6 +307,8 @@ export function SettingsModal() {
             holidayDecorMode={holidayDecorMode}
             holidaySnowEnabled={holidaySnowEnabled}
             petEnabled={petEnabled}
+            playerBarStyle={playerBarStyle}
+            lyricsStageStyle={lyricsStageStyle}
             importingWp={importingWp}
             onSelectTheme={handleSelectTheme}
             onSelectVisualMode={(mode) => {
@@ -320,6 +330,14 @@ export function SettingsModal() {
             onTogglePetEnabled={(enabled) => {
               setPetEnabled(enabled);
               void persist({ ...settings, petEnabled: enabled });
+            }}
+            onSelectPlayerBarStyle={(style) => {
+              setPlayerBarStyle(style);
+              void persist({ ...settings, playerBarStyle: style });
+            }}
+            onSelectLyricsStageStyle={(style) => {
+              setLyricsStageStyle(style);
+              void persist({ ...settings, lyricsStageStyle: style });
             }}
             onPickWallpaper={() => void handlePickWallpaper()}
             onClearWallpaper={() => void handleClearWallpaper()}

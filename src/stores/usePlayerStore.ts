@@ -35,6 +35,7 @@ interface PlayerStore {
   enqueueNetease: (track: NeteaseTrackDto, sourceId?: number | null) => Promise<void>;
   enqueueQq: (track: QqTrackDto) => Promise<void>;
   removeFromQueue: (index: number) => Promise<void>;
+  moveQueueItem: (from: number, to: number) => Promise<void>;
   playIndex: (index: number) => Promise<void>;
   togglePlay: () => Promise<void>;
   nextTrack: () => Promise<void>;
@@ -277,6 +278,28 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     removeFromQueue: async (index) => {
       if (!isTauriEnv()) return;
       const snap = await playerApi.removeFromQueue(index);
+      applySnapshot(snap);
+    },
+
+    moveQueueItem: async (from, to) => {
+      if (from === to) return;
+      if (!isTauriEnv()) {
+        set((s) => {
+          const queue = [...s.snapshot.queue];
+          if (from < 0 || to < 0 || from >= queue.length || to >= queue.length) return s;
+          const [item] = queue.splice(from, 1);
+          queue.splice(to, 0, item);
+          let currentIndex = s.snapshot.currentIndex;
+          if (currentIndex !== null) {
+            if (currentIndex === from) currentIndex = to;
+            else if (from < currentIndex && to >= currentIndex) currentIndex -= 1;
+            else if (from > currentIndex && to <= currentIndex) currentIndex += 1;
+          }
+          return { snapshot: { ...s.snapshot, queue, currentIndex } };
+        });
+        return;
+      }
+      const snap = await playerApi.moveQueueItem(from, to);
       applySnapshot(snap);
     },
 

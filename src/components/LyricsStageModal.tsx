@@ -2,12 +2,15 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ChevronDown,
   Copy,
+  Disc3,
   Ghost,
   Heart,
+  Image as ImageIcon,
   Languages,
   Layers,
   ListMusic,
   ListPlus,
+  Maximize2,
   Minus,
   Pause,
   Play,
@@ -18,7 +21,7 @@ import {
   Type,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
@@ -30,16 +33,30 @@ import {
   SleepTimerPopover,
   VolumeControlPopover,
 } from "@/components/PlaybackControlPopovers";
+import { VinylTurntable } from "@/components/VinylTurntable";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { parseAppError } from "@/lib/errors";
 import { findActiveLyricIndex, formatTime } from "@/lib/format";
 import { isHolidayDecorActive } from "@/lib/holiday";
-import { isTauriEnv } from "@/lib/tauri";
+import { isTauriEnv, settingsApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
+import type { LyricsStageStyle } from "@/types/music";
 
 function detectIsMac(): boolean {
   if (typeof navigator === "undefined") return false;
   return /Mac|iPod|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 }
+
+const STAGE_STYLES: ReadonlyArray<{
+  key: LyricsStageStyle;
+  label: string;
+  Icon: typeof ImageIcon;
+}> = [
+  { key: "editorial", label: "画报", Icon: ImageIcon },
+  { key: "vinyl", label: "黑胶", Icon: Disc3 },
+  { key: "focus", label: "专注", Icon: Maximize2 },
+  { key: "coverflow", label: "3D队列", Icon: Layers },
+];
 
 export function LyricsStageModal() {
   const isLyricsOpen = useAppStore((s) => s.isLyricsOpen);
@@ -49,6 +66,10 @@ export function LyricsStageModal() {
   const openAddToPlaylist = useAppStore((s) => s.openAddToPlaylist);
   const holidayDecorMode = useAppStore((s) => s.holidayDecorMode);
   const holidayActive = isHolidayDecorActive(holidayDecorMode);
+  const activeAurora = useAppStore((s) => s.activeAurora);
+  const themePreset = useAppStore((s) => s.themePreset);
+  const lyricsStageStyle = useAppStore((s) => s.lyricsStageStyle);
+  const setLyricsStageStyle = useAppStore((s) => s.setLyricsStageStyle);
 
   const {
     currentTrack,
@@ -77,7 +98,6 @@ export function LyricsStageModal() {
     enterStealthMode,
   } = useUnifiedPlayback();
 
-  const [coverflowMode, setCoverflowMode] = useState(false);
   const [showTranslation, setShowTranslation] = useState(true);
   const [fontScale, setFontScale] = useState<"sm" | "md" | "lg">("md");
   const [draggingPos, setDraggingPos] = useState<number | null>(null);
@@ -85,9 +105,11 @@ export function LyricsStageModal() {
   const [showSleepTimer, setShowSleepTimer] = useState(false);
   const [showVolume, setShowVolume] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
+  const [focusChromeHidden, setFocusChromeHidden] = useState(false);
 
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
   const popoverAreaRef = useRef<HTMLDivElement | null>(null);
+  const focusIdleTimerRef = useRef<number | null>(null);
 
   const inTauri = isTauriEnv();
   const isMac = detectIsMac();
@@ -98,14 +120,59 @@ export function LyricsStageModal() {
   ];
   const hasTranslation = lyrics.some((l) => Boolean(l.subText));
 
-  const lyricFontClass =
-    fontScale === "sm"
+  const isFocusMode = lyricsStageStyle === "focus";
+
+  const lyricFontClass = isFocusMode
+    ? fontScale === "sm"
+      ? "text-xl sm:text-2xl"
+      : fontScale === "lg"
+        ? "text-3xl sm:text-[42px]"
+        : "text-2xl sm:text-[36px]"
+    : fontScale === "sm"
       ? "text-lg sm:text-xl"
       : fontScale === "lg"
         ? "text-2xl sm:text-[34px]"
         : "text-xl sm:text-[28px]";
 
   const activeLyricIdx = findActiveLyricIndex(lyrics, positionSecs);
+
+  const handleSelectStageStyle = useCallback(
+    (style: LyricsStageStyle) => {
+      setLyricsStageStyle(style);
+      setFocusChromeHidden(false);
+      if (!inTauri) return;
+      void settingsApi
+        .getSettings()
+        .then((cfg) => settingsApi.saveSettings({ ...cfg, lyricsStageStyle: style }))
+        .catch((err) => {
+          console.warn("Failed to persist lyricsStageStyle:", parseAppError(err).message);
+        });
+    },
+    [inTauri, setLyricsStageStyle],
+  );
+
+  // Auto-hide chrome in Focus mode after 3.5s of pointer inactivity (always stays visible when popovers are open)
+  const bumpFocusChrome = useCallback(() => {
+    setFocusChromeHidden(false);
+    if (focusIdleTimerRef.current !== null) {
+      window.clearTimeout(focusIdleTimerRef.current);
+      focusIdleTimerRef.current = null;
+    }
+    if (!isLyricsOpen || !isFocusMode || showCrossfade || showSleepTimer || showVolume) return;
+    focusIdleTimerRef.current = window.setTimeout(() => {
+      setFocusChromeHidden(true);
+    }, 3500);
+  }, [isLyricsOpen, isFocusMode, showCrossfade, showSleepTimer, showVolume]);
+
+  useEffect(() => {
+    bumpFocusChrome();
+    return () => {
+      if (focusIdleTimerRef.current !== null) {
+        window.clearTimeout(focusIdleTimerRef.current);
+        focusIdleTimerRef.current = null;
+      }
+    };
+  }, [bumpFocusChrome]);
 
   useEffect(() => {
     if (isLyricsOpen) {
@@ -114,9 +181,8 @@ export function LyricsStageModal() {
         block: "center",
       });
     }
-  }, [activeLyricIdx, isLyricsOpen]);
+  }, [activeLyricIdx, isLyricsOpen, lyricsStageStyle]);
 
-  // Close popovers when clicking outside or closing modal
   useEffect(() => {
     if (!showCrossfade && !showSleepTimer && !showVolume) return;
     const onOutsideClick = (e: MouseEvent) => {
@@ -135,6 +201,7 @@ export function LyricsStageModal() {
       setShowCrossfade(false);
       setShowSleepTimer(false);
       setShowVolume(false);
+      setFocusChromeHidden(false);
     }
   }, [isLyricsOpen]);
 
@@ -161,6 +228,7 @@ export function LyricsStageModal() {
   if (!isLyricsOpen || !currentTrack) return null;
 
   const displayPos = draggingPos ?? positionSecs;
+  const progressPct = Math.min(100, Math.max(0, (displayPos / durationSecs) * 100));
 
   const handleHeaderDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
     if (!inTauri) return;
@@ -169,37 +237,131 @@ export function LyricsStageModal() {
     void getCurrentWindow().toggleMaximize();
   };
 
+  const renderLyricsList = (centered: boolean) => (
+    <div className={centered ? "mx-auto max-w-3xl space-y-8 py-32 text-center" : "space-y-7 py-28"}>
+      {lyrics.map((line, i) => {
+        const active = i === activeLyricIdx;
+        const dist = Math.abs(i - activeLyricIdx);
+        const depthClass = active
+          ? "scale-[1.03] text-white opacity-100 drop-shadow-[0_4px_20px_rgba(0,0,0,0.68)]"
+          : dist === 1
+            ? "lyric-inactive-blur text-white/75 opacity-45 blur-[0.45px] hover:opacity-85 hover:blur-0"
+            : "lyric-inactive-blur text-white/65 opacity-24 blur-[1px] hover:opacity-75 hover:blur-0";
+        return (
+          <button
+            type="button"
+            key={`${line.time}-${i}`}
+            ref={active ? activeLineRef : null}
+            onClick={() => seek(line.time)}
+            className={`block w-full cursor-pointer transition-all duration-300 ${
+              centered ? "origin-center text-center" : "origin-left text-left"
+            } ${depthClass}`}
+          >
+            <p className={`${lyricFontClass} font-extrabold leading-snug tracking-tight`}>
+              {line.text}
+            </p>
+            {showTranslation && line.subText && (
+              <p
+                className={`mt-1.5 font-medium text-white/60 ${centered ? "text-base" : "text-sm"}`}
+              >
+                {line.subText}
+              </p>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
-    /* Translucent scrim lets the live WebGL2 Arctic Aurora + shooting stars shine right through! */
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#040711]/52 backdrop-blur-md">
+    /* Translucent scrim lets WebGL2 Arctic Aurora or upgraded ThemeBackdrop shine through */
+    <div
+      onMouseMove={isFocusMode ? bumpFocusChrome : undefined}
+      className="fixed inset-0 z-40 flex flex-col bg-[#040711]/54 backdrop-blur-md"
+    >
+      {/* Subtle dynamic cover-reactive ambient glow layer (adds depth to non-aurora themes too) */}
+      {themePreset !== "aurora" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-45 transition-all duration-1000"
+          style={{
+            backgroundImage: `
+              radial-gradient(58% 48% at 22% 28%, ${activeAurora.primary}40 0%, transparent 72%),
+              radial-gradient(52% 48% at 80% 72%, ${activeAurora.secondary}32 0%, transparent 74%)
+            `,
+          }}
+        />
+      )}
+
       <ChristmasSnowCanvas variant="lyrics" />
-      {/* Top Action Bar — draggable window titlebar matching Navbar on macOS & Windows */}
+
+      {/* Top Action Bar */}
       <header
         data-tauri-drag-region
         onDoubleClick={handleHeaderDoubleClick}
-        className={`flex h-16 shrink-0 items-center justify-between gap-3 ${
+        className={`relative z-20 flex h-16 shrink-0 items-center justify-between gap-3 transition-opacity duration-500 ${
           inTauri && isMac ? "pl-[84px] pr-6" : showWinControls ? "pl-6 pr-2.5" : "px-10"
-        }`}
+        } ${isFocusMode && focusChromeHidden ? "opacity-0" : "opacity-100"}`}
       >
         <button
+          type="button"
           onClick={() => setLyricsOpen(false)}
           className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/8 text-white/80 backdrop-blur-md transition hover:bg-white/16 hover:text-white"
-          title="收起沉浸播放页 (Esc)"
+          title="收起沉浸播放页 (Esc / L)"
         >
           <ChevronDown className="h-5 w-5" />
         </button>
 
-        {/* Explicit flex-1 drag spacer so dragging works smoothly across the entire header */}
-        <div data-tauri-drag-region className="h-full flex-1" />
+        {/* Center: Focus Mode compact track pill OR drag spacer */}
+        {isFocusMode ? (
+          <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center justify-center">
+            <div className="flex max-w-md items-center gap-2.5 rounded-full border border-white/12 bg-white/8 px-3 py-1.5 backdrop-blur-xl">
+              <CoverArt
+                gradient={currentTrack.coverGradient}
+                coverUrl={currentTrack.coverUrl}
+                title={currentTrack.title}
+                size="xs"
+                rounded="rounded-full"
+                className="h-6 w-6 shrink-0"
+              />
+              <span className="truncate text-xs font-bold text-white">{currentTrack.title}</span>
+              <span className="text-white/35">·</span>
+              <span className="truncate text-xs text-white/65">{currentTrack.artist}</span>
+            </div>
+          </div>
+        ) : (
+          <div data-tauri-drag-region className="h-full flex-1" />
+        )}
 
         <div className="flex shrink-0 items-center gap-2">
+          {/* 4-Style Stage Switcher */}
+          <div className="flex items-center rounded-xl bg-white/8 p-0.5 backdrop-blur-md">
+            {STAGE_STYLES.map(({ key, label, Icon }) => {
+              const active = lyricsStageStyle === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => handleSelectStageStyle(key)}
+                  className={`flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                    active ? "theme-accent-pill" : "text-white/65 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
           {hasTranslation && (
             <button
+              type="button"
               onClick={() => setShowTranslation((v) => !v)}
               title={showTranslation ? "隐藏翻译歌词" : "显示翻译歌词"}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold backdrop-blur-md transition ${
+              className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold backdrop-blur-md transition ${
                 showTranslation
-                  ? "bg-teal-400/20 text-teal-200 ring-1 ring-teal-300/35"
+                  ? "theme-accent-pill"
                   : "bg-white/8 text-white/65 hover:bg-white/16 hover:text-white"
               }`}
             >
@@ -208,28 +370,18 @@ export function LyricsStageModal() {
           )}
 
           <button
+            type="button"
             onClick={() => setFontScale((s) => (s === "sm" ? "md" : s === "md" ? "lg" : "sm"))}
             title="切换歌词字号"
-            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/8 px-3 py-2 text-xs font-semibold text-white/75 backdrop-blur-md transition hover:bg-white/16 hover:text-white"
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/8 px-2.5 py-2 text-xs font-semibold text-white/75 backdrop-blur-md transition hover:bg-white/16 hover:text-white"
           >
             <Type className="h-3.5 w-3.5" />
             {fontScale === "sm" ? "小" : fontScale === "lg" ? "大" : "中"}
           </button>
 
-          <button
-            onClick={() => setCoverflowMode((v) => !v)}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold backdrop-blur-md transition ${
-              coverflowMode
-                ? "bg-white/20 text-white"
-                : "bg-white/8 text-white/75 hover:bg-white/16 hover:text-white"
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            {coverflowMode ? "单封面视图" : "3D Coverflow 队列"}
-          </button>
-
           <div className="group relative">
             <button
+              type="button"
               onClick={enterStealthMode}
               aria-label="潜行模式"
               className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-white/10 text-teal-300 backdrop-blur-md transition hover:bg-white/18"
@@ -244,6 +396,7 @@ export function LyricsStageModal() {
           {showWinControls && (
             <div className="ml-1 flex items-center gap-0.5 border-l border-white/10 pl-2">
               <button
+                type="button"
                 onClick={() => void getCurrentWindow().minimize()}
                 title="最小化"
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
@@ -251,6 +404,7 @@ export function LyricsStageModal() {
                 <Minus className="h-3.5 w-3.5" />
               </button>
               <button
+                type="button"
                 onClick={() => {
                   void getCurrentWindow()
                     .toggleMaximize()
@@ -260,9 +414,14 @@ export function LyricsStageModal() {
                 title={isMaximized ? "向下还原" : "最大化"}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
               >
-                {isMaximized ? <Copy className="h-3.5 w-3.5" /> : <Square className="h-3 w-3" />}
+                {isMaximized ? (
+                  <Copy className="h-3.5 w-3.5" />
+                ) : (
+                  <Square className="h-3.5 w-3.5" />
+                )}
               </button>
               <button
+                type="button"
                 onClick={() => void getCurrentWindow().close()}
                 title="关闭窗口（进入潜行后台播放）"
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-rose-500/80 hover:text-white"
@@ -274,251 +433,383 @@ export function LyricsStageModal() {
         </div>
       </header>
 
-      {/* Main Split Stage (supports 900px min desktop width cleanly via md:grid-cols-12) */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 items-center gap-8 px-8 pb-10 md:grid-cols-12 md:px-12">
-        {/* Left: Editorial Cover / 3D Coverflow + Full Playback Controls */}
-        <div className="flex flex-col items-center justify-center md:col-span-5 lg:col-span-6">
-          {coverflowMode ? (
-            <div className="w-full max-w-xl">
-              <Coverflow3D
-                compact
-                activeItemId={currentTrack.id}
-                items={rustQueue.map((q) => ({
-                  id: q.id,
-                  title: q.title,
-                  subtitle: q.artist,
-                  coverUrl: q.coverUrl || undefined,
-                  coverGradient: "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)",
-                  palette: {
-                    primary: "#2dd4bf",
-                    secondary: "#38bdf8",
-                    accent: "#818cf8",
-                  },
-                  meta: q.album,
-                }))}
-                onPlayItem={(item) => {
-                  const idx = rustQueue.findIndex((x) => x.id === item.id);
-                  if (idx >= 0) void playRustIndex(idx);
-                }}
-              />
-            </div>
-          ) : (
-            <div className="relative h-72 w-72 sm:h-84 sm:w-84">
-              {holidayActive && <CoverSantaHat size="lg" />}
-              <CoverArt
-                gradient={currentTrack.coverGradient}
-                coverUrl={currentTrack.coverUrl}
-                title={currentTrack.title}
-                subtitle={currentTrack.artist}
-                size="xl"
-                rounded="rounded-2xl"
-                ambientShadow
-                className="h-full w-full shadow-2xl"
-              />
-            </div>
-          )}
+      {/* Main Stage Body */}
+      {isFocusMode ? (
+        /* Style 3: Cinema Focus Centered Lyrics Stage */
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-8 pb-8">
+          <div
+            className="h-full max-h-[72vh] w-full overflow-y-auto px-4"
+            style={{
+              maskImage:
+                "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
+            }}
+          >
+            {renderLyricsList(true)}
+          </div>
 
-          {/* Track Meta, Seekbar, Transport & Utility Controls */}
-          <div className="mt-7 w-full max-w-sm">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="truncate text-2xl font-extrabold tracking-tight text-white">
-                  {currentTrack.title}
-                </h2>
-                <div className="mt-0.5 flex items-center gap-1.5 truncate text-sm font-medium text-white/55">
-                  <ArtistLinks
-                    artistText={currentTrack.artist}
-                    artists={currentTrack.artists}
-                    qqSingers={currentTrack.qqSingers}
-                    className="text-sm font-medium text-white/60"
-                  />
-                  {currentTrack.album && (
-                    <>
-                      <span className="opacity-45">—</span>
-                      <span className="truncate">{currentTrack.album}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={toggleCurrentLike}
-                  title={isLiked ? "取消红心" : "喜欢这首歌"}
-                  className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-rose-400"
-                >
-                  <Heart className={`h-5 w-5 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
-                </button>
-                {isPersonalFm && (
-                  <button
-                    onClick={() => void fmTrashCurrent()}
-                    title="不喜欢（移入私人 FM 垃圾桶并切下一首）"
-                    className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-amber-300"
-                  >
-                    <ThumbsDown className="h-5 w-5" />
-                  </button>
-                )}
-                <button
-                  onClick={() => openAddToPlaylist(currentTrack)}
-                  title="添加到收藏歌单"
-                  className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-white"
-                >
-                  <ListPlus className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Seekbar */}
-            <div className="mt-5 flex items-center gap-2.5">
-              <span className="w-9 font-mono text-[11px] text-white/50">
+          {/* Floating Focus Transport Dock (auto-fades on idle) */}
+          <div
+            ref={popoverAreaRef}
+            className={`glass-panel mt-4 flex w-full max-w-xl flex-col gap-2.5 rounded-2xl px-5 py-3.5 transition-all duration-500 ${
+              focusChromeHidden ? "pointer-events-none translate-y-4 opacity-0" : "opacity-100"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-9 font-mono text-[11px] text-white/55">
                 {formatTime(displayPos)}
               </span>
-              <input
-                type="range"
-                min={0}
-                max={durationSecs}
-                step={0.1}
-                value={Math.min(displayPos, durationSecs)}
-                onChange={(e) => setDraggingPos(Number(e.target.value))}
-                onMouseUp={() => {
-                  if (draggingPos !== null) {
-                    seek(draggingPos);
-                    setDraggingPos(null);
-                  }
-                }}
-                onTouchEnd={() => {
-                  if (draggingPos !== null) {
-                    seek(draggingPos);
-                    setDraggingPos(null);
-                  }
-                }}
-                className="h-1 flex-1 cursor-pointer accent-teal-300"
-                aria-label="播放进度"
-              />
-              <span className="w-9 text-right font-mono text-[11px] text-white/50">
+              <div className="relative flex h-4 flex-1 items-center">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/14">
+                  <div
+                    className="theme-progress-fill h-full"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={durationSecs}
+                  step={0.1}
+                  value={Math.min(displayPos, durationSecs)}
+                  onChange={(e) => setDraggingPos(Number(e.target.value))}
+                  onMouseUp={() => {
+                    if (draggingPos !== null) {
+                      seek(draggingPos);
+                      setDraggingPos(null);
+                    }
+                  }}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  aria-label="播放进度"
+                />
+              </div>
+              <span className="w-9 text-right font-mono text-[11px] text-white/55">
                 {formatTime(durationSecs)}
               </span>
             </div>
 
-            {/* Transport */}
-            <div className="mt-5 flex items-center justify-center gap-7">
-              <button
-                onClick={prev}
-                title="上一首"
-                className="cursor-pointer rounded-full p-2.5 text-white/80 transition hover:bg-white/10 hover:text-white"
-              >
-                <SkipBack className="h-6 w-6" />
-              </button>
-              <button
-                onClick={togglePlay}
-                title={isPlaying ? "暂停" : "播放"}
-                className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 shadow-xl transition hover:scale-105"
-              >
-                {isPlaying ? (
-                  <Pause className="h-6 w-6 fill-current" />
-                ) : (
-                  <Play className="ml-0.5 h-6 w-6 fill-current" />
-                )}
-              </button>
-              <button
-                onClick={next}
-                title="下一首"
-                className="cursor-pointer rounded-full p-2.5 text-white/80 transition hover:bg-white/10 hover:text-white"
-              >
-                <SkipForward className="h-6 w-6" />
-              </button>
-            </div>
-
-            {/* Playback Utility Controls: Play Mode + Crossfade + Volume + Queue */}
-            <div ref={popoverAreaRef} className="mt-4 flex items-center justify-center gap-2">
-              <PlayModeButton playMode={playMode} onCycle={cyclePlayMode} />
-
-              <SleepTimerPopover
-                mode={sleepTimerMode}
-                remainingSecs={sleepTimerRemainingSecs}
-                onSelect={(mode, mins) => void setSleepTimer(mode, mins)}
-                isOpen={showSleepTimer}
-                align="center"
-                onToggle={() => {
-                  setShowCrossfade(false);
-                  setShowVolume(false);
-                  setShowSleepTimer((v) => !v);
-                }}
-              />
-
-              <CrossfadeControlPopover
-                crossfadeSecs={crossfadeSecs}
-                onChange={setCrossfade}
-                isOpen={showCrossfade}
-                align="center"
-                onToggle={() => {
-                  setShowSleepTimer(false);
-                  setShowVolume(false);
-                  setShowCrossfade((v) => !v);
-                }}
-              />
-
-              <VolumeControlPopover
-                volume={volume}
-                onChange={setVolume}
-                isOpen={showVolume}
-                onToggle={() => {
-                  setShowCrossfade(false);
-                  setShowSleepTimer(false);
-                  setShowVolume((v) => !v);
-                }}
-              />
-
-              <button
-                onClick={() => setQueueOpen(!isQueueOpen)}
-                title="播放队列"
-                className={`cursor-pointer rounded-lg p-2 transition ${
-                  isQueueOpen
-                    ? "bg-indigo-500/25 text-indigo-200"
-                    : "text-slate-400 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <ListMusic className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Synced Click-to-Seek Lyrics */}
-        <div
-          className="hidden h-full max-h-[70vh] flex-col justify-start overflow-y-auto pl-2 pr-4 md:col-span-7 md:flex lg:col-span-6 lg:pl-4 lg:pr-6"
-          style={{
-            maskImage:
-              "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
-            WebkitMaskImage:
-              "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
-          }}
-        >
-          <div className="space-y-7 py-28">
-            {lyrics.map((line, i) => {
-              const active = i === activeLyricIdx;
-              return (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                <PlayModeButton playMode={playMode} onCycle={cyclePlayMode} />
                 <button
-                  key={`${line.time}-${i}`}
-                  ref={active ? activeLineRef : null}
-                  onClick={() => seek(line.time)}
-                  className={`block w-full origin-left cursor-pointer text-left transition-all duration-300 ${
-                    active
-                      ? "scale-[1.03] text-white opacity-100 drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]"
-                      : "text-white/70 opacity-30 blur-[0.4px] hover:opacity-75 hover:blur-0"
-                  }`}
+                  type="button"
+                  onClick={toggleCurrentLike}
+                  title={isLiked ? "取消红心" : "喜欢这首歌"}
+                  className="cursor-pointer rounded-lg p-2 text-white/65 transition hover:bg-white/10 hover:text-rose-400"
                 >
-                  <p className={`${lyricFontClass} font-extrabold leading-snug tracking-tight`}>
-                    {line.text}
-                  </p>
-                  {showTranslation && line.subText && (
-                    <p className="mt-1.5 text-sm font-medium text-white/60">{line.subText}</p>
+                  <Heart className={`h-4 w-4 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-5">
+                <button
+                  type="button"
+                  onClick={prev}
+                  title="上一首"
+                  className="cursor-pointer rounded-full p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                >
+                  <SkipBack className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  title={isPlaying ? "暂停" : "播放"}
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 shadow-xl transition hover:scale-105"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-5 w-5 fill-current" />
+                  ) : (
+                    <Play className="ml-0.5 h-5 w-5 fill-current" />
                   )}
                 </button>
-              );
-            })}
+                <button
+                  type="button"
+                  onClick={next}
+                  title="下一首"
+                  className="cursor-pointer rounded-full p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                >
+                  <SkipForward className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <VolumeControlPopover
+                  volume={volume}
+                  onChange={setVolume}
+                  isOpen={showVolume}
+                  onToggle={() => {
+                    setShowCrossfade(false);
+                    setShowSleepTimer(false);
+                    setShowVolume((v) => !v);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setQueueOpen(!isQueueOpen)}
+                  title="播放队列"
+                  className={`cursor-pointer rounded-lg p-2 transition ${
+                    isQueueOpen
+                      ? "theme-accent-pill"
+                      : "text-slate-400 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <ListMusic className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        /* Split Stage: Editorial / Vinyl Turntable / 3D Coverflow */
+        <div className="relative z-10 grid min-h-0 flex-1 grid-cols-1 items-center gap-8 px-8 pb-10 md:grid-cols-12 md:px-12">
+          {/* Left: Cover / Vinyl Turntable / 3D Coverflow + Full Playback Controls */}
+          <div className="flex flex-col items-center justify-center md:col-span-5 lg:col-span-6">
+            {lyricsStageStyle === "coverflow" ? (
+              <div className="w-full max-w-xl">
+                <Coverflow3D
+                  compact
+                  activeItemId={currentTrack.id}
+                  items={rustQueue.map((q) => ({
+                    id: q.id,
+                    title: q.title,
+                    subtitle: q.artist,
+                    coverUrl: q.coverUrl || undefined,
+                    coverGradient: "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c1424 100%)",
+                    palette: activeAurora,
+                    meta: q.album,
+                  }))}
+                  onPlayItem={(item) => {
+                    const idx = rustQueue.findIndex((x) => x.id === item.id);
+                    if (idx >= 0) void playRustIndex(idx);
+                  }}
+                />
+              </div>
+            ) : lyricsStageStyle === "vinyl" ? (
+              <VinylTurntable
+                coverUrl={currentTrack.coverUrl}
+                coverGradient={currentTrack.coverGradient}
+                title={currentTrack.title}
+                isPlaying={isPlaying}
+                accentHex={themePreset === "vinyl_obsidian" ? "#f5c06b" : activeAurora.primary}
+              />
+            ) : (
+              <div className="relative h-72 w-72 sm:h-84 sm:w-84">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-6 rounded-3xl opacity-35 blur-3xl transition-colors duration-1000"
+                  style={{
+                    background: `radial-gradient(circle, ${activeAurora.primary} 0%, transparent 72%)`,
+                  }}
+                />
+                {holidayActive && <CoverSantaHat size="lg" />}
+                <CoverArt
+                  gradient={currentTrack.coverGradient}
+                  coverUrl={currentTrack.coverUrl}
+                  title={currentTrack.title}
+                  subtitle={currentTrack.artist}
+                  size="xl"
+                  rounded="rounded-2xl"
+                  ambientShadow
+                  className="relative h-full w-full shadow-2xl"
+                />
+              </div>
+            )}
+
+            {/* Track Meta, Seekbar, Transport & Utility Controls */}
+            <div className="mt-7 w-full max-w-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="truncate text-2xl font-extrabold tracking-tight text-white">
+                    {currentTrack.title}
+                  </h2>
+                  <div className="mt-0.5 flex items-center gap-1.5 truncate text-sm font-medium text-white/55">
+                    <ArtistLinks
+                      artistText={currentTrack.artist}
+                      artists={currentTrack.artists}
+                      qqSingers={currentTrack.qqSingers}
+                      className="text-sm font-medium text-white/60"
+                    />
+                    {currentTrack.album && (
+                      <>
+                        <span className="opacity-45">—</span>
+                        <span className="truncate">{currentTrack.album}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={toggleCurrentLike}
+                    title={isLiked ? "取消红心" : "喜欢这首歌"}
+                    className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-rose-400"
+                  >
+                    <Heart className={`h-5 w-5 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                  </button>
+                  {isPersonalFm && (
+                    <button
+                      type="button"
+                      onClick={() => void fmTrashCurrent()}
+                      title="不喜欢（移入私人 FM 垃圾桶并切下一首）"
+                      className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-amber-300"
+                    >
+                      <ThumbsDown className="h-5 w-5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openAddToPlaylist(currentTrack)}
+                    title="添加到收藏歌单"
+                    className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-white"
+                  >
+                    <ListPlus className="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Theme-linked Seekbar */}
+              <div className="mt-5 flex items-center gap-2.5">
+                <span className="w-9 font-mono text-[11px] text-white/50">
+                  {formatTime(displayPos)}
+                </span>
+                <div className="relative flex h-4 flex-1 items-center">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/14">
+                    <div
+                      className="theme-progress-fill h-full"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={durationSecs}
+                    step={0.1}
+                    value={Math.min(displayPos, durationSecs)}
+                    onChange={(e) => setDraggingPos(Number(e.target.value))}
+                    onMouseUp={() => {
+                      if (draggingPos !== null) {
+                        seek(draggingPos);
+                        setDraggingPos(null);
+                      }
+                    }}
+                    onTouchEnd={() => {
+                      if (draggingPos !== null) {
+                        seek(draggingPos);
+                        setDraggingPos(null);
+                      }
+                    }}
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    aria-label="播放进度"
+                  />
+                </div>
+                <span className="w-9 text-right font-mono text-[11px] text-white/50">
+                  {formatTime(durationSecs)}
+                </span>
+              </div>
+
+              {/* Transport */}
+              <div className="mt-5 flex items-center justify-center gap-7">
+                <button
+                  type="button"
+                  onClick={prev}
+                  title="上一首"
+                  className="cursor-pointer rounded-full p-2.5 text-white/80 transition hover:bg-white/10 hover:text-white"
+                >
+                  <SkipBack className="h-6 w-6" />
+                </button>
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  title={isPlaying ? "暂停" : "播放"}
+                  className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 shadow-xl transition hover:scale-105"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-6 w-6 fill-current" />
+                  ) : (
+                    <Play className="ml-0.5 h-6 w-6 fill-current" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={next}
+                  title="下一首"
+                  className="cursor-pointer rounded-full p-2.5 text-white/80 transition hover:bg-white/10 hover:text-white"
+                >
+                  <SkipForward className="h-6 w-6" />
+                </button>
+              </div>
+
+              {/* Playback Utility Controls */}
+              <div ref={popoverAreaRef} className="mt-4 flex items-center justify-center gap-2">
+                <PlayModeButton playMode={playMode} onCycle={cyclePlayMode} />
+
+                <SleepTimerPopover
+                  mode={sleepTimerMode}
+                  remainingSecs={sleepTimerRemainingSecs}
+                  onSelect={(mode, mins) => void setSleepTimer(mode, mins)}
+                  isOpen={showSleepTimer}
+                  align="center"
+                  onToggle={() => {
+                    setShowCrossfade(false);
+                    setShowVolume(false);
+                    setShowSleepTimer((v) => !v);
+                  }}
+                />
+
+                <CrossfadeControlPopover
+                  crossfadeSecs={crossfadeSecs}
+                  onChange={setCrossfade}
+                  isOpen={showCrossfade}
+                  align="center"
+                  onToggle={() => {
+                    setShowSleepTimer(false);
+                    setShowVolume(false);
+                    setShowCrossfade((v) => !v);
+                  }}
+                />
+
+                <VolumeControlPopover
+                  volume={volume}
+                  onChange={setVolume}
+                  isOpen={showVolume}
+                  onToggle={() => {
+                    setShowCrossfade(false);
+                    setShowSleepTimer(false);
+                    setShowVolume((v) => !v);
+                  }}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setQueueOpen(!isQueueOpen)}
+                  title="播放队列 (Q)"
+                  className={`cursor-pointer rounded-lg p-2 transition ${
+                    isQueueOpen
+                      ? "theme-accent-pill"
+                      : "text-slate-400 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <ListMusic className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Synced Click-to-Seek Depth-of-Field Lyrics */}
+          <div
+            className="hidden h-full max-h-[70vh] flex-col justify-start overflow-y-auto pl-2 pr-4 md:col-span-7 md:flex lg:col-span-6 lg:pl-4 lg:pr-6"
+            style={{
+              maskImage:
+                "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
+            }}
+          >
+            {renderLyricsList(false)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

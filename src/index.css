@@ -1,5 +1,40 @@
 @import "tailwindcss";
 
+:root {
+  --theme-accent: #2dd4bf;
+  --theme-accent-2: #38bdf8;
+  --theme-accent-3: #818cf8;
+  --theme-accent-rgb: 45, 212, 191;
+}
+
+.theme-progress-fill {
+  background-image: linear-gradient(
+    90deg,
+    var(--theme-accent),
+    var(--theme-accent-2),
+    var(--theme-accent-3)
+  );
+}
+
+.theme-progress-fill-vertical {
+  background-image: linear-gradient(
+    0deg,
+    var(--theme-accent-3),
+    var(--theme-accent-2),
+    var(--theme-accent)
+  );
+}
+
+.theme-accent-text {
+  color: var(--theme-accent);
+}
+
+.theme-accent-pill {
+  background-color: rgba(var(--theme-accent-rgb), 0.2);
+  color: var(--theme-accent);
+  box-shadow: inset 0 0 0 1px rgba(var(--theme-accent-rgb), 0.35);
+}
+
 @layer base {
   html,
   body,
@@ -353,6 +388,10 @@
 .xmas-paused .xmas-uu-vibing,
 .xmas-paused .xmas-uu-sleep,
 .xmas-paused .xmas-uu-note,
+.xmas-paused .theme-mesh-orb,
+.xmas-paused .theme-vinyl-sheen,
+.xmas-paused .vinyl-disc-spin,
+.xmas-paused .skeleton-shimmer,
 .visual-lite .xmas-bulb,
 .visual-lite .xmas-sway,
 .visual-lite .xmas-warm-breath,
@@ -360,8 +399,100 @@
 .visual-lite .xmas-star-twinkle,
 .visual-lite .xmas-uu-vibing,
 .visual-lite .xmas-uu-sleep,
-.visual-lite .xmas-uu-note {
+.visual-lite .xmas-uu-note,
+.visual-lite .theme-mesh-orb,
+.visual-lite .theme-vinyl-sheen,
+.visual-lite .vinyl-disc-spin,
+.visual-lite .skeleton-shimmer {
   animation-play-state: paused !important;
+}
+
+.visual-lite .lyric-inactive-blur {
+  filter: none !important;
+}
+
+/* ---------- v1.6.0 Theme Atmosphere, Vinyl Turntable & Shimmer Motion (GPU-composited) ---------- */
+@keyframes theme-mesh-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, 8%, 0) scale(1.1);
+  }
+}
+
+@keyframes theme-mesh-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-7%, -6%, 0) scale(0.95);
+  }
+}
+
+@keyframes theme-mesh-drift-c {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5%, -7%, 0) scale(1.08);
+  }
+}
+
+@keyframes vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.theme-mesh-orb-a {
+  animation: theme-mesh-drift-a 24s ease-in-out infinite;
+}
+
+.theme-mesh-orb-b {
+  animation: theme-mesh-drift-b 28s ease-in-out infinite;
+}
+
+.theme-mesh-orb-c {
+  animation: theme-mesh-drift-c 32s ease-in-out infinite;
+}
+
+.theme-vinyl-sheen {
+  animation: vinyl-spin 48s linear infinite;
+}
+
+.vinyl-disc-spin {
+  animation: vinyl-spin 18s linear infinite;
+}
+
+.vinyl-disc-spin-paused {
+  animation-play-state: paused !important;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 25%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.05) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.7s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -376,7 +507,11 @@
   .xmas-uu-spin,
   .xmas-uu-note,
   .xmas-tree-pop,
-  .xmas-sparkle-dot {
+  .xmas-sparkle-dot,
+  .theme-mesh-orb,
+  .theme-vinyl-sheen,
+  .vinyl-disc-spin,
+  .skeleton-shimmer {
     animation: none !important;
   }
 

@@ -6,7 +6,9 @@ import type {
   AudioQualityLevel,
   AuroraPalette,
   HolidayDecorMode,
+  LyricsStageStyle,
   MusicTrack,
+  PlayerBarStyle,
   ThemePreset,
   VisualMode,
 } from "@/types/music";
@@ -107,6 +109,10 @@ interface AppStore {
   setHolidaySnowEnabled: (enabled: boolean) => void;
   petEnabled: boolean;
   setPetEnabled: (enabled: boolean) => void;
+  playerBarStyle: PlayerBarStyle;
+  setPlayerBarStyle: (style: PlayerBarStyle) => void;
+  lyricsStageStyle: LyricsStageStyle;
+  setLyricsStageStyle: (style: LyricsStageStyle) => void;
   isWindowFocused: boolean;
   setWindowFocused: (focused: boolean) => void;
   activeAurora: AuroraPalette;
@@ -119,6 +125,8 @@ interface AppStore {
   setQueueOpen: (open: boolean) => void;
   isSettingsOpen: boolean;
   setSettingsOpen: (open: boolean) => void;
+  isCommandPaletteOpen: boolean;
+  setCommandPaletteOpen: (open: boolean) => void;
   isWhatsNewOpen: boolean;
   whatsNewIsUpgrade: boolean;
   openWhatsNew: (isUpgrade: boolean) => void;
@@ -220,6 +228,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setHolidaySnowEnabled: (holidaySnowEnabled) => set({ holidaySnowEnabled }),
   petEnabled: true,
   setPetEnabled: (petEnabled) => set({ petEnabled }),
+  playerBarStyle: "classic",
+  setPlayerBarStyle: (playerBarStyle) => set({ playerBarStyle }),
+  lyricsStageStyle: "editorial",
+  setLyricsStageStyle: (lyricsStageStyle) => set({ lyricsStageStyle }),
   isWindowFocused: true,
   setWindowFocused: (isWindowFocused) => set({ isWindowFocused }),
   activeAurora: DEFAULT_AURORA,
@@ -231,6 +243,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setQueueOpen: (isQueueOpen) => set({ isQueueOpen }),
   isSettingsOpen: false,
   setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
+  isCommandPaletteOpen: false,
+  setCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),
   isWhatsNewOpen: false,
   whatsNewIsUpgrade: false,
   openWhatsNew: (whatsNewIsUpgrade) => set({ isWhatsNewOpen: true, whatsNewIsUpgrade }),

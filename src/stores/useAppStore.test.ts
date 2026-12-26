@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { filterPaletteCommands } from "@/components/CommandPaletteModal";
 import { useAppStore } from "@/stores/useAppStore";
 import { shouldAcceptSnapshot, usePlayerStore } from "@/stores/usePlayerStore";
 
@@ -90,6 +91,24 @@ describe("useAppStore", () => {
 
     useAppStore.getState().setActiveProvider("qq");
     expect(useAppStore.getState().currentRoute()).toEqual({ name: "daily" });
+  });
+
+  it("stores playerBarStyle, lyricsStageStyle, and filters command palette entries cleanly", () => {
+    useAppStore.getState().setPlayerBarStyle("floating");
+    useAppStore.getState().setLyricsStageStyle("vinyl");
+    useAppStore.getState().setCommandPaletteOpen(true);
+
+    expect(useAppStore.getState().playerBarStyle).toBe("floating");
+    expect(useAppStore.getState().lyricsStageStyle).toBe("vinyl");
+    expect(useAppStore.getState().isCommandPaletteOpen).toBe(true);
+
+    const sample = [
+      { label: "主题：黑胶暗房", keywords: "vinyl obsidian", group: "视觉主题" },
+      { label: "进入潜行模式", keywords: "stealth game", group: "常用操作" },
+    ];
+    expect(filterPaletteCommands(sample, "")).toHaveLength(2);
+    expect(filterPaletteCommands(sample, "vinyl")).toHaveLength(1);
+    expect(filterPaletteCommands(sample, "潜行")[0].label).toContain("潜行");
   });
 });
 

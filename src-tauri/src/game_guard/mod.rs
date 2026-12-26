@@ -44,6 +44,14 @@ fn default_holiday_decor_mode() -> String {
     "auto".to_string()
 }
 
+fn default_player_bar_style() -> String {
+    "classic".to_string()
+}
+
+fn default_lyrics_stage_style() -> String {
+    "editorial".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -82,6 +90,12 @@ pub struct AppSettings {
     /// Independent toggle for the in-window "小uu" music pet (enabled by default; 0 MB / 0% GPU in Stealth Mode).
     #[serde(default = "default_true")]
     pub pet_enabled: bool,
+    /// Bottom PlayerBar layout style (`classic` | `floating` | `vinyl`).
+    #[serde(default = "default_player_bar_style")]
+    pub player_bar_style: String,
+    /// Full-screen Lyrics Stage layout style (`editorial` | `vinyl` | `focus` | `coverflow`).
+    #[serde(default = "default_lyrics_stage_style")]
+    pub lyrics_stage_style: String,
     /// Last application version acknowledged by the user in the What's New dialog (local only).
     #[serde(default)]
     pub last_seen_version: Option<String>,
@@ -131,6 +145,8 @@ impl Default for AppSettings {
             holiday_decor_mode: default_holiday_decor_mode(),
             holiday_snow_enabled: true,
             pet_enabled: true,
+            player_bar_style: default_player_bar_style(),
+            lyrics_stage_style: default_lyrics_stage_style(),
             last_seen_version: None,
             audio_output_device: None,
             system_media_controls: true,
@@ -500,6 +516,8 @@ mod tests {
         assert_eq!(s.holiday_decor_mode, "auto");
         assert!(s.holiday_snow_enabled);
         assert!(s.pet_enabled);
+        assert_eq!(s.player_bar_style, "classic");
+        assert_eq!(s.lyrics_stage_style, "editorial");
     }
 
     #[test]
@@ -514,6 +532,8 @@ mod tests {
         assert_eq!(parsed.holiday_decor_mode, "auto");
         assert!(parsed.holiday_snow_enabled);
         assert!(parsed.pet_enabled);
+        assert_eq!(parsed.player_bar_style, "classic");
+        assert_eq!(parsed.lyrics_stage_style, "editorial");
     }
 
     #[test]

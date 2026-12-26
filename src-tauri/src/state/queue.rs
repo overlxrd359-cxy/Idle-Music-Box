@@ -27,6 +27,28 @@ pub(crate) fn compute_prev_action(st: &QueueState, position_secs: f64) -> PrevTr
     PrevTrackAction::SwitchTo(prev)
 }
 
+/// Compute the updated `current_index` after moving queue item `from` to `to`.
+pub(crate) fn compute_moved_current_index(
+    current_index: Option<usize>,
+    from: usize,
+    to: usize,
+    len: usize,
+) -> Option<usize> {
+    let cur = current_index?;
+    if len == 0 || from >= len || to >= len || from == to || cur >= len {
+        return Some(cur);
+    }
+    if cur == from {
+        Some(to)
+    } else if from < cur && to >= cur {
+        Some(cur - 1)
+    } else if from > cur && to <= cur {
+        Some(cur + 1)
+    } else {
+        Some(cur)
+    }
+}
+
 pub(crate) fn compute_next_index(st: &QueueState, is_manual: bool) -> Option<usize> {
     if st.queue.is_empty() {
         return None;
@@ -182,5 +204,24 @@ mod tests {
             compute_prev_action(&oob_idx, 0.0),
             PrevTrackAction::SwitchTo(1)
         );
+    }
+
+    #[test]
+    fn compute_moved_current_index_tracks_current_across_all_reorder_directions() {
+        assert_eq!(compute_moved_current_index(None, 0, 2, 5), None);
+        // Moving the active track itself follows it to the new slot
+        assert_eq!(compute_moved_current_index(Some(1), 1, 4, 5), Some(4));
+        assert_eq!(compute_moved_current_index(Some(3), 3, 0, 5), Some(0));
+        // Moving an item from before current to after current shifts current left
+        assert_eq!(compute_moved_current_index(Some(2), 0, 2, 5), Some(1));
+        assert_eq!(compute_moved_current_index(Some(2), 1, 4, 5), Some(1));
+        // Moving an item from after current to before/at current shifts current right
+        assert_eq!(compute_moved_current_index(Some(2), 4, 2, 5), Some(3));
+        assert_eq!(compute_moved_current_index(Some(2), 3, 0, 5), Some(3));
+        // Unrelated moves or noop/out-of-bounds leave current unchanged
+        assert_eq!(compute_moved_current_index(Some(2), 3, 4, 5), Some(2));
+        assert_eq!(compute_moved_current_index(Some(2), 0, 1, 5), Some(2));
+        assert_eq!(compute_moved_current_index(Some(2), 2, 2, 5), Some(2));
+        assert_eq!(compute_moved_current_index(Some(2), 9, 1, 5), Some(2));
     }
 }
