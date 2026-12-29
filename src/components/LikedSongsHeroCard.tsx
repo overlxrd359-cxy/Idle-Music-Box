@@ -189,7 +189,7 @@ export function LikedSongsHeroCard({
   return (
     <div
       onClick={onOpen}
-      className="liked-hero-card glass-hero group relative flex min-h-56 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-5 sm:p-6 transition duration-300 hover:brightness-108 lg:col-span-5"
+      className="liked-hero-card theme-surface-dark glass-hero group relative flex min-h-56 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-5 sm:p-6 transition duration-300 hover:brightness-108 lg:col-span-5"
       style={{ background: VEIL_GRADIENTS[provider] }}
     >
       {/* Ambient blurred cover backdrop (Plan A; blur disabled automatically in visual-lite) */}

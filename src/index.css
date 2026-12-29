@@ -5,6 +5,225 @@
   --theme-accent-2: #38bdf8;
   --theme-accent-3: #818cf8;
   --theme-accent-rgb: 45, 212, 191;
+
+  /* Default (Aurora Polar Night) Optical Glass Material */
+  --surface-base-bg: #05070e;
+  --surface-base-fg: #f3f6fb;
+  --glass-nav-bg: rgba(6, 10, 20, 0.44);
+  --glass-nav-border: rgba(255, 255, 255, 0.06);
+  --glass-player-bg: rgba(6, 10, 20, 0.56);
+  --glass-player-rim: rgba(255, 255, 255, 0.08);
+  --glass-panel-bg: rgba(9, 13, 24, 0.72);
+  --glass-panel-border: rgba(255, 255, 255, 0.09);
+  --glass-panel-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.75);
+  --glass-hero-bg: rgba(12, 18, 32, 0.42);
+  --glass-hero-rim: rgba(255, 255, 255, 0.1);
+  --glass-hero-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.65);
+  --lyrics-stage-bg: rgba(4, 7, 17, 0.52);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+}
+
+/* 绯樱暮色 (Sakura Twilight): warm rose-plum cinema glass + champagne rim */
+[data-theme="vinyl_obsidian"] {
+  --surface-base-bg: #140c20;
+  --glass-nav-bg: rgba(34, 14, 30, 0.44);
+  --glass-nav-border: rgba(255, 196, 186, 0.12);
+  --glass-player-bg: rgba(30, 12, 26, 0.56);
+  --glass-player-rim: rgba(255, 206, 192, 0.16);
+  --glass-panel-bg: rgba(28, 12, 26, 0.76);
+  --glass-panel-border: rgba(255, 196, 186, 0.15);
+  --glass-panel-shadow: 0 26px 68px -16px rgba(18, 4, 14, 0.82);
+  --glass-hero-bg: rgba(42, 16, 34, 0.44);
+  --glass-hero-rim: rgba(255, 205, 190, 0.15);
+  --glass-hero-shadow: 0 20px 50px -18px rgba(24, 6, 18, 0.68);
+  --lyrics-stage-bg: rgba(20, 8, 22, 0.44);
+  --scrollbar-thumb: rgba(255, 205, 198, 0.22);
+  --scrollbar-thumb-hover: rgba(255, 205, 198, 0.38);
+}
+
+/* 流体唱片 (Fluid Album Silk): cover-reactive iridescent translucent glass */
+[data-theme="album_glow"] {
+  --surface-base-bg: #080b16;
+  --glass-nav-bg: color-mix(in srgb, rgba(var(--theme-accent-rgb), 0.10), rgba(6, 9, 18, 0.58));
+  --glass-nav-border: rgba(var(--theme-accent-rgb), 0.24);
+  --glass-player-bg: color-mix(in srgb, rgba(var(--theme-accent-rgb), 0.12), rgba(6, 9, 18, 0.68));
+  --glass-player-rim: rgba(var(--theme-accent-rgb), 0.28);
+  --glass-panel-bg: color-mix(in srgb, rgba(var(--theme-accent-rgb), 0.08), rgba(8, 11, 22, 0.82));
+  --glass-panel-border: rgba(var(--theme-accent-rgb), 0.24);
+  --glass-panel-shadow: 0 26px 68px -16px rgba(0, 0, 0, 0.8);
+  --glass-hero-bg: color-mix(in srgb, rgba(var(--theme-accent-rgb), 0.10), rgba(8, 12, 24, 0.56));
+  --glass-hero-rim: rgba(var(--theme-accent-rgb), 0.26);
+  --lyrics-stage-bg: rgba(6, 9, 18, 0.48);
+}
+
+/* 晨雾晴空 (Morning Mist Daylight — Flagship Light Theme): Apple porcelain frosted glass + deep slate ink */
+[data-theme="matte_slate"],
+.theme-light {
+  --color-white: #0f172a;
+  --surface-base-bg: #dceeff;
+  --surface-base-fg: #0f172a;
+  --glass-nav-bg: rgba(255, 255, 255, 0.56);
+  --glass-nav-border: rgba(15, 23, 42, 0.08);
+  --glass-player-bg: rgba(255, 255, 255, 0.72);
+  --glass-player-rim: rgba(255, 255, 255, 0.9);
+  --glass-panel-bg: rgba(255, 255, 255, 0.84);
+  --glass-panel-border: rgba(15, 23, 42, 0.1);
+  --glass-panel-shadow: 0 24px 60px -16px rgba(15, 42, 84, 0.22);
+  --glass-hero-bg: rgba(255, 255, 255, 0.58);
+  --glass-hero-rim: rgba(255, 255, 255, 0.85);
+  --glass-hero-shadow: 0 18px 42px -18px rgba(15, 42, 84, 0.18);
+  --lyrics-stage-bg: rgba(244, 249, 255, 0.58);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.2);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.36);
+}
+
+/* Preserve radiant white text & icons on dark photography hero cards / toasts inside Light Mode */
+.theme-light .theme-surface-dark {
+  --color-white: #ffffff;
+  color: #f8fafc;
+}
+
+.theme-light .theme-surface-dark .text-teal-300,
+.theme-light .theme-surface-dark .text-teal-300\/90 {
+  color: #5eead4;
+}
+
+.theme-light .theme-surface-dark .text-emerald-300,
+.theme-light .theme-surface-dark .text-emerald-300\/90 {
+  color: #6ee7b7;
+}
+
+.theme-light .theme-surface-dark .text-emerald-200\/75 {
+  color: rgba(167, 243, 208, 0.82);
+}
+
+.theme-light .theme-surface-dark .text-sky-300,
+.theme-light .theme-surface-dark .text-sky-300\/90 {
+  color: #7dd3fc;
+}
+
+/* High-contrast solid primary buttons (`bg-white text-slate-950`) invert cleanly to deep ink + pure white */
+.theme-light .bg-white.text-slate-950,
+.theme-light .group:hover .group-hover\:bg-white.group-hover\:text-slate-950 {
+  color: #ffffff !important;
+}
+
+.theme-light .theme-surface-dark .bg-white.text-slate-950,
+.theme-light .theme-surface-dark.group:hover .group-hover\:bg-white.group-hover\:text-slate-950 {
+  color: #020617 !important;
+}
+
+/* Crisp readable slate & accent tones on porcelain light surfaces */
+.theme-light .text-slate-400 {
+  color: #475569;
+}
+
+.theme-light .text-slate-300 {
+  color: #334155;
+}
+
+.theme-light .text-slate-200 {
+  color: #1e293b;
+}
+
+.theme-light .text-teal-300,
+.theme-light .text-teal-300\/85,
+.theme-light .text-teal-300\/90,
+.theme-light .text-teal-200 {
+  color: #0369a1;
+}
+
+.theme-light .text-sky-300,
+.theme-light .text-sky-300\/90,
+.theme-light .text-sky-200 {
+  color: #0284c7;
+}
+
+.theme-light .text-emerald-300,
+.theme-light .text-emerald-300\/90,
+.theme-light .text-emerald-200 {
+  color: #047857;
+}
+
+.theme-light .text-amber-300,
+.theme-light .text-amber-300\/90,
+.theme-light .text-amber-200 {
+  color: #b45309;
+}
+
+.theme-light .text-rose-300,
+.theme-light .text-rose-200 {
+  color: #be123c;
+}
+
+/* Vibrant Apple-style Featured Daily Hero Card in Light Mode */
+.theme-light .daily-hero-card {
+  background: linear-gradient(
+    135deg,
+    rgba(14, 116, 144, 0.88) 0%,
+    rgba(29, 78, 216, 0.82) 56%,
+    rgba(30, 41, 59, 0.88) 100%
+  ) !important;
+}
+
+/* Holiday settings card adapts cleanly between Dark & Light porcelain modes */
+.holiday-settings-card {
+  border: 1px solid rgba(52, 211, 153, 0.18);
+  background: linear-gradient(
+    135deg,
+    rgba(6, 78, 59, 0.3) 0%,
+    rgba(15, 23, 42, 0.4) 52%,
+    rgba(120, 53, 15, 0.2) 100%
+  );
+}
+
+.theme-light .holiday-settings-card {
+  border-color: rgba(5, 150, 105, 0.22);
+  background: linear-gradient(
+    135deg,
+    rgba(236, 253, 245, 0.88) 0%,
+    rgba(248, 250, 252, 0.92) 52%,
+    rgba(255, 251, 235, 0.88) 100%
+  );
+}
+
+.theme-light .xmas-merry-script {
+  background: linear-gradient(
+    112deg,
+    #b45309 0%,
+    #d97706 28%,
+    #92400e 52%,
+    #0369a1 82%,
+    #b45309 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.14));
+}
+
+/* Soft daylight modal scrims & light-frosted tooltips */
+.theme-light .bg-black\/55,
+.theme-light .bg-black\/60,
+.theme-light .bg-black\/70 {
+  background-color: rgba(15, 23, 42, 0.24);
+}
+
+.theme-light .bg-slate-900\/95,
+.theme-light .bg-slate-950\/92,
+.theme-light .bg-slate-950\/95 {
+  background-color: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+.theme-light .hover\:text-white:hover {
+  color: #020617;
+}
+
+.theme-light .theme-surface-dark .hover\:text-white:hover {
+  color: #ffffff;
 }
 
 .theme-progress-fill {
@@ -35,6 +254,16 @@
   box-shadow: inset 0 0 0 1px rgba(var(--theme-accent-rgb), 0.35);
 }
 
+.theme-light .theme-accent-pill {
+  background-color: rgba(var(--theme-accent-rgb), 0.14);
+  color: var(--theme-accent);
+  box-shadow: inset 0 0 0 1px rgba(var(--theme-accent-rgb), 0.28);
+}
+
+.lyrics-stage-backdrop {
+  background-color: var(--lyrics-stage-bg);
+}
+
 @layer base {
   html,
   body,
@@ -42,8 +271,8 @@
     height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #05070e;
-    color: #f3f6fb;
+    background-color: var(--surface-base-bg);
+    color: var(--surface-base-fg);
     font-family:
       -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
       "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -62,46 +291,47 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--scrollbar-thumb-hover);
 }
 
-/* Refined Optical Dark Glass (ONLY for floating chrome: Navbar, PlayerBar, Popovers, Modals) */
+/* Refined Optical Glass (adapts per active theme preset) */
 .glass-nav {
-  background: rgba(6, 10, 20, 0.44);
+  background: var(--glass-nav-bg);
   backdrop-filter: blur(28px) saturate(165%);
   -webkit-backdrop-filter: blur(28px) saturate(165%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--glass-nav-border);
 }
 
 .glass-player {
-  background: rgba(6, 10, 20, 0.56);
+  background: var(--glass-player-bg);
   backdrop-filter: blur(36px) saturate(180%);
   -webkit-backdrop-filter: blur(36px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 var(--glass-player-rim);
 }
 
 .glass-panel {
-  background: rgba(9, 13, 24, 0.72);
+  background: var(--glass-panel-bg);
   backdrop-filter: blur(32px) saturate(170%);
   -webkit-backdrop-filter: blur(32px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--glass-panel-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 24px 64px -16px rgba(0, 0, 0, 0.75);
+    inset 0 1px 0 var(--glass-player-rim),
+    var(--glass-panel-shadow);
 }
 
 /* Subtle glass surface for YesPlayMusic signature Hero cards only (NOT generic dashboards) */
 .glass-hero {
-  background: rgba(12, 18, 32, 0.42);
+  background: var(--glass-hero-bg);
   backdrop-filter: blur(24px) saturate(160%);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-nav-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 20px 50px -20px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 var(--glass-hero-rim),
+    var(--glass-hero-shadow);
 }
 
 /* Lite performance mode: disables backdrop blur completely */
@@ -112,6 +342,13 @@
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: rgba(10, 13, 22, 0.96) !important;
+}
+
+.visual-lite.theme-light .glass-nav,
+.visual-lite.theme-light .glass-player,
+.visual-lite.theme-light .glass-panel,
+.visual-lite.theme-light .glass-hero {
+  background: rgba(248, 251, 255, 0.96) !important;
 }
 
 .visual-lite .liked-hero-ambient {
@@ -493,6 +730,16 @@
   );
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.7s ease-in-out infinite;
+}
+
+.theme-light .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.06) 25%,
+    rgba(15, 23, 42, 0.14) 50%,
+    rgba(15, 23, 42, 0.06) 75%
+  );
+  background-size: 200% 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

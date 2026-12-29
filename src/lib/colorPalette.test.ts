@@ -5,6 +5,7 @@ import {
   extractPaletteFromPixels,
   hexToRgbString,
   hslToHex,
+  isLightThemePreset,
   rgbToHsl,
 } from "@/lib/colorPalette";
 
@@ -49,11 +50,13 @@ describe("colorPalette", () => {
     const a2 = deterministicTrackPalette("qq-0039MnYb0qxYhV:晴天");
     expect(a1).toEqual(a2);
 
-    const vinyl = computeThemeAccentTokens("vinyl_obsidian", a1, null);
-    expect(vinyl.primary).toBe("#f5c06b");
+    const sakura = computeThemeAccentTokens("vinyl_obsidian", a1, null);
+    expect(sakura.primary).toBe("#fb7185");
+    expect(isLightThemePreset("vinyl_obsidian")).toBe(false);
 
-    const slate = computeThemeAccentTokens("matte_slate", a1, null);
-    expect(slate.primary).toBe("#93c5fd");
+    const morning = computeThemeAccentTokens("matte_slate", a1, null);
+    expect(morning.primary).toBe("#0284c7");
+    expect(isLightThemePreset("matte_slate")).toBe(true);
 
     const mesh = computeThemeAccentTokens("album_glow", a1, null);
     expect(mesh.primary).toBe(a1.primary);

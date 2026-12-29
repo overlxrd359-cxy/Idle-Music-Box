@@ -35,6 +35,7 @@ import {
 } from "@/components/PlaybackControlPopovers";
 import { VinylTurntable } from "@/components/VinylTurntable";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
+import { isLightThemePreset } from "@/lib/colorPalette";
 import { parseAppError } from "@/lib/errors";
 import { findActiveLyricIndex, formatTime } from "@/lib/format";
 import { isHolidayDecorActive } from "@/lib/holiday";
@@ -237,13 +238,17 @@ export function LyricsStageModal() {
     void getCurrentWindow().toggleMaximize();
   };
 
+  const isLightTheme = isLightThemePreset(themePreset);
+
   const renderLyricsList = (centered: boolean) => (
     <div className={centered ? "mx-auto max-w-3xl space-y-8 py-32 text-center" : "space-y-7 py-28"}>
       {lyrics.map((line, i) => {
         const active = i === activeLyricIdx;
         const dist = Math.abs(i - activeLyricIdx);
         const depthClass = active
-          ? "scale-[1.03] text-white opacity-100 drop-shadow-[0_4px_20px_rgba(0,0,0,0.68)]"
+          ? isLightTheme
+            ? "scale-[1.03] text-white opacity-100"
+            : "scale-[1.03] text-white opacity-100 drop-shadow-[0_4px_20px_rgba(0,0,0,0.68)]"
           : dist === 1
             ? "lyric-inactive-blur text-white/75 opacity-45 blur-[0.45px] hover:opacity-85 hover:blur-0"
             : "lyric-inactive-blur text-white/65 opacity-24 blur-[1px] hover:opacity-75 hover:blur-0";
@@ -274,20 +279,22 @@ export function LyricsStageModal() {
   );
 
   return (
-    /* Translucent scrim lets WebGL2 Arctic Aurora or upgraded ThemeBackdrop shine through */
+    /* Translucent frosted stage lets all 5 flagship living scenes shine through (dark OR luminous light) */
     <div
       onMouseMove={isFocusMode ? bumpFocusChrome : undefined}
-      className="fixed inset-0 z-40 flex flex-col bg-[#040711]/54 backdrop-blur-md"
+      className="lyrics-stage-backdrop fixed inset-0 z-40 flex flex-col backdrop-blur-md"
     >
-      {/* Subtle dynamic cover-reactive ambient glow layer (adds depth to non-aurora themes too) */}
+      {/* Subtle dynamic cover-reactive ambient glow layer */}
       {themePreset !== "aurora" && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-45 transition-all duration-1000"
+          className={`pointer-events-none absolute inset-0 transition-all duration-1000 ${
+            isLightTheme ? "opacity-24" : "opacity-42"
+          }`}
           style={{
             backgroundImage: `
-              radial-gradient(58% 48% at 22% 28%, ${activeAurora.primary}40 0%, transparent 72%),
-              radial-gradient(52% 48% at 80% 72%, ${activeAurora.secondary}32 0%, transparent 74%)
+              radial-gradient(58% 48% at 22% 28%, ${activeAurora.primary}44 0%, transparent 72%),
+              radial-gradient(52% 48% at 80% 72%, ${activeAurora.secondary}36 0%, transparent 74%)
             `,
           }}
         />
@@ -591,7 +598,14 @@ export function LyricsStageModal() {
                 coverGradient={currentTrack.coverGradient}
                 title={currentTrack.title}
                 isPlaying={isPlaying}
-                accentHex={themePreset === "vinyl_obsidian" ? "#f5c06b" : activeAurora.primary}
+                lightMode={isLightTheme}
+                accentHex={
+                  themePreset === "vinyl_obsidian"
+                    ? "#fb7185"
+                    : isLightTheme
+                      ? "#0284c7"
+                      : activeAurora.primary
+                }
               />
             ) : (
               <div className="relative h-72 w-72 sm:h-84 sm:w-84">

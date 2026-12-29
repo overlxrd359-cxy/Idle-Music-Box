@@ -22,6 +22,7 @@ import {
   applyThemeAccentTokens,
   computeThemeAccentTokens,
   extractCoverPalette,
+  isLightThemePreset,
 } from "@/lib/colorPalette";
 import { parseAppError } from "@/lib/errors";
 import { extractVisualSettings } from "@/lib/settingsHydration";
@@ -259,9 +260,13 @@ export function App() {
     };
   }, [activeCoverUrl, activeTrackSeed, setActiveAurora]);
 
-  // Synchronize site-wide CSS accent tokens with active theme & dynamic cover palette
+  // Synchronize site-wide CSS accent tokens, material skin (`data-theme`), and Light Mode
   useEffect(() => {
     applyThemeAccentTokens(computeThemeAccentTokens(themePreset, activeAurora, wallpaperAccent));
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.theme = themePreset;
+      document.documentElement.classList.toggle("theme-light", isLightThemePreset(themePreset));
+    }
   }, [themePreset, activeAurora, wallpaperAccent]);
 
   // In-window keyboard ergonomics:
@@ -365,11 +370,14 @@ export function App() {
     setVolume,
   ]);
 
+  const isLightTheme = isLightThemePreset(themePreset);
+
   return (
     <div
+      data-theme={themePreset}
       className={`relative flex h-full flex-col overflow-hidden ${
         visualMode === "lite" ? "visual-lite" : ""
-      } ${!isWindowFocused ? "xmas-paused" : ""}`}
+      } ${isLightTheme ? "theme-light" : ""} ${!isWindowFocused ? "xmas-paused" : ""}`}
     >
       <ThemeBackdrop />
       {!isLyricsOpen && <ChristmasSnowCanvas variant="global" />}

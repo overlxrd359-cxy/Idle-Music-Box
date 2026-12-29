@@ -201,6 +201,10 @@ export function deterministicTrackPalette(seed: string): AuroraPalette {
   return buildHarmonizedTriad(hue, 0.68, 0.6);
 }
 
+export function isLightThemePreset(themePreset: ThemePreset): boolean {
+  return themePreset === "matte_slate";
+}
+
 /**
  * Resolve site-wide CSS accent tokens for the active theme preset so progress bars,
  * active states, and ambient glows harmonize with the selected theme.
@@ -211,25 +215,31 @@ export function computeThemeAccentTokens(
   wallpaperAccent: string | null,
 ): ThemeAccentTokens {
   if (themePreset === "vinyl_obsidian") {
+    // 绯樱暮色 (Makoto Shinkai Sunset Sakura): rose-coral -> sakura pink -> sunset gold
     return {
-      primary: "#f5c06b",
-      secondary: "#e89b4c",
-      accent: "#d97757",
-      primaryRgb: hexToRgbString("#f5c06b"),
+      primary: "#fb7185",
+      secondary: "#f472b6",
+      accent: "#fbbf24",
+      primaryRgb: hexToRgbString("#fb7185"),
     };
   }
   if (themePreset === "matte_slate") {
+    // 晨雾晴空 (Flagship Light Theme): deep sky-azure accents for crisp contrast on porcelain glass
     return {
-      primary: "#93c5fd",
-      secondary: "#7dd3fc",
-      accent: "#a5b4fc",
-      primaryRgb: hexToRgbString("#93c5fd"),
+      primary: "#0284c7",
+      secondary: "#0ea5e9",
+      accent: "#6366f1",
+      primaryRgb: hexToRgbString("#0284c7"),
     };
   }
   if (themePreset === "album_glow") {
-    const primary = activeAurora.primary || DEFAULT_PALETTE.primary;
-    const secondary = activeAurora.secondary || DEFAULT_PALETTE.secondary;
-    const accent = activeAurora.accent || DEFAULT_PALETTE.accent;
+    const isDefaultAurora =
+      activeAurora.primary === "#2dd4bf" &&
+      activeAurora.secondary === "#38bdf8" &&
+      activeAurora.accent === "#818cf8";
+    const primary = isDefaultAurora ? "#22d3ee" : activeAurora.primary || "#22d3ee";
+    const secondary = isDefaultAurora ? "#a78bfa" : activeAurora.secondary || "#a78bfa";
+    const accent = isDefaultAurora ? "#f472b6" : activeAurora.accent || "#f472b6";
     return {
       primary,
       secondary,

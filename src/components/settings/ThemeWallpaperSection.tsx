@@ -28,26 +28,26 @@ const THEME_PRESETS: Array<{
     key: "aurora",
     label: "极光夜空",
     desc: "WebGL2 极光 + 流星氛围",
-    preview: "linear-gradient(135deg, #0b1628 0%, #115e59 52%, #1d4ed8 100%)",
+    preview: "linear-gradient(135deg, #081224 0%, #0f766e 48%, #2563eb 100%)",
   },
   {
     key: "vinyl_obsidian",
-    label: "黑胶暗房",
-    desc: "暖金胆机光晕 + 唱盘微沟槽",
-    preview: "radial-gradient(circle at 50% 22%, #6d4c1d 0%, #141210 52%, #040507 100%)",
+    label: "绯樱暮色",
+    desc: "WebGL2 晚霞云海 + 樱瓣",
+    preview: "linear-gradient(160deg, #1d1038 0%, #9d2e5c 48%, #f58a5e 82%, #ffd29b 100%)",
   },
   {
     key: "album_glow",
-    label: "流体弥散",
-    desc: "随封面真取色呼吸流光",
+    label: "流体唱片",
+    desc: "WebGL2 封面实时液态流光",
     preview:
-      "radial-gradient(circle at 22% 24%, #2dd4bf 0%, transparent 55%), radial-gradient(circle at 80% 78%, #a855f7 0%, #090d1a 78%)",
+      "radial-gradient(circle at 20% 25%, #22d3ee 0%, transparent 56%), radial-gradient(circle at 82% 76%, #ec4899 0%, #4c1d95 62%, #0b1024 100%)",
   },
   {
     key: "matte_slate",
-    label: "北欧晨雾",
-    desc: "建筑自然光束 + 柔雾纸感",
-    preview: "linear-gradient(125deg, #273852 0%, #111827 54%, #090d16 100%)",
+    label: "晨雾晴空",
+    desc: "WebGL2 日光云海 · 瓷白浅色",
+    preview: "linear-gradient(165deg, #5aa9f7 0%, #b5dcff 48%, #f6f9fd 82%, #fff7eb 100%)",
   },
   {
     key: "custom_wallpaper",
@@ -165,14 +165,14 @@ export function ThemeWallpaperSection({
         })}
       </div>
 
-      {themePreset === "aurora" && (
+      {themePreset !== "custom_wallpaper" && (
         <div className="space-y-2.5 pt-1">
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                { key: "full", label: "极光全效", desc: "动态极光 + 流星雨" },
-                { key: "balanced", label: "静态夜空", desc: "柔和极光无动画" },
-                { key: "lite", label: "极简省电", desc: "纯黑基底最低占用" },
+                { key: "full", label: "全效动效", desc: "WebGL2 活体流动场景" },
+                { key: "balanced", label: "静态画卷", desc: "高清定格零动画开销" },
+                { key: "lite", label: "极简省电", desc: "纯色渐变最低 GPU 占用" },
               ] as const
             ).map((item) => (
               <button
@@ -193,9 +193,10 @@ export function ThemeWallpaperSection({
 
           <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
             <div>
-              <p className="font-semibold text-white">极光随音乐节奏律动</p>
+              <p className="font-semibold text-white">背景随音乐节奏律动</p>
               <p className="text-xs text-white/50">
-                开启后背景极光将随歌曲低频鼓点起伏；默认关闭以保持静谧柔和的视觉观感
+                开启后极光、晚霞云光、液态流体与日光光束随低频轻柔呼吸；默认关闭保持静谧，窗口失焦自动
+                0fps 冻结
               </p>
             </div>
             <input
@@ -335,7 +336,7 @@ export function ThemeWallpaperSection({
       )}
 
       {/* v1.5.0 Nordic Aurora Christmas Edition Controls */}
-      <div className="space-y-3 rounded-2xl border border-emerald-400/18 bg-gradient-to-br from-emerald-950/30 via-slate-900/40 to-amber-950/20 p-4">
+      <div className="holiday-settings-card space-y-3 rounded-2xl p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <TreePine className="h-4 w-4 text-emerald-300" />

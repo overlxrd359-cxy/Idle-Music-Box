@@ -149,7 +149,7 @@ export function QqHomeView() {
                 navigate({ name: "library" });
               }
             }}
-            className="glass-hero group relative flex h-48 cursor-pointer items-end justify-between overflow-hidden rounded-2xl p-7 transition duration-300 hover:brightness-110"
+            className="theme-surface-dark glass-hero group relative flex h-48 cursor-pointer items-end justify-between overflow-hidden rounded-2xl p-7 transition duration-300 hover:brightness-110"
             style={{
               background:
                 "linear-gradient(135deg, rgba(16, 94, 72, 0.54) 0%, rgba(18, 60, 74, 0.45) 55%, rgba(8, 15, 24, 0.62) 100%)",
@@ -208,7 +208,7 @@ export function QqHomeView() {
                 openQqLogin();
               }
             }}
-            className="glass-hero group relative flex h-48 cursor-pointer items-end justify-between overflow-hidden rounded-2xl p-7 transition duration-300 hover:brightness-110"
+            className="theme-surface-dark glass-hero group relative flex h-48 cursor-pointer items-end justify-between overflow-hidden rounded-2xl p-7 transition duration-300 hover:brightness-110"
             style={{
               background:
                 "linear-gradient(135deg, rgba(16, 62, 92, 0.52) 0%, rgba(22, 42, 82, 0.45) 55%, rgba(8, 13, 26, 0.65) 100%)",

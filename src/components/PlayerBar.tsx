@@ -254,7 +254,7 @@ export function PlayerBar() {
                     />
                   )}
                   <div
-                    className={`absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition group-hover:opacity-100 ${
+                    className={`theme-surface-dark absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition group-hover:opacity-100 ${
                       isVinyl ? "rounded-full" : ""
                     }`}
                   >

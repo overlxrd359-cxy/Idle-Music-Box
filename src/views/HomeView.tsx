@@ -107,7 +107,7 @@ function NeteaseHomeView() {
                 setLoginModalOpen(true);
               }
             }}
-            className="glass-hero group relative flex h-48 cursor-pointer items-end justify-between overflow-hidden rounded-2xl p-7 transition duration-300 hover:brightness-110"
+            className="daily-hero-card theme-surface-dark glass-hero group relative flex h-48 cursor-pointer items-end justify-between overflow-hidden rounded-2xl p-7 transition duration-300 hover:brightness-110"
             style={{
               background:
                 "linear-gradient(135deg, rgba(16, 78, 86, 0.52) 0%, rgba(18, 42, 74, 0.45) 55%, rgba(8, 13, 26, 0.62) 100%)",

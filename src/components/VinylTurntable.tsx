@@ -7,20 +7,23 @@ interface VinylTurntableProps {
   isPlaying: boolean;
   accentHex?: string;
   size?: "md" | "lg";
+  lightMode?: boolean;
 }
 
 /**
  * Pure CSS/SVG tactile Hi-Fi LP turntable for the `vinyl` Lyrics Stage.
  * - Spins smoothly while playing; pauses immediately on pause, window blur, `visual-lite`, or reduced-motion.
  * - Metallic tonearm articulates cleanly onto the groove when playing and rests back when paused.
+ * - Adapts seamlessly between dark Hi-Fi studio plinth and light brushed-silver porcelain deck (`lightMode`).
  */
 export function VinylTurntable({
   coverUrl,
   coverGradient,
   title,
   isPlaying,
-  accentHex = "#f5c06b",
+  accentHex = "#fb7185",
   size = "lg",
+  lightMode = false,
 }: VinylTurntableProps) {
   const dimClass =
     size === "md" ? "h-64 w-64 sm:h-72 sm:w-72" : "h-72 w-72 sm:h-[336px] sm:w-[336px]";
@@ -31,7 +34,9 @@ export function VinylTurntable({
       {/* Ambient rim aura matching current cover / theme */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-4 rounded-full opacity-35 blur-3xl transition-colors duration-1000"
+        className={`pointer-events-none absolute inset-4 rounded-full blur-3xl transition-colors duration-1000 ${
+          lightMode ? "opacity-22" : "opacity-35"
+        }`}
         style={{
           background: `radial-gradient(circle, ${accentHex} 0%, transparent 72%)`,
         }}
@@ -47,19 +52,23 @@ export function VinylTurntable({
       >
         <svg
           viewBox="0 0 92 178"
-          className="h-36 w-20 drop-shadow-[0_10px_14px_rgba(0,0,0,0.65)] sm:h-44 sm:w-24"
+          className={`h-36 w-20 sm:h-44 sm:w-24 ${
+            lightMode
+              ? "drop-shadow-[0_10px_14px_rgba(15,23,42,0.22)]"
+              : "drop-shadow-[0_10px_14px_rgba(0,0,0,0.65)]"
+          }`}
           fill="none"
         >
           <defs>
             <linearGradient id="armMetal" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#f8fafc" />
-              <stop offset="45%" stopColor="#cbd5e1" />
-              <stop offset="100%" stopColor="#64748b" />
+              <stop offset="0%" stopColor={lightMode ? "#ffffff" : "#f8fafc"} />
+              <stop offset="45%" stopColor={lightMode ? "#cbd5e1" : "#cbd5e1"} />
+              <stop offset="100%" stopColor={lightMode ? "#475569" : "#64748b"} />
             </linearGradient>
             <radialGradient id="pivotBase" cx="50%" cy="40%" r="55%">
-              <stop offset="0%" stopColor="#e2e8f0" />
-              <stop offset="55%" stopColor="#475569" />
-              <stop offset="100%" stopColor="#0f172a" />
+              <stop offset="0%" stopColor={lightMode ? "#ffffff" : "#e2e8f0"} />
+              <stop offset="55%" stopColor={lightMode ? "#94a3b8" : "#475569"} />
+              <stop offset="100%" stopColor={lightMode ? "#475569" : "#0f172a"} />
             </radialGradient>
           </defs>
           {/* Gimbal pivot base */}
@@ -68,10 +77,10 @@ export function VinylTurntable({
             cy="16"
             r="14"
             fill="url(#pivotBase)"
-            stroke="rgba(255,255,255,0.28)"
+            stroke={lightMode ? "rgba(15,23,42,0.18)" : "rgba(255,255,255,0.28)"}
             strokeWidth="1.2"
           />
-          <circle cx="16" cy="16" r="5" fill="#f8fafc" opacity="0.85" />
+          <circle cx="16" cy="16" r="5" fill="#f8fafc" opacity="0.9" />
           {/* Curved S-arm shaft */}
           <path
             d="M16 18 L24 98 Q26 118 42 134 L54 146"
@@ -80,7 +89,7 @@ export function VinylTurntable({
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {/* Subtle gold collar ring */}
+          {/* Subtle accent collar ring */}
           <rect
             x="44"
             y="136"
@@ -89,13 +98,13 @@ export function VinylTurntable({
             rx="2"
             transform="rotate(44 44 136)"
             fill={accentHex}
-            opacity="0.88"
+            opacity="0.9"
           />
           {/* Headshell cartridge */}
           <path
             d="M49 141 L64 155 L56 164 L41 150 Z"
-            fill="#1e293b"
-            stroke="rgba(255,255,255,0.35)"
+            fill={lightMode ? "#334155" : "#1e293b"}
+            stroke={lightMode ? "rgba(255,255,255,0.65)" : "rgba(255,255,255,0.35)"}
             strokeWidth="1.2"
           />
           <circle cx="58" cy="157" r="2.2" fill={accentHex} />
@@ -104,7 +113,11 @@ export function VinylTurntable({
 
       {/* Platter Outer Bezel */}
       <div
-        className={`relative ${dimClass} rounded-full bg-gradient-to-br from-white/15 via-slate-900/80 to-black/95 p-2 shadow-[0_28px_70px_-14px_rgba(0,0,0,0.88)] ring-1 ring-white/12`}
+        className={`relative ${dimClass} rounded-full p-2.5 ${
+          lightMode
+            ? "bg-gradient-to-br from-[#ffffff] via-[#eef4fb] to-[#cfdceb] shadow-[0_24px_60px_-14px_rgba(15,42,84,0.28)] ring-1 ring-slate-900/12"
+            : "bg-gradient-to-br from-white/15 via-slate-900/80 to-black/95 shadow-[0_28px_70px_-14px_rgba(0,0,0,0.88)] ring-1 ring-white/12"
+        }`}
       >
         {/* Spinning Vinyl LP Disc */}
         <div
