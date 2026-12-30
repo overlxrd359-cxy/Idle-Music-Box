@@ -1,6 +1,9 @@
 import { Heart, ListEnd, ListPlus, Play, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
+import { DetailViewSkeleton } from "@/components/Skeletons";
+import { PlayingEqualizer } from "@/components/ui/PlayingEqualizer";
+import { QualityBadge } from "@/components/ui/QualityBadge";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import { qqTrackToMusicTrack } from "@/lib/qqSession";
@@ -40,7 +43,7 @@ export function ArtistDetailView({
   const qqLikedMids = useQqStore((s) => s.likedSongMids);
   const qqToggleLike = useQqStore((s) => s.toggleLikeQq);
 
-  const { currentTrack, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
+  const { currentTrack, isPlaying, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
     useUnifiedPlayback();
 
   const [detail, setDetail] = useState<NeteaseArtistDetailDto | null>(null);
@@ -103,9 +106,7 @@ export function ArtistDetailView({
 
   if (qqSingerMid) {
     if (loading && !qqDetail) {
-      return (
-        <div className="py-20 text-center text-sm text-white/50">正在加载 QQ 音乐歌手主页...</div>
-      );
+      return <DetailViewSkeleton />;
     }
     if (!qqDetail) {
       return <div className="py-20 text-center text-sm text-white/50">QQ 音乐歌手信息加载失败</div>;
@@ -133,10 +134,7 @@ export function ArtistDetailView({
           </div>
 
           <div className="flex-1">
-            <p className="text-xs font-semibold tracking-widest text-emerald-300/90 uppercase">
-              QQ MUSIC ARTIST
-            </p>
-            <h1 className="mt-1.5 text-4xl font-extrabold tracking-tight text-white">
+            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
               {qqDetail.name}
             </h1>
             <p className="mt-2 text-xs font-medium text-white/50">
@@ -205,26 +203,31 @@ export function ArtistDetailView({
                   }`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <CoverArt
-                      gradient={FALLBACK_GRAD}
-                      coverUrl={tr.coverUrl}
-                      title={tr.title}
-                      size="xs"
-                      rounded="rounded-lg"
-                      className="h-11 w-11 shrink-0"
-                    />
+                    <div className="relative h-11 w-11 shrink-0">
+                      <CoverArt
+                        gradient={FALLBACK_GRAD}
+                        coverUrl={tr.coverUrl}
+                        title={tr.title}
+                        size="xs"
+                        rounded="rounded-lg"
+                        className="h-full w-full"
+                      />
+                      {active && (
+                        <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/45">
+                          <PlayingEqualizer isPlaying={isPlaying} />
+                        </div>
+                      )}
+                    </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <p
                           className={`truncate text-sm font-semibold ${
-                            active ? "text-emerald-300" : "text-white"
+                            active ? "theme-accent-text" : "text-white"
                           }`}
                         >
                           {tr.title}
                         </p>
-                        <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white/65">
-                          {tr.qualityTag}
-                        </span>
+                        <QualityBadge qualityTag={tr.qualityTag} />
                         {tr.payPlay === 1 && (
                           <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
                             VIP
@@ -346,7 +349,7 @@ export function ArtistDetailView({
   }
 
   if (loading && !detail) {
-    return <div className="py-20 text-center text-sm text-white/50">正在加载艺人主页...</div>;
+    return <DetailViewSkeleton />;
   }
 
   if (!detail) {
@@ -376,8 +379,7 @@ export function ArtistDetailView({
         </div>
 
         <div className="flex-1">
-          <p className="text-xs font-semibold tracking-widest text-teal-300/90 uppercase">ARTIST</p>
-          <h1 className="mt-1.5 text-4xl font-extrabold tracking-tight text-white">
+          <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             {detail.name}
           </h1>
           <p className="mt-2 text-xs font-medium text-white/50">
@@ -448,18 +450,25 @@ export function ArtistDetailView({
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <CoverArt
-                    gradient={FALLBACK_GRAD}
-                    coverUrl={tr.coverUrl}
-                    title={tr.title}
-                    size="xs"
-                    rounded="rounded-lg"
-                    className="h-11 w-11 shrink-0"
-                  />
+                  <div className="relative h-11 w-11 shrink-0">
+                    <CoverArt
+                      gradient={FALLBACK_GRAD}
+                      coverUrl={tr.coverUrl}
+                      title={tr.title}
+                      size="xs"
+                      rounded="rounded-lg"
+                      className="h-full w-full"
+                    />
+                    {active && (
+                      <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/45">
+                        <PlayingEqualizer isPlaying={isPlaying} />
+                      </div>
+                    )}
+                  </div>
                   <div className="min-w-0">
                     <p
                       className={`truncate text-sm font-semibold ${
-                        active ? "text-teal-300" : "text-white"
+                        active ? "theme-accent-text" : "text-white"
                       }`}
                     >
                       {tr.title}

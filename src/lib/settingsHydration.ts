@@ -100,6 +100,12 @@ export function normalizeAppSettings(
     ? (cfg?.audioQuality as AudioQualityLevel)
     : "exhigh";
 
+  const rawCrossfade = cfg?.defaultCrossfadeSecs;
+  const defaultCrossfadeSecs =
+    typeof rawCrossfade === "number" && Number.isFinite(rawCrossfade)
+      ? Math.min(8, Math.max(0, rawCrossfade))
+      : DEFAULT_APP_SETTINGS.defaultCrossfadeSecs;
+
   const rawDim = cfg?.wallpaperDim;
   const wallpaperDim =
     typeof rawDim === "number" && Number.isFinite(rawDim)
@@ -141,6 +147,7 @@ export function normalizeAppSettings(
   return {
     ...DEFAULT_APP_SETTINGS,
     ...(cfg ?? {}),
+    defaultCrossfadeSecs,
     visualMode,
     auroraAudioReactive: Boolean(cfg?.auroraAudioReactive),
     themePreset,

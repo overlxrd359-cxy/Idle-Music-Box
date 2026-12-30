@@ -85,7 +85,9 @@ export function CoverArt({
             alt={title}
             loading="lazy"
             onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-opacity duration-300"
+            className={`h-full w-full object-cover transition duration-500 ease-out ${
+              ambientShadow ? "group-hover:scale-[1.035]" : ""
+            }`}
           />
         ) : (
           <>

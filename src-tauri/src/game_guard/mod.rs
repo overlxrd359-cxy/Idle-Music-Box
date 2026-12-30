@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 #[cfg(target_os = "windows")]
@@ -48,6 +48,10 @@ fn default_player_bar_style() -> String {
     "classic".to_string()
 }
 
+fn default_crossfade_secs() -> f32 {
+    3.0
+}
+
 fn default_lyrics_stage_style() -> String {
     "editorial".to_string()
 }
@@ -58,6 +62,7 @@ pub struct AppSettings {
     pub auto_stealth_on_game: bool,
     pub detect_fullscreen: bool,
     pub game_processes: Vec<String>,
+    #[serde(default = "default_crossfade_secs")]
     pub default_crossfade_secs: f32,
     #[serde(default = "default_true")]
     pub persist_playback_state: bool,
@@ -371,6 +376,24 @@ impl GameGuard {
         next
     }
 
+    /// Persist crossfade duration changes made directly from the PlayerBar / LyricsStage popover
+    /// so `0.0s` (or any custom duration) survives app restarts and subsequent settings saves.
+    pub fn set_default_crossfade(&self, seconds: f32) -> f32 {
+        let clamped = if seconds.is_finite() {
+            seconds.clamp(0.0, 8.0)
+        } else {
+            default_crossfade_secs()
+        };
+        let mut s = self.settings.lock();
+        if (s.default_crossfade_secs - clamped).abs() > f32::EPSILON {
+            s.default_crossfade_secs = clamped;
+            if let Err(e) = save_settings(&s) {
+                log::warn!("Failed to persist crossfade setting: {e}");
+            }
+        }
+        clamped
+    }
+
     pub fn shutdown(&self) {
         self.shutdown.trigger();
         self.settings_cvar.notify_all();
@@ -390,13 +413,21 @@ fn settings_path() -> PathBuf {
 }
 
 fn load_settings() -> anyhow::Result<AppSettings> {
-    let text = fs::read_to_string(settings_path())?;
+    load_settings_from(&settings_path())
+}
+
+fn load_settings_from(path: &Path) -> anyhow::Result<AppSettings> {
+    let text = fs::read_to_string(path)?;
     Ok(serde_json::from_str(&text)?)
 }
 
 fn save_settings(settings: &AppSettings) -> anyhow::Result<()> {
+    save_settings_to(&settings_path(), settings)
+}
+
+fn save_settings_to(path: &Path, settings: &AppSettings) -> anyhow::Result<()> {
     let text = serde_json::to_string_pretty(settings)?;
-    crate::storage::fs::write_atomic_private(&settings_path(), text.as_bytes())?;
+    crate::storage::fs::write_atomic_private(path, text.as_bytes())?;
     Ok(())
 }
 
@@ -534,6 +565,21 @@ mod tests {
         assert!(parsed.pet_enabled);
         assert_eq!(parsed.player_bar_style, "classic");
         assert_eq!(parsed.lyrics_stage_style, "editorial");
+    }
+
+    #[test]
+    fn zero_crossfade_round_trips_through_persisted_settings_without_reverting() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+
+        let s = AppSettings {
+            default_crossfade_secs: 0.0,
+            ..Default::default()
+        };
+        save_settings_to(&path, &s).unwrap();
+
+        let reloaded = load_settings_from(&path).unwrap();
+        assert_eq!(reloaded.default_crossfade_secs, 0.0);
     }
 
     #[test]

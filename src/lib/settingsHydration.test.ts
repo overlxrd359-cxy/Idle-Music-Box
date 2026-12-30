@@ -8,6 +8,7 @@ import {
 describe("settingsHydration", () => {
   it("normalizes valid settings while preserving user values", () => {
     const normalized = normalizeAppSettings({
+      defaultCrossfadeSecs: 0,
       visualMode: "balanced",
       themePreset: "album_glow",
       audioQuality: "lossless",
@@ -22,6 +23,7 @@ describe("settingsHydration", () => {
       lyricsStageStyle: "vinyl",
     });
 
+    expect(normalized.defaultCrossfadeSecs).toBe(0);
     expect(normalized.visualMode).toBe("balanced");
     expect(normalized.themePreset).toBe("album_glow");
     expect(normalized.audioQuality).toBe("lossless");

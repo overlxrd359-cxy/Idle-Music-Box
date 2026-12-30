@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
 import { LikedSongsHeroCard } from "@/components/LikedSongsHeroCard";
+import { PlayingEqualizer } from "@/components/ui/PlayingEqualizer";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import { type LikedCardTrack, pickRandomStartIndex } from "@/lib/likedCard";
@@ -53,8 +55,15 @@ function NeteaseLibraryView() {
   const setLoginModalOpen = useNeteaseStore((s) => s.setLoginModalOpen);
   const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
 
-  const { rustQueue, playRustIndex, playNeteaseTracks, setPlayMode, pickLocalFiles, currentTrack } =
-    useUnifiedPlayback();
+  const {
+    rustQueue,
+    isPlaying,
+    playRustIndex,
+    playNeteaseTracks,
+    setPlayMode,
+    pickLocalFiles,
+    currentTrack,
+  } = useUnifiedPlayback();
 
   const [tab, setTab] = useState<LibraryTab>("playlists");
   const [useCoverflow, setUseCoverflow] = useState(false);
@@ -195,27 +204,29 @@ function NeteaseLibraryView() {
               className="h-11 w-11 rounded-full object-cover ring-2 ring-white/15"
             />
           )}
-          <h2 className="text-[32px] font-extrabold tracking-tight text-white">
+          <h2 className="text-[28px] font-extrabold tracking-tight text-white">
             {user ? `${user.nickname} 的音乐库` : "我的音乐库"}
           </h2>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {!user && (
             <button
+              type="button"
               onClick={openNeteaseLogin}
-              className="flex cursor-pointer items-center gap-2 rounded-xl bg-teal-500/20 px-4 py-2 text-xs font-semibold text-teal-200 ring-1 ring-teal-400/30 transition hover:bg-teal-500/30"
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:opacity-90"
             >
-              <LogIn className="h-4 w-4" />
-              扫码登录网易云
+              <LogIn className="h-3.5 w-3.5" />
+              登录网易云
             </button>
           )}
           <button
+            type="button"
             onClick={pickLocalFiles}
-            className="flex cursor-pointer items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/18"
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/16"
           >
-            <FolderPlus className="h-4 w-4 text-teal-300" />
-            导入本地音频
+            <FolderPlus className="theme-accent-text h-3.5 w-3.5" />
+            导入本地
           </button>
         </div>
       </div>
@@ -225,11 +236,10 @@ function NeteaseLibraryView() {
         <LikedSongsHeroCard
           provider="netease"
           connected={Boolean(user)}
-          eyebrow="LIKED SONGS"
           subtitle={
             user
-              ? `${ncmLikedIds.length || likedPlaylist?.trackCount || 0} 首歌 · 已连接网易云`
-              : "扫码登录网易云后同步你的真实红心歌单"
+              ? `${ncmLikedIds.length || likedPlaylist?.trackCount || 0} 首歌`
+              : "扫码登录同步红心歌单"
           }
           fallbackLines={NCM_FALLBACK_LINES}
           fallbackCoverUrl={likedPlaylist?.coverUrl}
@@ -286,14 +296,22 @@ function NeteaseLibraryView() {
                       rounded="rounded-lg"
                       className="h-full w-full"
                     />
-                    <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/35 opacity-0 transition group-hover:opacity-100">
-                      <Play className="ml-0.5 h-4 w-4 fill-white text-white" />
+                    <div
+                      className={`absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 transition ${
+                        active ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                      }`}
+                    >
+                      {active ? (
+                        <PlayingEqualizer isPlaying={isPlaying} />
+                      ) : (
+                        <Play className="ml-0.5 h-4 w-4 fill-white text-white" />
+                      )}
                     </div>
                   </div>
                   <div className="min-w-0 flex-1">
                     <p
                       className={`truncate text-sm font-semibold ${
-                        active ? "text-teal-300" : "text-white/95"
+                        active ? "theme-accent-text" : "text-white/95"
                       }`}
                     >
                       {track.title}
@@ -337,24 +355,17 @@ function NeteaseLibraryView() {
       {/* Tabs + Grid / 3D Coverflow Switch */}
       <section>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/8 pb-3">
-          <div className="flex items-center gap-2">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => setTab(t.key)}
-                className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-sm font-bold transition ${
-                  tab === t.key
-                    ? "bg-white/12 text-white"
-                    : "text-white/50 hover:bg-white/6 hover:text-white/85"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            size="sm"
+            ariaLabel="音乐库视图"
+            value={tab}
+            onChange={setTab}
+            options={tabs}
+          />
 
           {tab === "playlists" && (
             <button
+              type="button"
               onClick={() => setUseCoverflow((v) => !v)}
               className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 useCoverflow
@@ -369,8 +380,8 @@ function NeteaseLibraryView() {
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-3.5 w-3.5 text-teal-300" />
-                  3D Coverflow
+                  <Sparkles className="theme-accent-text h-3.5 w-3.5" />
+                  3D 封面流
                 </>
               )}
             </button>
@@ -423,6 +434,17 @@ function NeteaseLibraryView() {
                         ambientShadow
                         className="h-full w-full"
                       />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void playRealPlaylist(pl.id, false);
+                        }}
+                        aria-label={`播放 ${pl.title}`}
+                        className="absolute right-2.5 bottom-2.5 flex h-10 w-10 translate-y-1 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 opacity-0 shadow-lg transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 active:scale-95"
+                      >
+                        <Play className="ml-0.5 h-4 w-4 fill-current" />
+                      </button>
                     </div>
                     <p className="mt-3 truncate text-sm font-semibold text-white/95">{pl.title}</p>
                     <p className="mt-0.5 text-xs text-white/45">

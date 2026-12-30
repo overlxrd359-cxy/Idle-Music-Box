@@ -26,7 +26,7 @@ export function ArtistLinks({
     return (
       <span className={`truncate ${className}`}>
         {qqSingers.map((ar, idx) => (
-          <span key={`${ar.singerMid || ar.name}-${idx}`}>
+          <span key={ar.singerMid || ar.name}>
             {idx > 0 && <span className="mx-1 opacity-55">/</span>}
             {ar.singerMid ? (
               <button
@@ -56,7 +56,7 @@ export function ArtistLinks({
   return (
     <span className={`truncate ${className}`}>
       {artists.map((ar, idx) => (
-        <span key={`${ar.id}-${idx}`}>
+        <span key={ar.id > 0 ? String(ar.id) : ar.name}>
           {idx > 0 && <span className="mx-1 opacity-55">/</span>}
           {ar.id > 0 ? (
             <button

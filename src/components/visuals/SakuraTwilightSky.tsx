@@ -1,213 +1,303 @@
 import { useEffect, useRef } from "react";
+import tokyoRainNightUrl from "@/assets/themes/tokyo-rain-night.webp";
 import { createFullscreenProgram, resizeScaledCanvas } from "@/components/visuals/webglUtils";
 import { useAppStore } from "@/stores/useAppStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 
-// Makoto Shinkai inspired cinematic twilight sunset:
-// Indigo zenith -> royal plum -> crimson-rose -> molten coral-gold horizon,
-// volumetric rim-lit sunset cloud sea, crepuscular rays, and twin-layered misty mountain ridges.
+// Neon Rain Window ("霓虹雨窗" — Real Mipmapped Tokyo Midnight Rain-on-Glass Refraction):
+// - Restrained static micro-condensation (~35-40% density) so the Tokyo Tower & wet skyline breathe clearly.
+// - Physically faithful large raindrops with a complete, uninterrupted lifecycle:
+//   nucleate & swell -> break surface tension -> strictly monotonic downward glide along a fixed
+//   curved glass path trackX(y) with organic friction pauses & velocity-coupled teardrop stretch ->
+//   carve a pinned condensation-clearing wake & micro-beads -> exit smoothly off the pane as mist heals.
+// - Audio reactivity (`u_bass`) strictly drives warm city light bloom & droplet specular shimmer,
+//   NEVER warping `u_time` (zero physically impossible up/down jitter on bass decay).
 const FRAG_SRC = `#version 300 es
 precision highp float;
 
 in vec2 v_uv;
 out vec4 fragColor;
 
+uniform sampler2D u_tex;
 uniform vec2 u_res;
+uniform vec2 u_texRes;
 uniform float u_time;
 uniform float u_bass;
+uniform float u_texReady;
+
+vec3 hash31(float p) {
+  vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.11369, 0.13787));
+  p3 += dot(p3, p3.yzx + 19.19);
+  return fract(vec3((p3.x + p3.y) * p3.z, (p3.x + p3.z) * p3.y, (p3.y + p3.z) * p3.x));
+}
 
 float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
+  p = fract(p * vec2(123.34, 345.45));
+  p += dot(p, p + 34.345);
   return fract(p.x * p.y);
 }
 
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+float smoothFalloff(float edge0, float edge1, float x) {
+  return 1.0 - smoothstep(edge0, edge1, x);
 }
 
-float fbm(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  mat2 rot = mat2(0.82, 0.57, -0.57, 0.82);
-  for (int i = 0; i < 5; i++) {
-    v += a * noise(p);
-    p = rot * p * 2.04 + vec2(1.7, 9.2);
-    a *= 0.5;
+// Aspect-preserving object-fit: cover UV mapping
+vec2 coverUv(vec2 uv, vec2 screenRes, vec2 texRes) {
+  float screenAspect = screenRes.x / max(screenRes.y, 1.0);
+  float texAspect = texRes.x / max(texRes.y, 1.0);
+  vec2 centered = uv - 0.5;
+  if (screenAspect > texAspect) {
+    centered.y *= texAspect / screenAspect;
+  } else {
+    centered.x *= screenAspect / texAspect;
   }
-  return v;
+  return centered + 0.5;
 }
 
-float farMountain(float x) {
-  float h = 0.145;
-  h += sin(x * 1.45 + 0.3) * 0.045;
-  h += sin(x * 3.1 - 1.2) * 0.024;
-  h += sin(x * 6.8 + 0.7) * 0.011;
-  h += sin(x * 14.5 - 0.5) * 0.004;
-  return h;
+// Restrained fine condensation droplets (~35-40% of previous density for clean readability)
+float staticDrops(vec2 uv, float t) {
+  vec2 st = uv * 34.0;
+  vec2 id = floor(st);
+  vec2 gv = fract(st) - 0.5;
+  vec3 n = hash31(id.x * 107.45 + id.y * 3543.654);
+
+  // Sparse airy mist (~21% cells populated)
+  if (n.z > 0.21) return 0.0;
+
+  vec2 p = (n.xy - 0.5) * 0.68;
+  float r = mix(0.06, 0.16, n.x);
+  float d = length(gv - p) / max(r, 0.001);
+  if (d >= 1.0) return 0.0;
+
+  // Slow calm condensation shimmer (strictly time-driven, zero beat jitter)
+  float breath = 0.65 + 0.35 * sin(t * 0.22 + n.z * 24.0);
+  float dome = sqrt(max(0.0, 1.0 - d * d));
+  return dome * breath * 0.44;
 }
 
-float nearMountain(float x) {
-  float h = 0.078;
-  h += sin(x * 2.1 - 0.9) * 0.030;
-  h += sin(x * 4.8 + 1.6) * 0.016;
-  h += sin(x * 10.4 - 0.3) * 0.006;
-  return h;
+// Fixed curved path carved into the glass for a given vertical lane (depends ONLY on y and lane seed,
+// so the cleared moisture trail and pinned micro-beads NEVER slide sideways as the drop falls!)
+float laneTrackX(float y, float laneSeed, float baseOffset) {
+  float wobble = sin(y * 7.5 + laneSeed * 19.3) * 0.095
+    + sin(y * 16.2 + laneSeed * 37.1) * 0.035;
+  return baseOffset + wobble;
+}
+
+// Complete, physically authentic falling raindrop lane layer.
+// Each vertical lane hosts a single continuous drop traveling almost the full height of the pane:
+// 1) Swells in place at upper start position (nucleation)
+// 2) Breaks surface tension and glides strictly monotonically downward with natural friction pauses
+// 3) Stretches slightly when moving fast, rounds back slightly when hesitating
+// 4) Leaves a fixed curved mist-clearing trail + pinned shrinking micro-beads along its exact wake
+// 5) Exits cleanly past the bottom edge while the trail gradually mists back over
+vec2 physicalRainLanes(vec2 uv, float t, float laneCount, float speedScale, float sizeScale, float seedOffset) {
+  // uv is aspect-corrected: y in [-0.5, 0.5] (0.5 top, -0.5 bottom)
+  float laneX = uv.x * laneCount + seedOffset;
+  float colId = floor(laneX);
+  float localX = fract(laneX) - 0.5;
+
+  // Cycle index per column so each raindrop runs a fresh random trajectory after finishing its fall
+  float colBaseSeed = hash21(vec2(colId, seedOffset * 13.7 + 1.9));
+  float cyclePeriod = mix(5.8, 10.2, colBaseSeed) / speedScale;
+  float colTime = t + colBaseSeed * 37.0;
+  float cycleIdx = floor(colTime / cyclePeriod);
+  float phase = fract(colTime / cyclePeriod); // [0..1] complete lifecycle of one drop
+
+  vec3 rnd = hash31(colId * 41.7 + cycleIdx * 113.3 + seedOffset * 17.1);
+
+  // Keep lanes tastefully sparse so the skyline stays clear (~52% active cycles)
+  if (rnd.z > 0.52) return vec2(0.0);
+
+  // Randomize horizontal lane center (kept well inside cell borders so drop & trail never clip)
+  float baseOffset = (rnd.x - 0.5) * 0.26;
+  float pathX = laneTrackX(uv.y, rnd.y, baseOffset);
+  float dx = (localX - pathX) / laneCount; // in screen-height units
+
+  // Drop starts near top (or upper-mid glass) and travels cleanly off the bottom edge (-0.58)
+  float startY = mix(0.24, 0.54, rnd.y);
+  float endY = -0.58;
+
+  // Lifecycle timing:
+  // [0.00..0.14] Swell at startY under surface tension
+  // [0.14..0.90] Strictly monotonic downward fall with organic friction pauses
+  // [0.90..1.00] Drop has exited; remaining trail gently fades back into mist
+  float swell = smoothstep(0.0, 0.14, phase);
+  float fallLinear = clamp((phase - 0.14) / 0.76, 0.0, 1.0);
+
+  // Gravity acceleration (ease-in) + strictly monotonic stop-go friction ripple starting cleanly at 0
+  // Derivative of u + 0.035 * sin(u * 16) is 1 + 0.56 * cos(...) >= 0.44 > 0 ALWAYS!
+  float gravityU = mix(fallLinear * fallLinear, fallLinear, 0.42);
+  float rippleFreq = mix(10.0, 16.0, rnd.x);
+  float travelProgress = clamp(
+    gravityU + 0.035 * sin(gravityU * rippleFreq),
+    0.0,
+    1.0
+  );
+  // Instantaneous relative speed [0.44..1.56] for realistic teardrop elongation
+  float instSpeed = 1.0 + 0.035 * rippleFreq * cos(gravityU * rippleFreq);
+  float dropY = mix(startY, endY, travelProgress);
+
+  // Smooth fade-in during nucleation & smooth exit below bottom edge
+  float dropRadius = mix(0.012, 0.0195, rnd.x) * sizeScale * mix(0.45, 1.0, swell);
+  float stretchY = mix(1.08, 1.38, clamp((instSpeed - 0.4) * 0.7, 0.0, 1.0) * smoothstep(0.12, 0.24, phase));
+  float dy = uv.y - dropY;
+
+  // Authentic liquid teardrop silhouette: slightly fuller bottom belly, gracefully tapered upper tail
+  float rx = dropRadius * (1.0 - clamp(dy / (dropRadius * 2.4), -0.14, 0.22));
+  float ry = dropRadius * stretchY;
+  vec2 normD = vec2(dx / max(rx, 0.0005), dy / max(ry, 0.0005));
+  float dLen = length(normD);
+  float mainDrop = dLen < 1.0 ? sqrt(max(0.0, 1.0 - dLen * dLen)) : 0.0;
+  mainDrop *= smoothstep(0.0, 0.06, phase) * (1.0 - smoothstep(0.88, 0.96, phase));
+
+  // Cleared moisture wake locked strictly between dropY and startY along the carved pathX
+  float inWakeY = smoothstep(dropY, dropY + 0.018, uv.y) * (1.0 - smoothstep(startY - 0.015, startY + 0.01, uv.y));
+  // Mist gradually heals behind the drop (strongest clear just above dropY, fading higher up & after exit)
+  float distBehind = clamp((uv.y - dropY) / max(0.08, startY - dropY), 0.0, 1.0);
+  float wakeFreshness = (1.0 - smoothstep(0.15, 1.0, distBehind)) * (1.0 - smoothstep(0.76, 1.0, phase));
+  float wakeHalfWidth = dropRadius * mix(0.88, 0.52, distBehind);
+  float clearedTrail = smoothFalloff(wakeHalfWidth * 0.35, wakeHalfWidth * 1.15, abs(dx)) * inWakeY * wakeFreshness;
+
+  // Pinned micro-beads left behind along the exact curved path (sparse & shrinking as trail ages)
+  float beadSlot = floor(uv.y * 22.0 + rnd.y * 10.0);
+  float beadRnd = hash21(vec2(colId * 19.0 + beadSlot, cycleIdx * 7.3 + seedOffset));
+  float beadDrop = 0.0;
+  if (beadRnd < 0.42 && inWakeY > 0.01 && wakeFreshness > 0.05) {
+    float beadCenterY = (beadSlot + 0.25 + beadRnd * 0.5 - rnd.y * 10.0) / 22.0;
+    float beadX = laneTrackX(beadCenterY, rnd.y, baseOffset);
+    float bDx = (localX - beadX) / laneCount;
+    float bDy = uv.y - beadCenterY;
+    float bR = dropRadius * mix(0.24, 0.40, beadRnd) * (0.45 + 0.55 * wakeFreshness);
+    float bLen = length(vec2(bDx, bDy * 0.88)) / max(bR, 0.0005);
+    if (bLen < 1.0) {
+      beadDrop = sqrt(max(0.0, 1.0 - bLen * bLen)) * inWakeY * wakeFreshness * 0.62;
+    }
+  }
+
+  float height = max(mainDrop, beadDrop);
+  float trailMask = clamp(max(clearedTrail * 0.88, mainDrop), 0.0, 1.0);
+  return vec2(height, trailMask);
+}
+
+vec2 evaluateRainField(vec2 uv, float t) {
+  float s = staticDrops(uv, t);
+  // Hero large slow-gliding raindrops + sparse medium secondary drops
+  vec2 hero = physicalRainLanes(uv, t, 7.5, 1.0, 1.05, 0.0);
+  vec2 secondary = physicalRainLanes(uv, t + 4.7, 11.5, 1.28, 0.72, 4.37);
+
+  float height = max(s, max(hero.x, secondary.x * 0.82));
+  float trail = max(hero.y, secondary.y * 0.78);
+  return vec2(height, trail);
+}
+
+// Creamy 8-tap circular optical bokeh blur over the mipmapped Tokyo cityscape
+vec3 sampleCityBokeh(vec2 texUv, float blurAmount) {
+  float lod = blurAmount * 2.85;
+  if (blurAmount < 0.06) {
+    return textureLod(u_tex, texUv, 0.0).rgb;
+  }
+
+  float radius = blurAmount * 0.0072;
+  vec3 acc = textureLod(u_tex, texUv, lod).rgb * 0.24;
+  float angleOffset = hash21(gl_FragCoord.xy) * 6.28318;
+
+  for (int i = 0; i < 8; i++) {
+    float a = angleOffset + float(i) * 0.785398;
+    vec2 dir = vec2(cos(a), sin(a));
+    vec2 off = dir * radius * vec2(0.62, 1.0);
+    acc += textureLod(u_tex, clamp(texUv + off, vec2(0.002), vec2(0.998)), lod * 0.84).rgb * 0.095;
+  }
+  return acc;
 }
 
 void main() {
   vec2 uv = v_uv;
+  if (u_texReady < 0.5) {
+    fragColor = vec4(0.03, 0.045, 0.09, 1.0);
+    return;
+  }
+
   float aspect = u_res.x / max(u_res.y, 1.0);
-  vec2 p = (gl_FragCoord.xy - 0.5 * u_res) / max(u_res.y, 1.0);
+  vec2 rainUv = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+  vec2 baseTexUv = coverUv(uv, u_res, u_texRes);
 
-  // 1) Multi-stop Shinkai twilight sky gradient
-  vec3 zenith = vec3(0.075, 0.055, 0.185);
-  vec3 upperPlum = vec3(0.245, 0.108, 0.315);
-  vec3 crimsonRose = vec3(0.690, 0.220, 0.375);
-  vec3 sunsetCoral = vec3(0.955, 0.505, 0.385);
-  vec3 horizonGold = vec3(1.000, 0.815, 0.585);
+  // Pure strictly-monotonic physical time for raindrop gravity (NEVER warped by u_bass!)
+  float t = u_time;
 
-  vec3 sky = mix(horizonGold, sunsetCoral, smoothstep(0.06, 0.28, uv.y));
-  sky = mix(sky, crimsonRose, smoothstep(0.22, 0.52, uv.y));
-  sky = mix(sky, upperPlum, smoothstep(0.45, 0.78, uv.y));
-  sky = mix(sky, zenith, smoothstep(0.70, 1.02, uv.y));
+  // Evaluate smooth spherical dome heightfield & exact finite-difference 3D normals
+  vec2 eps = vec2(0.0013, 0.0);
+  vec2 center = evaluateRainField(rainUv, t);
+  float hC = center.x;
+  float trailClear = center.y;
+  float hX = evaluateRainField(rainUv + eps.xy, t).x;
+  float hY = evaluateRainField(rainUv + eps.yx, t).x;
 
-  // 2) Setting sun glow & soft crepuscular twilight rays near lower-left horizon
-  vec2 sunUv = vec2(0.26, 0.21);
-  vec2 toSun = vec2((uv.x - sunUv.x) * aspect, uv.y - sunUv.y);
-  float sunDist = length(toSun);
-  float sunHalo = exp(-sunDist * 2.15) * (0.72 + u_bass * 0.18);
-  float sunCore = exp(-sunDist * 9.5) * 0.75;
-  sky += vec3(1.0, 0.68, 0.44) * sunHalo * 0.55;
-  sky += vec3(1.0, 0.90, 0.72) * sunCore * 0.55;
+  vec2 grad = vec2(hX - hC, hY - hC);
+  float dropMask = smoothstep(0.02, 0.20, hC);
 
-  float rayAngle = atan(toSun.y, toSun.x);
-  float rays = pow(max(0.0, sin(rayAngle * 7.0 + u_time * 0.08) * 0.5 + 0.5), 3.0);
-  rays *= exp(-sunDist * 1.4) * smoothstep(-0.02, 0.35, uv.y - sunUv.y);
-  sky += vec3(1.0, 0.72, 0.52) * rays * (0.14 + u_bass * 0.06);
+  // Optical glass blur:
+  // - Condensation fogged glass: lush Tokyo bokeh where Tokyo Tower & skyline clearly breathe (0.56)
+  // - Wiped curved rain tracks: crisp wet Tokyo lights emerging (0.12)
+  // - Inside curved water drops: sharp inverted miniature Tokyo reflection (0.0)
+  float fogBlur = mix(0.56, 0.12, trailClear * 0.88);
+  float finalBlur = mix(fogBlur, 0.0, dropMask);
 
-  // 3) Billowing layered twilight cloud sea lit from below by the setting sun
-  float t = u_time * (0.022 + u_bass * 0.008);
-  vec2 cloudUv = vec2(uv.x * aspect * 1.15 + t * 0.55, uv.y * 2.45 - 0.15);
-  float q = fbm(cloudUv * 0.85 + vec2(t * 0.3, -t * 0.12));
-  float cloudDensity = fbm(cloudUv + vec2(q * 0.9, -q * 0.35));
+  // Smooth convex-lens refraction across the entire droplet interior
+  vec2 refractOff = grad * 0.58;
+  vec2 refractedUv = clamp(baseTexUv - refractOff, vec2(0.002), vec2(0.998));
 
-  // Concentrate dramatic cumulus banks in the mid/lower sky band
-  float bandMask = smoothstep(0.08, 0.34, uv.y) * smoothstep(0.96, 0.42, uv.y);
-  float cMask = smoothstep(0.41, 0.76, cloudDensity) * bandMask;
+  vec3 col;
+  if (dropMask > 0.04) {
+    vec2 chromaOff = grad * 0.036;
+    float rCh = sampleCityBokeh(clamp(refractedUv - chromaOff, vec2(0.002), vec2(0.998)), finalBlur).r;
+    float gCh = sampleCityBokeh(refractedUv, finalBlur).g;
+    float bCh = sampleCityBokeh(clamp(refractedUv + chromaOff, vec2(0.002), vec2(0.998)), finalBlur).b;
+    col = vec3(rCh, gCh, bCh);
+  } else {
+    col = sampleCityBokeh(refractedUv, finalBlur);
+  }
 
-  // Rim lighting: bright peach-gold undersides facing the sun, deep plum-violet shaded tops
-  float rimSample = fbm(cloudUv + vec2(-0.08, -0.14) + vec2(q * 0.9, -q * 0.35));
-  float rimLight = clamp((cloudDensity - rimSample) * 3.8 + 0.45, 0.0, 1.0);
-  float sunProximity = exp(-sunDist * 1.35);
+  // Subtle humid glass condensation veil on un-wiped pane areas
+  float mistLayer = (1.0 - trailClear * 0.88) * (1.0 - dropMask) * 0.10;
+  col = mix(col, vec3(0.08, 0.11, 0.18), mistLayer);
 
-  vec3 cloudDark = mix(vec3(0.21, 0.10, 0.25), vec3(0.46, 0.17, 0.31), sunProximity);
-  vec3 cloudLit = mix(vec3(0.95, 0.49, 0.47), vec3(1.0, 0.82, 0.58), sunProximity * 0.85);
-  vec3 cloudCol = mix(cloudDark, cloudLit, smoothstep(0.22, 0.88, rimLight) * (0.65 + sunProximity * 0.45));
-  sky = mix(sky, cloudCol, cMask * 0.86);
+  // Realistic clear-water optical highlights: delicate amber catchlight, faint Fresnel, soft meniscus
+  if (dropMask > 0.02) {
+    vec3 normal = normalize(vec3(-grad * 20.0, 1.0));
+    float fresnel = pow(1.0 - clamp(normal.z, 0.0, 1.0), 3.0);
 
-  // High wispy pink cirrus streaks in upper twilight
-  vec2 cirrusUv = vec2(uv.x * aspect * 1.8 - t * 0.35, uv.y * 5.2);
-  float cirrus = smoothstep(0.56, 0.82, fbm(cirrusUv)) * smoothstep(0.48, 0.85, uv.y) * smoothstep(1.0, 0.80, uv.y);
-  sky += vec3(0.98, 0.55, 0.62) * cirrus * 0.26;
+    vec3 lightDir1 = normalize(vec3(-0.32, 0.74, 0.59));
+    float spec1 = pow(max(0.0, dot(normal, lightDir1)), 28.0);
 
-  // 4) Twin-layered misty mountain silhouettes with warm sunset valley haze
-  float farH = farMountain(uv.x * 3.1);
-  float farRidge = smoothstep(farH + 0.005, farH - 0.003, uv.y);
-  vec3 farCol = mix(vec3(0.21, 0.09, 0.21), vec3(0.45, 0.18, 0.28), exp(-sunDist * 1.5));
-  sky = mix(sky, farCol, farRidge * 0.88);
+    float bottomShade = clamp(-normal.y, 0.0, 1.0) * dropMask * 0.22;
+    col *= 1.0 - bottomShade;
 
-  // Atmospheric rose-gold mist hovering between far and near ridges
-  float valleyMist = exp(-abs(uv.y - farH * 0.72) * 18.0) * (0.28 + sunProximity * 0.24);
-  sky += vec3(1.0, 0.66, 0.54) * valleyMist;
+    // Audio-reactive rhythm gently shimmers the streetlight specular glints inside droplets
+    col *= 1.0 + dropMask * 0.10;
+    col += vec3(1.0, 0.89, 0.70) * spec1 * (0.58 + u_bass * 0.34) * dropMask;
+    col += vec3(0.84, 0.90, 1.0) * fresnel * (0.10 + u_bass * 0.06) * dropMask;
+  }
 
-  float nearH = nearMountain(uv.x * 3.4);
-  float nearRidge = smoothstep(nearH + 0.004, nearH - 0.002, uv.y);
-  vec3 nearCol = vec3(0.082, 0.038, 0.095);
-  sky = mix(sky, nearCol, nearRidge * 0.94);
+  // Subtle diagonal windowpane glass reflection sheen
+  float paneSheen = exp(-pow((uv.x * 0.75 + uv.y * 0.55 - 0.68) * 5.2, 2.0)) * 0.042;
+  paneSheen += exp(-pow((uv.x * 0.75 + uv.y * 0.55 - 0.92) * 8.5, 2.0)) * 0.025;
+  col += vec3(0.68, 0.78, 0.95) * paneSheen;
 
-  // Subtle optical framing & anti-banding dither
-  float vig = 1.0 - dot(p * vec2(0.48, 0.55), p * vec2(0.48, 0.55));
-  sky *= clamp(vig + 0.32, 0.62, 1.0);
-  sky += (hash21(gl_FragCoord.xy + fract(u_time)) - 0.5) * 0.008;
+  // Audio-reactive warm city-light breathing (pure optical luminance bloom — zero motion jitter!)
+  float warmLuma = smoothstep(0.32, 0.88, max(col.r, col.g * 0.92));
+  col += col * warmLuma * u_bass * 0.24;
 
-  fragColor = vec4(clamp(sky, 0.0, 1.0), 1.0);
+  // Cinematic framing vignette so foreground UI typography stays razor-sharp
+  vec2 centered = uv - 0.5;
+  float vig = 1.0 - dot(centered * vec2(0.86, 1.0), centered * vec2(0.86, 1.0));
+  col *= clamp(vig + 0.38, 0.48, 0.98);
+
+  // Subtle anti-banding dither
+  col += (hash21(gl_FragCoord.xy + fract(u_time)) - 0.5) * 0.005;
+
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
-
-interface SakuraPetal {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  rot: number;
-  vRot: number;
-  tumblePhase: number;
-  tumbleSpeed: number;
-  swayPhase: number;
-  alpha: number;
-  tint: string;
-  edgeTint: string;
-}
-
-interface TwilightMote {
-  x: number;
-  y: number;
-  r: number;
-  vy: number;
-  phase: number;
-  alpha: number;
-  color: string;
-}
-
-interface DuskStar {
-  x: number;
-  y: number;
-  r: number;
-  phase: number;
-  speed: number;
-  alpha: number;
-}
-
-const PETAL_COLORS: ReadonlyArray<[string, string]> = [
-  ["rgba(255, 214, 226, 0.88)", "rgba(251, 146, 174, 0.55)"],
-  ["rgba(255, 232, 238, 0.85)", "rgba(244, 114, 152, 0.45)"],
-  ["rgba(255, 218, 200, 0.82)", "rgba(251, 146, 120, 0.48)"],
-];
-
-function drawSakuraPetal(ctx: CanvasRenderingContext2D, p: SakuraPetal) {
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(p.rot);
-  const scaleY = 0.42 + 0.58 * Math.abs(Math.cos(p.tumblePhase));
-  ctx.scale(1, scaleY);
-  ctx.globalAlpha = p.alpha;
-
-  const s = p.size;
-  const grad = ctx.createLinearGradient(-s, -s, s, s);
-  grad.addColorStop(0, p.tint);
-  grad.addColorStop(1, p.edgeTint);
-  ctx.fillStyle = grad;
-
-  // Authentic notched sakura petal silhouette
-  ctx.beginPath();
-  ctx.moveTo(0, s * 0.9);
-  ctx.bezierCurveTo(-s * 0.95, s * 0.35, -s * 0.9, -s * 0.65, -s * 0.18, -s * 0.92);
-  ctx.lineTo(0, -s * 0.56);
-  ctx.lineTo(s * 0.18, -s * 0.92);
-  ctx.bezierCurveTo(s * 0.9, -s * 0.65, s * 0.95, s * 0.35, 0, s * 0.9);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
 
 export function SakuraTwilightSky() {
   const visualMode = useAppStore((s) => s.visualMode);
@@ -215,9 +305,7 @@ export function SakuraTwilightSky() {
   const audioReactive = useAppStore((s) => s.auroraAudioReactive);
 
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // WebGL2 Twilight Cloud Sea + Sun + Mountain Horizon
   useEffect(() => {
     if (visualMode === "lite") return;
     const canvas = glCanvasRef.current;
@@ -227,12 +315,29 @@ export function SakuraTwilightSky() {
     if (!ctx) return;
 
     const { gl, program, cleanup } = ctx;
+    const uTex = gl.getUniformLocation(program, "u_tex");
     const uRes = gl.getUniformLocation(program, "u_res");
+    const uTexRes = gl.getUniformLocation(program, "u_texRes");
     const uTime = gl.getUniformLocation(program, "u_time");
     const uBass = gl.getUniformLocation(program, "u_bass");
+    const uTexReady = gl.getUniformLocation(program, "u_texReady");
+
+    const tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.uniform1i(uTex, 0);
+
+    let texReady = false;
+    let texW = 1280;
+    let texH = 720;
+    let destroyed = false;
 
     const onResize = () => {
-      const { width, height } = resizeScaledCanvas(canvas, 0.65);
+      const { width, height } = resizeScaledCanvas(canvas, 0.72);
       gl.viewport(0, 0, width, height);
     };
     onResize();
@@ -240,18 +345,11 @@ export function SakuraTwilightSky() {
 
     let rafId = 0;
     let lastRender = 0;
-    let simTime = 14.0;
+    let simTime = 14.2;
     let smoothBass = 0;
 
-    const renderFrame = (now: number) => {
-      if (visualMode === "full" && isWindowFocused) {
-        rafId = window.requestAnimationFrame(renderFrame);
-        if (now - lastRender < 32) return; // ~30fps cap for silky motion at low GPU
-        const dt = lastRender === 0 ? 0.032 : Math.min(0.08, (now - lastRender) / 1000);
-        lastRender = now;
-        simTime += dt;
-      }
-
+    const drawOnce = () => {
+      if (destroyed) return;
       const playerState = usePlayerStore.getState();
       const targetBass =
         audioReactive && visualMode === "full" && isWindowFocused && playerState.snapshot.isPlaying
@@ -259,174 +357,82 @@ export function SakuraTwilightSky() {
           : 0;
       smoothBass += (targetBass - smoothBass) * 0.08;
 
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.uniform2f(uRes, canvas.width, canvas.height);
+      gl.uniform2f(uTexRes, texW, texH);
       gl.uniform1f(uTime, simTime);
       gl.uniform1f(uBass, smoothBass);
+      gl.uniform1f(uTexReady, texReady ? 1.0 : 0.0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
 
+    const renderFrame = (now: number) => {
+      if (destroyed) return;
+      if (visualMode === "full" && isWindowFocused) {
+        rafId = window.requestAnimationFrame(renderFrame);
+        if (now - lastRender < 32) return; // ~30fps cap for smooth sliding raindrops at low GPU
+        const dt = lastRender === 0 ? 0.032 : Math.min(0.08, (now - lastRender) / 1000);
+        lastRender = now;
+        simTime += dt;
+      }
+      drawOnce();
+    };
+
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      if (destroyed) return;
+      texW = img.naturalWidth || 1280;
+      texH = img.naturalHeight || 720;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      texReady = true;
+      drawOnce();
+    };
+    img.src = tokyoRainNightUrl;
+
     rafId = window.requestAnimationFrame(renderFrame);
     return () => {
+      destroyed = true;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
+      if (tex) gl.deleteTexture(tex);
       cleanup();
     };
   }, [visualMode, isWindowFocused, audioReactive]);
 
-  // Canvas2D Overlay: Zenith Twilight Stars + Sparse 3D-Tumbling Sakura Petals + Golden Motes
-  useEffect(() => {
-    if (visualMode === "lite") return;
-    const canvas = fxCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let w = window.innerWidth;
-    let h = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-
-    const resize = () => {
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
-    const stars: DuskStar[] = Array.from({ length: 48 }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h * 0.44,
-      r: 0.65 + Math.random() * 1.15,
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.012 + Math.random() * 0.025,
-      alpha: 0.25 + Math.random() * 0.55,
-    }));
-
-    const petals: SakuraPetal[] = Array.from({ length: 28 }, () => {
-      const [tint, edgeTint] = PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)];
-      return {
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: -0.35 - Math.random() * 0.55,
-        vy: 0.35 + Math.random() * 0.55,
-        size: 4.5 + Math.random() * 5.5,
-        rot: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.018,
-        tumblePhase: Math.random() * Math.PI * 2,
-        tumbleSpeed: 0.018 + Math.random() * 0.024,
-        swayPhase: Math.random() * Math.PI * 2,
-        alpha: 0.32 + Math.random() * 0.46,
-        tint,
-        edgeTint,
-      };
-    });
-
-    const motes: TwilightMote[] = Array.from({ length: 18 }, () => ({
-      x: Math.random() * w,
-      y: h * (0.45 + Math.random() * 0.55),
-      r: 1.5 + Math.random() * 3.4,
-      vy: -0.14 - Math.random() * 0.22,
-      phase: Math.random() * Math.PI * 2,
-      alpha: 0.14 + Math.random() * 0.28,
-      color: Math.random() > 0.45 ? "#fde68a" : "#fda4af",
-    }));
-
-    let rafId = 0;
-    let tick = 0;
-    let lastTs = 0;
-
-    const draw = (ts: number) => {
-      if (visualMode === "full" && isWindowFocused) {
-        rafId = window.requestAnimationFrame(draw);
-        if (ts - lastTs < 32) return;
-        lastTs = ts;
-      }
-
-      tick += 1;
-      ctx.clearRect(0, 0, w, h);
-
-      // Upper indigo dusk stars
-      for (const s of stars) {
-        const twinkle =
-          visualMode === "full" ? 0.55 + 0.45 * Math.sin(tick * s.speed + s.phase) : 0.85;
-        ctx.globalAlpha = s.alpha * twinkle;
-        ctx.fillStyle = "#fff5f7";
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Warm golden bokeh motes near horizon
-      for (const m of motes) {
-        if (visualMode === "full") {
-          m.y += m.vy;
-          m.x += Math.sin(tick * 0.015 + m.phase) * 0.22;
-          if (m.y < h * 0.22) {
-            m.y = h + 12;
-            m.x = Math.random() * w;
-          }
-        }
-        const pulse = 0.55 + 0.45 * Math.sin(tick * 0.025 + m.phase);
-        const grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 3.2);
-        grad.addColorStop(0, m.color);
-        grad.addColorStop(1, "rgba(255, 200, 160, 0)");
-        ctx.globalAlpha = m.alpha * pulse;
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.r * 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Sparse tumbling sakura petals
-      for (const p of petals) {
-        if (visualMode === "full") {
-          p.x += p.vx + Math.sin(tick * 0.018 + p.swayPhase) * 0.45;
-          p.y += p.vy;
-          p.rot += p.vRot;
-          p.tumblePhase += p.tumbleSpeed;
-
-          if (p.y > h + 20 || p.x < -24) {
-            p.x = Math.random() * (w * 1.25);
-            p.y = -18 - Math.random() * 40;
-          }
-        }
-        drawSakuraPetal(ctx, p);
-      }
-
-      ctx.globalAlpha = 1;
-    };
-
-    rafId = window.requestAnimationFrame(draw);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
-    };
-  }, [visualMode, isWindowFocused]);
-
   if (visualMode === "lite") {
     return (
-      <div
-        className="pointer-events-none fixed inset-0 z-0"
-        style={{
-          backgroundImage:
-            "linear-gradient(180deg, #160e2c 0%, #3d1844 45%, #7e2a4a 78%, #2a1222 100%)",
-        }}
-      />
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#080b16]">
+        <img
+          src={tokyoRainNightUrl}
+          alt=""
+          className="h-full w-full scale-105 object-cover blur-[6px] brightness-[0.68] saturate-[1.08]"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(6, 9, 20, 0.34) 0%, rgba(8, 11, 22, 0.28) 54%, rgba(6, 8, 18, 0.56) 100%)",
+          }}
+        />
+      </div>
     );
   }
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#140c24]">
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#080b16]">
       <canvas ref={glCanvasRef} className="absolute inset-0 h-full w-full object-cover" />
-      <canvas ref={fxCanvasRef} className="absolute inset-0 h-full w-full" />
-      {/* Gentle warm-plum readability scrim (keeps sunset vivid while lower cards stay crisp) */}
+      {/* Subtle dark contrast veil so foreground UI cards & text remain effortlessly legible */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(180deg, rgba(16, 8, 26, 0.22) 0%, rgba(22, 10, 26, 0.34) 54%, rgba(16, 7, 20, 0.62) 100%)",
+            "linear-gradient(180deg, rgba(6, 9, 20, 0.20) 0%, rgba(6, 9, 20, 0.18) 55%, rgba(5, 7, 16, 0.42) 100%)",
         }}
       />
     </div>

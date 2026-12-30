@@ -84,7 +84,31 @@ let pendingCrossfade: number | null = null;
 let crossfadeTimer: ReturnType<typeof setTimeout> | null = null;
 let lastCrossfadeSentAt = 0;
 
-const SLIDER_IPC_THROTTLE_MS = 25;
+const SLIDER_IPC_THROTTLE_MS = 16;
+
+export function sendVolumeIpcThrottled(volume: number) {
+  const clamped = Math.min(1, Math.max(0, Number.isFinite(volume) ? volume : 0.8));
+  if (!isTauriEnv()) return;
+
+  const elapsed = Date.now() - lastVolumeSentAt;
+  if (elapsed >= SLIDER_IPC_THROTTLE_MS) {
+    if (volumeTimer !== null) {
+      clearTimeout(volumeTimer);
+      volumeTimer = null;
+    }
+    flushVolumeIpc(clamped);
+  } else {
+    pendingVolume = clamped;
+    if (volumeTimer === null) {
+      volumeTimer = setTimeout(() => {
+        volumeTimer = null;
+        if (pendingVolume !== null) {
+          flushVolumeIpc(pendingVolume);
+        }
+      }, SLIDER_IPC_THROTTLE_MS - elapsed);
+    }
+  }
+}
 
 function flushVolumeIpc(value: number) {
   lastVolumeSentAt = Date.now();
@@ -163,7 +187,12 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         }));
       });
       const unlistenEnergy = await listen<AudioEnergy>("player://energy", (e) => {
-        set({ energy: e.payload });
+        // WebGL2 backdrops sample `usePlayerStore.getState().energy` directly inside rAF;
+        // mutating in-place avoids 20-30Hz React subscriber storms across the UI tree.
+        const cur = get().energy;
+        cur.bass = e.payload.bass;
+        cur.rms = e.payload.rms;
+        cur.peak = e.payload.peak;
       });
       const unlistenError = await listen<string>("player://error", (e) => {
         useToastStore.getState().showToast(e.payload, "error", 3800);
@@ -334,27 +363,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       set((s) => ({
         snapshot: { ...s.snapshot, volume: clamped },
       }));
-
-      if (!isTauriEnv()) return;
-
-      const elapsed = Date.now() - lastVolumeSentAt;
-      if (elapsed >= SLIDER_IPC_THROTTLE_MS) {
-        if (volumeTimer !== null) {
-          clearTimeout(volumeTimer);
-          volumeTimer = null;
-        }
-        flushVolumeIpc(clamped);
-      } else {
-        pendingVolume = clamped;
-        if (volumeTimer === null) {
-          volumeTimer = setTimeout(() => {
-            volumeTimer = null;
-            if (pendingVolume !== null) {
-              flushVolumeIpc(pendingVolume);
-            }
-          }, SLIDER_IPC_THROTTLE_MS - elapsed);
-        }
-      }
+      sendVolumeIpcThrottled(clamped);
     },
 
     setCrossfade: async (seconds) => {

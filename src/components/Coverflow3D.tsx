@@ -44,32 +44,44 @@ export function Coverflow3D({
   });
   const setActiveAurora = useAppStore((s) => s.setActiveAurora);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const itemsRef = useRef(items);
   const itemsLenRef = useRef(items.length);
   const lastWheelAtRef = useRef(0);
 
+  itemsRef.current = items;
   itemsLenRef.current = items.length;
 
   // Automatically follow external active item switches (e.g. next/prev/auto-advance/Listen Together)
   useEffect(() => {
     if (!activeItemId) return;
-    const found = items.findIndex((it) => it.id === activeItemId);
+    const found = itemsRef.current.findIndex((it) => it.id === activeItemId);
     if (found >= 0) {
       setActiveIndex(found);
     }
-    // Intentionally sync when activeItemId or list membership changes
-  }, [activeItemId, items.length]);
+  }, [activeItemId]);
 
   const safeIndex = items.length === 0 ? 0 : Math.min(Math.max(0, activeIndex), items.length - 1);
   const active = items[safeIndex];
   const activeId = active?.id;
+  const activePalettePrimary = active?.palette.primary;
+  const activePaletteSecondary = active?.palette.secondary;
+  const activePaletteAccent = active?.palette.accent;
 
   useEffect(() => {
-    if (active) {
-      setActiveAurora(active.palette);
+    if (activeId && activePalettePrimary && activePaletteSecondary && activePaletteAccent) {
+      setActiveAurora({
+        primary: activePalettePrimary,
+        secondary: activePaletteSecondary,
+        accent: activePaletteAccent,
+      });
     }
-    // Only update when the centered item's ID actually changes (prevents re-render loops)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeId]);
+  }, [
+    activeId,
+    activePalettePrimary,
+    activePaletteSecondary,
+    activePaletteAccent,
+    setActiveAurora,
+  ]);
 
   // Native non-passive wheel listener: completely traps page scrolling while hovering Coverflow
   useEffect(() => {
@@ -139,9 +151,10 @@ export function Coverflow3D({
                   setActiveIndex(idx);
                 }
               }}
-              className="group absolute cursor-pointer transition-all duration-500 ease-out"
+              className="group absolute cursor-pointer transition-all duration-400"
               style={{
                 transform: `perspective(1100px) translateX(${translateX}px) rotateY(${rotateY}deg) scale(${scale})`,
+                transitionTimingFunction: "var(--ease-spring)",
                 zIndex: 20 - abs,
                 opacity,
               }}
@@ -168,14 +181,16 @@ export function Coverflow3D({
 
                 {offset === 0 && (
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onPlayItem(item);
                     }}
                     title="立即播放"
-                    className="absolute inset-0 m-auto flex h-13 w-13 cursor-pointer items-center justify-center rounded-full bg-white/25 text-white opacity-0 backdrop-blur-md transition-all duration-200 group-hover:opacity-100 hover:scale-110 hover:bg-white hover:text-slate-950"
+                    aria-label={`播放 ${item.title}`}
+                    className="absolute right-3 bottom-3 flex h-11 w-11 translate-y-1 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 opacity-0 shadow-xl transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 active:scale-95"
                   >
-                    <Play className="ml-0.5 h-5 w-5 fill-current" />
+                    <Play className="ml-0.5 h-4 w-4 fill-current" />
                   </button>
                 )}
               </div>

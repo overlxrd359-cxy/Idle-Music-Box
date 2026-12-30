@@ -55,17 +55,18 @@ export function TrackContextMenu() {
 
     return (
       <div
-        className="glass-panel fixed z-50 w-52 rounded-2xl p-1.5 text-xs text-white/90 shadow-2xl"
+        className="glass-panel surface-enter fixed z-50 w-52 rounded-xl p-1.5 text-xs text-white/90 shadow-2xl"
         style={{ left, top }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="border-b border-white/8 px-3 py-2">
+        <div className="border-b border-white/8 px-2.5 py-2">
           <p className="truncate font-semibold text-white">{track.title}</p>
           <p className="truncate text-[11px] text-white/45">{track.artist}</p>
         </div>
 
         <div className="mt-1 space-y-0.5">
           <button
+            type="button"
             onClick={() => {
               if (queue && index !== undefined) {
                 playQqTracks(queue, index);
@@ -74,21 +75,22 @@ export function TrackContextMenu() {
               }
               openContextMenu(null);
             }}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-white/10"
           >
-            <Play className="h-3.5 w-3.5 text-emerald-300" />
+            <Play className="theme-accent-text h-3.5 w-3.5" />
             立即播放
           </button>
 
           <button
+            type="button"
             onClick={() => {
               playNextQq(track);
               showToast(`已将《${track.title}》设为下一首播放`, "success");
               openContextMenu(null);
             }}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-white/10"
           >
-            <ListStart className="h-3.5 w-3.5 text-sky-300" />
+            <ListStart className="h-3.5 w-3.5 text-white/70" />
             下一首播放
           </button>
 
@@ -189,17 +191,18 @@ export function TrackContextMenu() {
 
   return (
     <div
-      className="glass-panel fixed z-50 w-52 rounded-2xl p-1.5 text-xs text-white/90 shadow-2xl"
+      className="glass-panel surface-enter fixed z-50 w-52 rounded-xl p-1.5 text-xs text-white/90 shadow-2xl"
       style={{ left, top }}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="border-b border-white/8 px-3 py-2">
+      <div className="border-b border-white/8 px-2.5 py-2">
         <p className="truncate font-semibold text-white">{track.title}</p>
         <p className="truncate text-[11px] text-white/45">{track.artist}</p>
       </div>
 
       <div className="mt-1 space-y-0.5">
         <button
+          type="button"
           onClick={() => {
             if (queue && index !== undefined) {
               playNeteaseTracks(queue, index, sourceId ?? null);
@@ -208,21 +211,22 @@ export function TrackContextMenu() {
             }
             openContextMenu(null);
           }}
-          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-white/10"
         >
-          <Play className="h-3.5 w-3.5 text-teal-300" />
+          <Play className="theme-accent-text h-3.5 w-3.5" />
           立即播放
         </button>
 
         <button
+          type="button"
           onClick={() => {
             playNextNetease(track, sourceId ?? null);
             showToast(`已将《${track.title}》设为下一首播放`, "success");
             openContextMenu(null);
           }}
-          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-white/10"
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-white/10"
         >
-          <ListStart className="h-3.5 w-3.5 text-sky-300" />
+          <ListStart className="h-3.5 w-3.5 text-white/70" />
           下一首播放
         </button>
 

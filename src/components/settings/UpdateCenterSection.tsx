@@ -1,4 +1,5 @@
-import { ArrowUpCircle, RefreshCw, Sparkles } from "lucide-react";
+import { RefreshCw, Sparkles } from "lucide-react";
+import { NordicSwitch } from "@/components/ui/NordicSwitch";
 import type { UpdateCheckResultDto } from "@/lib/tauri";
 
 interface UpdateCenterSectionProps {
@@ -6,6 +7,9 @@ interface UpdateCenterSectionProps {
   updateResult: UpdateCheckResultDto | null;
   checkingUpdates: boolean;
   autoCheckUpdates: boolean;
+  stealthCount: number;
+  scrobbleCount: number;
+  scrobbleMins: number;
   onOpenWhatsNew: () => void;
   onOpenDownloadPage: () => void;
   onCheckUpdates: () => void;
@@ -17,46 +21,46 @@ export function UpdateCenterSection({
   updateResult,
   checkingUpdates,
   autoCheckUpdates,
+  stealthCount,
+  scrobbleCount,
+  scrobbleMins,
   onOpenWhatsNew,
   onOpenDownloadPage,
   onCheckUpdates,
   onToggleAutoCheck,
 }: UpdateCenterSectionProps) {
   return (
-    <section className="space-y-2.5">
-      <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-teal-300 uppercase">
-        <ArrowUpCircle className="h-4 w-4" />
-        版本与软件更新
-      </div>
-
-      <div className="flex items-center justify-between gap-2 rounded-2xl bg-white/5 px-4 py-3">
+    <div className="divide-y divide-white/[0.06]">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
         <div>
-          <p className="font-semibold text-white">
-            当前版本 <span className="font-mono text-teal-300">v{appVersion}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-bold text-white">Idle Music Box</span>
+            <span className="theme-accent-subtle rounded px-1.5 py-0.5 font-mono text-[11px] font-bold">
+              v{appVersion}
+            </span>
             {updateResult?.hasUpdate && (
-              <span className="ml-2 rounded-md bg-teal-400/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-teal-200">
-                发现 v{updateResult.latestVersion}
+              <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                新版本 v{updateResult.latestVersion}
               </span>
             )}
-          </p>
-          <p className="text-xs text-white/50">
-            仅查询公开版本号，更新跳转浏览器下载覆盖安装，不丢登录与设置
-          </p>
+          </div>
+          <p className="mt-1 text-[11px] text-white/45">覆盖安装自动保留登录态与配置</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onOpenWhatsNew}
-            className="flex cursor-pointer items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-teal-200 transition hover:bg-white/18"
+            className="flex cursor-pointer items-center gap-1 rounded-lg bg-white/8 px-2.5 py-1.5 text-xs font-semibold text-white/85 transition hover:bg-white/15"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="theme-accent-text h-3.5 w-3.5" />
             更新亮点
           </button>
           {updateResult?.hasUpdate && (
             <button
               type="button"
               onClick={onOpenDownloadPage}
-              className="cursor-pointer rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:brightness-95"
+              className="cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:opacity-90"
             >
               去下载
             </button>
@@ -65,28 +69,49 @@ export function UpdateCenterSection({
             type="button"
             disabled={checkingUpdates}
             onClick={onCheckUpdates}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90 transition hover:bg-white/18 disabled:opacity-50"
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/85 transition hover:bg-white/15 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdates ? "animate-spin" : ""}`} />
-            {checkingUpdates ? "检查中..." : "检查更新"}
+            {checkingUpdates ? "检查中" : "检查更新"}
           </button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
+      <div className="flex items-center justify-between gap-4 py-4">
         <div>
-          <p className="font-semibold text-white">启动时自动提醒新版本（默认关闭）</p>
-          <p className="text-xs text-white/50">
-            开启后启动时每 24 小时最多检查 1 次 GitHub 公开版本；关闭即零静默联网
-          </p>
+          <p className="text-xs font-semibold text-white">启动时检查更新</p>
+          <p className="mt-0.5 text-[11px] text-white/45">关闭即零自动联网</p>
         </div>
-        <input
-          type="checkbox"
+        <NordicSwitch
           checked={autoCheckUpdates}
-          onChange={(e) => onToggleAutoCheck(e.target.checked)}
-          className="h-4 w-4 cursor-pointer accent-teal-400"
+          onChange={onToggleAutoCheck}
+          ariaLabel="启动时检查更新"
         />
       </div>
-    </section>
+
+      <div className="grid grid-cols-3 gap-4 pt-4">
+        <div>
+          <p className="text-[11px] text-white/45">本次潜行</p>
+          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-white">
+            {stealthCount}
+            <span className="ml-1 font-sans text-[11px] font-normal text-white/45">次</span>
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] text-white/45">已同步打卡</p>
+          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-white">
+            {scrobbleCount}
+            <span className="ml-1 font-sans text-[11px] font-normal text-white/45">首</span>
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] text-white/45">同步时长</p>
+          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-white">
+            {scrobbleMins}
+            <span className="ml-1 font-sans text-[11px] font-normal text-white/45">分钟</span>
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }

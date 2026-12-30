@@ -19,7 +19,7 @@
 | **视觉主题 / 本地壁纸 DIY / 极光渲染 / 多样式播放器** | [项目契约](project-contract.md)（红线 A、B） | `src-tauri/src/wallpaper/mod.rs`、`src/components/visuals/*`、`src/lib/colorPalette.ts`、`src/components/{PlayerBar,LyricsStageModal,VinylTurntable,CommandPaletteModal}.tsx`、`src/stores/useAppStore.ts` | Rust `wallpaper` 单测 + `colorPalette.test.ts` + `pnpm check:frontend` + 失焦 0fps / 壁纸去 EXIF 验证 |
 | **节日装扮 / 圣诞彩灯 / 「小uu」桌宠** | [项目契约](project-contract.md)（红线 A） | `src/components/christmas/*`、`src/lib/{holiday,petPosition}.ts`、`src/index.css`（`.xmas-*` 动画与 `.xmas-paused` 冻结）、`website/public/christmas.js` | `pnpm exec vitest run src/lib/petPosition.test.ts` + `pnpm check:frontend` + 失焦 / `lite` / 减弱动态下动画冻结验证 |
 | **自动更新检查 / What's New 弹窗** | [工作流](workflow.md)（第 1 节） | `src-tauri/src/updater/mod.rs`、`src/data/releaseHighlights.ts`、`src/components/{UpdateModal,WhatsNewModal}.tsx`、`src/stores/useUpdateStore.ts` | Rust `updater` 单测 + `src/data/releaseHighlights.test.ts` + `pnpm check:release` |
-| **前端页面 / 组件 / 弹窗 / 错误提示** | [项目契约](project-contract.md)（第 3 节） | `src/views/*`、`src/components/*`、`src/lib/{tauri,errors,format}.ts`、`src/stores/useToastStore.ts` | `pnpm check:frontend`（Biome + `tsc` + Vitest + Vite build） |
+| **前端页面 / 组件 / 弹窗 / 错误提示** | [项目契约](project-contract.md)（第 3 节）+ [UI 设计护栏](ui-guidelines.md) | `src/views/*`、`src/components/*`、`src/components/ui/*`、`src/lib/{tauri,errors,format,uiHelpers}.ts`、`src/stores/useToastStore.ts` | `pnpm check:frontend`（Biome + `tsc` + Vitest + Vite build） |
 | **CI / Release / 发版元数据与官网** | [工作流](workflow.md)（第 4 节） | `.github/workflows/{ci,release}.yml`、`scripts/check-release.mjs`、`website/public/index.html`、`README*.md`、`CHANGELOG.md` | `pnpm check:all` + `git diff --check` |
 
 ---

@@ -8,7 +8,6 @@ export interface LikedSongsHeroCardProps {
   provider: "netease" | "qq";
   connected: boolean;
   subtitle: string;
-  eyebrow: string;
   fallbackLines: [string, string, string];
   fallbackCoverUrl?: string;
   fallbackCoverPool?: LikedCardTrack[];
@@ -50,7 +49,6 @@ export function LikedSongsHeroCard({
   provider,
   connected,
   subtitle,
-  eyebrow,
   fallbackLines,
   fallbackCoverUrl,
   fallbackCoverPool = [],
@@ -160,7 +158,6 @@ export function LikedSongsHeroCard({
   };
 
   const isQq = provider === "qq";
-  const eyebrowClass = isQq ? "text-emerald-300/90" : "text-teal-300/90";
   const subtitleClass = isQq ? "text-emerald-200/75" : "text-white/60";
   const fallbackGrad = FALLBACK_GRADIENTS[provider];
 
@@ -214,30 +211,21 @@ export function LikedSongsHeroCard({
         className="pointer-events-none absolute -top-5 -right-5 h-32 w-32 fill-white/[0.045] text-transparent"
       />
 
-      {/* Top Row: Eyebrow + Lyrics (Left) & Fanned Mini Cover Stack (Right) */}
+      {/* Top Row: Lyrics (Left) & Fanned Mini Cover Stack (Right) */}
       <div className="relative z-10 flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.2em] uppercase ${eyebrowClass}`}
+          {connected && candidates.length > 1 && (
+            <button
+              type="button"
+              onClick={handleCycleLyric}
+              title="换一句红心歌词"
+              aria-label="换一句红心歌词"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/75 transition hover:bg-white/20 hover:text-white"
             >
-              <Heart className="h-3 w-3 fill-current" />
-              {eyebrow}
-            </span>
-
-            {connected && candidates.length > 1 && (
-              <button
-                type="button"
-                onClick={handleCycleLyric}
-                title="换一首红心歌词"
-                aria-label="换一首红心歌词"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/75 transition hover:bg-white/20 hover:text-white"
-              >
-                <RefreshCw className="h-2.5 w-2.5" />
-                换一句
-              </button>
-            )}
-          </div>
+              <RefreshCw className="h-2.5 w-2.5" />
+              换一句
+            </button>
+          )}
 
           <div
             className={`space-y-1 text-[13px] leading-relaxed text-white/85 transition-all duration-200 ${

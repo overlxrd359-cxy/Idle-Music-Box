@@ -63,17 +63,8 @@ function QqAlbumsView() {
     <div className="mx-auto max-w-[1200px] space-y-8 pb-14">
       <div className="flex items-baseline justify-between">
         <div>
-          <div className="flex items-center gap-3">
-            <h2 className="text-[32px] font-extrabold tracking-tight text-white">收藏的专辑</h2>
-            <span className="rounded-full bg-emerald-500/18 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
-              QQ 音乐
-            </span>
-          </div>
-          {qqUser && (
-            <p className="mt-1 text-xs font-medium text-white/45">
-              共收藏 {qqAlbums.length} 张专辑
-            </p>
-          )}
+          <h2 className="text-[28px] font-extrabold tracking-tight text-white">收藏的专辑</h2>
+          {qqUser && <p className="mt-1 text-xs font-medium text-white/45">{qqAlbums.length} 张</p>}
         </div>
 
         {qqAlbums.length > 0 && (
@@ -92,8 +83,8 @@ function QqAlbumsView() {
               </>
             ) : (
               <>
-                <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
-                3D Coverflow
+                <Sparkles className="theme-accent-text h-3.5 w-3.5" />
+                3D 封面流
               </>
             )}
           </button>
@@ -159,9 +150,9 @@ function QqAlbumsView() {
                     e.stopPropagation();
                     void playQqAlbum(al.albumMid);
                   }}
-                  className="absolute inset-0 m-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-emerald-400/35 text-white opacity-0 backdrop-blur-md transition group-hover:opacity-100 hover:scale-110 hover:bg-emerald-400 hover:text-slate-950"
+                  className="absolute right-2.5 bottom-2.5 flex h-10 w-10 translate-y-1 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 opacity-0 shadow-lg transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105"
                 >
-                  <Play className="ml-0.5 h-5 w-5 fill-current" />
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
                 </button>
               </div>
               <p className="mt-3 truncate text-sm font-semibold text-white/95">{al.name}</p>
@@ -212,11 +203,9 @@ function NeteaseAlbumsView() {
     <div className="mx-auto max-w-[1200px] space-y-8 pb-14">
       <div className="flex items-baseline justify-between">
         <div>
-          <h2 className="text-[32px] font-extrabold tracking-tight text-white">收藏的专辑</h2>
+          <h2 className="text-[28px] font-extrabold tracking-tight text-white">收藏的专辑</h2>
           {user && (
-            <p className="mt-1 text-xs font-medium text-white/45">
-              共收藏 {subscribedAlbums.length} 张专辑
-            </p>
+            <p className="mt-1 text-xs font-medium text-white/45">{subscribedAlbums.length} 张</p>
           )}
         </div>
 
@@ -236,8 +225,8 @@ function NeteaseAlbumsView() {
               </>
             ) : (
               <>
-                <Sparkles className="h-3.5 w-3.5 text-teal-300" />
-                3D Coverflow
+                <Sparkles className="theme-accent-text h-3.5 w-3.5" />
+                3D 封面流
               </>
             )}
           </button>
@@ -297,13 +286,14 @@ function NeteaseAlbumsView() {
                   className="h-full w-full"
                 />
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     void playAlbum(al.id);
                   }}
-                  className="absolute inset-0 m-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white/25 text-white opacity-0 backdrop-blur-md transition group-hover:opacity-100 hover:scale-110 hover:bg-white hover:text-slate-950"
+                  className="absolute right-2.5 bottom-2.5 flex h-10 w-10 translate-y-1 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 opacity-0 shadow-lg transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105"
                 >
-                  <Play className="ml-0.5 h-5 w-5 fill-current" />
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
                 </button>
               </div>
               <p className="mt-3 truncate text-sm font-semibold text-white/95">{al.name}</p>

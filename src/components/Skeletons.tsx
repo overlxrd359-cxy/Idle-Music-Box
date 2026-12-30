@@ -2,12 +2,28 @@
  * Lightweight optical-glass shimmer skeletons for async detail & search loading states.
  * Automatically pauses shimmer under `.visual-lite`, window blur, and `prefers-reduced-motion`.
  */
+const SKELETON_SLOTS = [
+  "s01",
+  "s02",
+  "s03",
+  "s04",
+  "s05",
+  "s06",
+  "s07",
+  "s08",
+  "s09",
+  "s10",
+  "s11",
+  "s12",
+] as const;
+
 export function TrackRowsSkeleton({ rows = 8 }: { rows?: number }) {
+  const keys = SKELETON_SLOTS.slice(0, Math.min(rows, SKELETON_SLOTS.length));
   return (
     <div role="status" className="space-y-2" aria-busy="true" aria-label="正在加载曲目列表">
-      {Array.from({ length: rows }, (_, i) => (
+      {keys.map((slotKey) => (
         <div
-          key={`row-sk-${i}`}
+          key={`row-${slotKey}`}
           className="flex items-center justify-between gap-4 rounded-xl bg-white/[0.03] px-3 py-2.5"
         >
           <div className="flex min-w-0 flex-1 items-center gap-3.5">
@@ -20,6 +36,26 @@ export function TrackRowsSkeleton({ rows = 8 }: { rows?: number }) {
           </div>
           <div className="skeleton-shimmer hidden h-3 w-32 rounded md:block" />
           <div className="skeleton-shimmer h-3 w-10 rounded" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function CardGridSkeleton({ count = 10 }: { count?: number }) {
+  const keys = SKELETON_SLOTS.slice(0, Math.min(count, SKELETON_SLOTS.length));
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="正在加载列表"
+      className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5"
+    >
+      {keys.map((slotKey) => (
+        <div key={`card-${slotKey}`} className="space-y-2.5">
+          <div className="skeleton-shimmer aspect-square w-full rounded-xl" />
+          <div className="skeleton-shimmer h-3.5 w-4/5 rounded" />
+          <div className="skeleton-shimmer h-2.5 w-1/2 rounded" />
         </div>
       ))}
     </div>

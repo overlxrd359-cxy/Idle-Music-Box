@@ -1,7 +1,10 @@
-import { Heart, ListEnd, ListPlus, Play, Search, SkipForward, Trophy, X } from "lucide-react";
+import { Heart, ListEnd, ListPlus, Play, Search, SkipForward, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
+import { DetailViewSkeleton } from "@/components/Skeletons";
+import { TrackIndexCell } from "@/components/ui/PlayingEqualizer";
+import { QualityBadge } from "@/components/ui/QualityBadge";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import { qqTrackToMusicTrack } from "@/lib/qqSession";
@@ -26,7 +29,7 @@ export function QqToplistDetailView({ topId, period }: { topId: number; period?:
 
   const qqLikedMids = useQqStore((s) => s.likedSongMids);
   const qqToggleLike = useQqStore((s) => s.toggleLikeQq);
-  const { currentTrack, playQqTracks, playNextQq, enqueueQq } = useUnifiedPlayback();
+  const { currentTrack, isPlaying, playQqTracks, playNextQq, enqueueQq } = useUnifiedPlayback();
 
   const [detail, setDetail] = useState<QqToplistDetailDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,7 +64,7 @@ export function QqToplistDetailView({ topId, period }: { topId: number; period?:
   }, [topId, period, showToast]);
 
   if (loading && !detail) {
-    return <div className="py-20 text-center text-sm text-white/50">正在加载 QQ 音乐巅峰榜...</div>;
+    return <DetailViewSkeleton />;
   }
 
   if (!detail) {
@@ -106,11 +109,7 @@ export function QqToplistDetailView({ topId, period }: { topId: number; period?:
 
         <div className="flex flex-1 flex-col justify-between">
           <div>
-            <p className="flex items-center gap-1.5 text-xs font-semibold tracking-widest text-emerald-300/90 uppercase">
-              <Trophy className="h-3.5 w-3.5" />
-              QQ MUSIC TOPLIST
-            </p>
-            <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white">
+            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
               {toplist.title}
             </h1>
             <p className="mt-2 text-xs font-medium text-white/50">
@@ -203,13 +202,12 @@ export function QqToplistDetailView({ topId, period }: { topId: number; period?:
               }`}
             >
               <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                <span
-                  className={`w-6 text-right font-mono text-xs font-bold ${
-                    rank <= 3 ? "text-emerald-300" : "text-white/35"
-                  }`}
-                >
-                  {rank}
-                </span>
+                <TrackIndexCell
+                  index={rank}
+                  active={active}
+                  isPlaying={isPlaying}
+                  highlightTop={rank <= 3}
+                />
                 <CoverArt
                   gradient={FALLBACK_GRAD}
                   coverUrl={tr.coverUrl}
@@ -222,14 +220,12 @@ export function QqToplistDetailView({ topId, period }: { topId: number; period?:
                   <div className="flex items-center gap-2">
                     <p
                       className={`truncate text-[15px] font-semibold ${
-                        active ? "text-emerald-300" : "text-white"
+                        active ? "theme-accent-text" : "text-white"
                       }`}
                     >
                       {tr.title}
                     </p>
-                    <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white/65">
-                      {tr.qualityTag}
-                    </span>
+                    <QualityBadge qualityTag={tr.qualityTag} />
                     {tr.payPlay === 1 && (
                       <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
                         VIP

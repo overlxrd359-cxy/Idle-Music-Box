@@ -495,4 +495,8 @@ export const wallpaperApi = {
   importWallpaper: (path: string) => invoke<WallpaperInfoDto>("import_custom_wallpaper", { path }),
   getWallpaper: () => invoke<WallpaperInfoDto>("get_custom_wallpaper"),
   clearWallpaper: () => invoke<void>("clear_custom_wallpaper"),
+  extractCoverPalette: (coverUrl: string) =>
+    invoke<{ primary: string; secondary: string; accent: string }>("extract_cover_palette", {
+      coverUrl,
+    }),
 };

@@ -14,6 +14,9 @@ import { CoverArt } from "@/components/CoverArt";
 import { Coverflow3D } from "@/components/Coverflow3D";
 import { LikedSongsHeroCard } from "@/components/LikedSongsHeroCard";
 import { SourceBadge } from "@/components/SourceBadge";
+import { PlayingEqualizer } from "@/components/ui/PlayingEqualizer";
+import { QualityBadge } from "@/components/ui/QualityBadge";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import { type LikedCardTrack, pickRandomStartIndex } from "@/lib/likedCard";
@@ -53,8 +56,15 @@ export function QqLibraryView() {
   const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
   const notifySessionHealthIfNeeded = useQqStore((s) => s.notifySessionHealthIfNeeded);
 
-  const { rustQueue, playRustIndex, playQqTracks, setPlayMode, pickLocalFiles, currentTrack } =
-    useUnifiedPlayback();
+  const {
+    rustQueue,
+    isPlaying,
+    playRustIndex,
+    playQqTracks,
+    setPlayMode,
+    pickLocalFiles,
+    currentTrack,
+  } = useUnifiedPlayback();
 
   const [tab, setTab] = useState<QqLibraryTab>("playlists");
   const [useCoverflow, setUseCoverflow] = useState(false);
@@ -160,30 +170,29 @@ export function QqLibraryView() {
               className="h-11 w-11 rounded-full object-cover ring-2 ring-emerald-400/35"
             />
           )}
-          <h2 className="text-[32px] font-extrabold tracking-tight text-white">
-            {qqUser ? `${qqUser.nickname} 的音乐库` : "QQ 音乐库"}
+          <h2 className="text-[28px] font-extrabold tracking-tight text-white">
+            {qqUser ? `${qqUser.nickname} 的音乐库` : "我的音乐库"}
           </h2>
-          <span className="rounded-full bg-emerald-500/18 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
-            QQ 音乐
-          </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {!qqSessionUsable && (
             <button
+              type="button"
               onClick={openQqLogin}
-              className="flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/30"
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:opacity-90"
             >
-              <LogIn className="h-4 w-4" />
-              {sessionHealth.status === "expired" ? "重新扫码续签" : "扫码登录 QQ 音乐"}
+              <LogIn className="h-3.5 w-3.5" />
+              {sessionHealth.status === "expired" ? "重新扫码" : "登录 QQ 音乐"}
             </button>
           )}
           <button
+            type="button"
             onClick={pickLocalFiles}
-            className="flex cursor-pointer items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/18"
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/16"
           >
-            <FolderPlus className="h-4 w-4 text-emerald-300" />
-            导入本地音频
+            <FolderPlus className="theme-accent-text h-3.5 w-3.5" />
+            导入本地
           </button>
         </div>
       </div>
@@ -209,11 +218,10 @@ export function QqLibraryView() {
         <LikedSongsHeroCard
           provider="qq"
           connected={Boolean(qqUser)}
-          eyebrow="QQ LIKED SONGS"
           subtitle={
             qqUser
-              ? `${likedPlaylist?.trackCount || qqLikedTracks.length} 首歌 · 已连接 QQ 音乐`
-              : "扫码登录 QQ 音乐后同步你的我喜欢收藏"
+              ? `${likedPlaylist?.trackCount || qqLikedTracks.length} 首歌`
+              : "扫码登录同步我喜欢"
           }
           fallbackLines={QQ_FALLBACK_LINES}
           fallbackCoverUrl={likedPlaylist?.coverUrl}
@@ -286,14 +294,22 @@ export function QqLibraryView() {
                       rounded="rounded-lg"
                       className="h-full w-full"
                     />
-                    <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/35 opacity-0 transition group-hover:opacity-100">
-                      <Play className="ml-0.5 h-4 w-4 fill-white text-white" />
+                    <div
+                      className={`absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 transition ${
+                        active ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                      }`}
+                    >
+                      {active ? (
+                        <PlayingEqualizer isPlaying={isPlaying} />
+                      ) : (
+                        <Play className="ml-0.5 h-4 w-4 fill-white text-white" />
+                      )}
                     </div>
                   </div>
                   <div className="min-w-0 flex-1">
                     <p
                       className={`truncate text-sm font-semibold ${
-                        active ? "text-emerald-300" : "text-white/95"
+                        active ? "theme-accent-text" : "text-white/95"
                       }`}
                     >
                       {track.title}
@@ -343,24 +359,17 @@ export function QqLibraryView() {
       {/* Tabs + Grid / Coverflow / Local Queue */}
       <section>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/8 pb-3">
-          <div className="flex items-center gap-2">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => setTab(t.key)}
-                className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-sm font-bold transition ${
-                  tab === t.key
-                    ? "bg-white/12 text-white"
-                    : "text-white/50 hover:bg-white/6 hover:text-white/85"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            size="sm"
+            ariaLabel="QQ 音乐库视图"
+            value={tab}
+            onChange={setTab}
+            options={tabs}
+          />
 
           {tab === "playlists" && qqPlaylists.length > 0 && (
             <button
+              type="button"
               onClick={() => setUseCoverflow((v) => !v)}
               className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 useCoverflow
@@ -375,8 +384,8 @@ export function QqLibraryView() {
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
-                  3D Coverflow
+                  <Sparkles className="theme-accent-text h-3.5 w-3.5" />
+                  3D 封面流
                 </>
               )}
             </button>
@@ -435,13 +444,16 @@ export function QqLibraryView() {
                           e.stopPropagation();
                           void playQqPlaylist(pl.id);
                         }}
-                        className="absolute right-2.5 bottom-2.5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-emerald-400 text-slate-950 opacity-0 shadow-lg transition group-hover:opacity-100 hover:scale-105"
+                        className="absolute right-2.5 bottom-2.5 flex h-10 w-10 translate-y-1 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 opacity-0 shadow-lg transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105"
                       >
                         <Play className="ml-0.5 h-4 w-4 fill-current" />
                       </button>
                     </div>
-                    <p className="mt-3 truncate text-sm font-semibold text-white/95">
-                      {pl.isLiked ? `♥ ${pl.title}` : pl.title}
+                    <p className="mt-3 flex items-center gap-1.5 truncate text-sm font-semibold text-white/95">
+                      {pl.isLiked && (
+                        <Heart className="h-3.5 w-3.5 shrink-0 fill-rose-400 text-rose-400" />
+                      )}
+                      <span className="truncate">{pl.title}</span>
                     </p>
                     <p className="mt-0.5 text-xs text-white/45">
                       {pl.trackCount > 0 ? `${pl.trackCount} 首 · ` : ""}
@@ -577,7 +589,7 @@ export function QqLibraryView() {
             <ul className="space-y-1">
               {rustQueue.map((item, idx) => (
                 <li
-                  key={`${item.id}-${idx}`}
+                  key={`${item.id}-${item.path || item.title}`}
                   onClick={() => void playRustIndex(idx)}
                   className="group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 transition hover:bg-white/8"
                 >
@@ -597,9 +609,7 @@ export function QqLibraryView() {
                       <p className="truncate text-xs text-white/45">{item.artist}</p>
                     </div>
                   </div>
-                  <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
-                    {item.qualityTag}
-                  </span>
+                  <QualityBadge qualityTag={item.qualityTag} isTrial={item.isTrial} />
                 </li>
               ))}
             </ul>

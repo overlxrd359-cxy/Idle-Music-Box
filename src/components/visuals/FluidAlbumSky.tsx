@@ -57,7 +57,7 @@ void main() {
   float aspect = u_res.x / max(u_res.y, 1.0);
   vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 1.65;
 
-  float t = u_time * (0.14 + u_bass * 0.07);
+  float t = u_time * 0.14;
 
   // Two-stage domain warping for flowing iridescent liquid silk folds
   vec2 q = vec2(
@@ -72,9 +72,9 @@ void main() {
 
   float f = fbm(p + 2.15 * r);
 
-  // Deep velvety obsidian-tinted shadow troughs mixed with vivid cover pigments
-  vec3 deepBase = mix(vec3(0.022, 0.028, 0.068), (u_c1 + u_c2 + u_c3) * 0.075, 0.55);
-  vec3 highlight = clamp(mix(u_c1, u_c2, 0.5) * 1.28 + vec3(0.10, 0.09, 0.14), 0.0, 1.0);
+  // Neutral obsidian troughs tinted purely by the active cover (no blue/violet color cast on white or green covers)
+  vec3 deepBase = mix(vec3(0.030, 0.034, 0.042), (u_c1 + u_c2 + u_c3) * 0.09, 0.55);
+  vec3 highlight = clamp(mix(u_c1, u_c2, 0.5) * 1.24 + vec3(0.09, 0.09, 0.09), 0.0, 1.0);
 
   vec3 col = mix(deepBase, u_c1 * 0.78, smoothstep(0.20, 0.74, f));
   col = mix(col, u_c2 * 0.82, smoothstep(0.28, 0.82, length(q)));
@@ -187,10 +187,10 @@ export function FluidAlbumSky() {
         if (now - lastRender < 32) return;
         const dt = lastRender === 0 ? 0.032 : Math.min(0.08, (now - lastRender) / 1000);
         lastRender = now;
-        simTime += dt;
-        lerp3(curC1, targetColorsRef.current.c1, Math.min(1, dt * 2.4));
-        lerp3(curC2, targetColorsRef.current.c2, Math.min(1, dt * 2.4));
-        lerp3(curC3, targetColorsRef.current.c3, Math.min(1, dt * 2.4));
+        simTime += dt * (1.0 + smoothBass * 0.5);
+        lerp3(curC1, targetColorsRef.current.c1, Math.min(1, dt * 3.6));
+        lerp3(curC2, targetColorsRef.current.c2, Math.min(1, dt * 3.6));
+        lerp3(curC3, targetColorsRef.current.c3, Math.min(1, dt * 3.6));
       } else {
         // In balanced static mode, snap directly to current cover colors
         lerp3(curC1, targetColorsRef.current.c1, 1);

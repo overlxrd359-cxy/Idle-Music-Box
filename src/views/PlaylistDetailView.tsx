@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { DetailViewSkeleton } from "@/components/Skeletons";
+import { TrackIndexCell } from "@/components/ui/PlayingEqualizer";
+import { QualityBadge } from "@/components/ui/QualityBadge";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import { qqTrackToMusicTrack } from "@/lib/qqSession";
@@ -50,7 +52,7 @@ export function PlaylistDetailView({
   const qqToggleFavPlaylist = useQqStore((s) => s.toggleFavQqPlaylist);
   const qqPlaylistFavPendingIds = useQqStore((s) => s.playlistFavPendingIds);
 
-  const { currentTrack, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
+  const { currentTrack, isPlaying, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
     useUnifiedPlayback();
 
   const [filter, setFilter] = useState("");
@@ -167,10 +169,7 @@ export function PlaylistDetailView({
 
           <div className="flex flex-1 flex-col justify-between">
             <div>
-              <p className="text-xs font-semibold tracking-widest text-emerald-300/90 uppercase">
-                QQ MUSIC PLAYLIST
-              </p>
-              <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white">
+              <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
                 {playlist.title}
               </h1>
               {playlist.subtitle && (
@@ -282,7 +281,7 @@ export function PlaylistDetailView({
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <span className="w-6 text-right font-mono text-xs text-white/35">{idx + 1}</span>
+                  <TrackIndexCell index={idx + 1} active={active} isPlaying={isPlaying} />
                   <CoverArt
                     gradient={FALLBACK_GRAD}
                     coverUrl={tr.coverUrl}
@@ -295,14 +294,12 @@ export function PlaylistDetailView({
                     <div className="flex items-center gap-2">
                       <p
                         className={`truncate text-[15px] font-semibold ${
-                          active ? "text-emerald-300" : "text-white"
+                          active ? "theme-accent-text" : "text-white"
                         }`}
                       >
                         {tr.title}
                       </p>
-                      <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white/65">
-                        {tr.qualityTag}
-                      </span>
+                      <QualityBadge qualityTag={tr.qualityTag} />
                       {tr.payPlay === 1 && (
                         <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
                           VIP
@@ -461,10 +458,7 @@ export function PlaylistDetailView({
 
           <div className="flex flex-1 flex-col justify-between">
             <div>
-              <p className="text-xs font-semibold tracking-widest text-teal-300/90 uppercase">
-                NETEASE PLAYLIST
-              </p>
-              <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white">
+              <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
                 {playlist.title}
               </h1>
               {playlist.subtitle && (
@@ -545,7 +539,7 @@ export function PlaylistDetailView({
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <span className="w-6 text-right font-mono text-xs text-white/35">{idx + 1}</span>
+                  <TrackIndexCell index={idx + 1} active={active} isPlaying={isPlaying} />
                   <CoverArt
                     gradient={FALLBACK_GRAD}
                     coverUrl={tr.coverUrl}
@@ -558,14 +552,12 @@ export function PlaylistDetailView({
                     <div className="flex items-center gap-2">
                       <p
                         className={`truncate text-[15px] font-semibold ${
-                          active ? "text-teal-300" : "text-white"
+                          active ? "theme-accent-text" : "text-white"
                         }`}
                       >
                         {tr.title}
                       </p>
-                      <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white/65">
-                        {tr.qualityTag}
-                      </span>
+                      <QualityBadge qualityTag={tr.qualityTag} />
                       {tr.fee === 1 && (
                         <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
                           VIP

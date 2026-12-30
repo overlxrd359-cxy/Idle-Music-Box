@@ -1,5 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Ghost,
   Headphones,
@@ -13,6 +15,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TopbarFairyLights } from "@/components/christmas/TopbarFairyLights";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import { isHolidayDecorActive, toggleHolidayDecorMode } from "@/lib/holiday";
@@ -29,14 +32,11 @@ function detectIsMac(): boolean {
   return /Mac|iPod|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 }
 
-/** Original minimalist frameless crown + winged "V" badge shown only for NetEase VIP users. */
+/** Minimalist frameless crown + winged "V" badge shown only for NetEase VIP users. */
 function VipBadge() {
   return (
-    <span
-      title="网易云黑胶 VIP"
-      className="inline-flex shrink-0 items-center justify-center drop-shadow-[0_0_6px_rgba(245,192,107,0.35)]"
-    >
-      <svg viewBox="0 0 22 20" className="h-[15px] w-auto" fill="none" aria-label="VIP">
+    <span title="网易云黑胶 VIP" className="inline-flex shrink-0 items-center justify-center">
+      <svg viewBox="0 0 22 20" className="h-[14px] w-auto" fill="none" aria-label="VIP">
         <defs>
           <linearGradient
             id="vipCrownGold"
@@ -61,9 +61,20 @@ function VipBadge() {
   );
 }
 
+const NAV_ITEMS = [
+  { key: "home" as const, label: "首页" },
+  { key: "explore" as const, label: "发现" },
+  { key: "albums" as const, label: "专辑" },
+  { key: "library" as const, label: "音乐库" },
+];
+
 export function Navbar() {
   const route = useAppStore((s) => s.currentRoute());
   const navigate = useAppStore((s) => s.navigate);
+  const goBack = useAppStore((s) => s.goBack);
+  const goForward = useAppStore((s) => s.goForward);
+  const canGoBack = useAppStore((s) => s.canGoBack());
+  const canGoForward = useAppStore((s) => s.canGoForward());
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const activeProvider = useAppStore((s) => s.activeProvider);
@@ -89,11 +100,27 @@ export function Navbar() {
   const [isMaximized, setIsMaximized] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  // Quick `/` shortcut focuses the topbar search input cleanly when not typing in another field
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
+        return;
+      }
+      e.preventDefault();
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const inTauri = isTauriEnv();
   const isMac = detectIsMac();
   const showWinControls = inTauri && !isMac;
 
-  // Track maximized state on Windows/Linux frameless window
   useEffect(() => {
     if (!showWinControls) return;
     const win = getCurrentWindow();
@@ -114,13 +141,6 @@ export function Navbar() {
     };
   }, [showWinControls]);
 
-  const navItems = [
-    { key: "home" as const, label: "首页" },
-    { key: "explore" as const, label: "发现" },
-    { key: "albums" as const, label: "专辑" },
-    { key: "library" as const, label: "音乐库" },
-  ];
-
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchValue.trim();
@@ -138,13 +158,7 @@ export function Navbar() {
   const handleToggleHolidayDecor = () => {
     const nextMode = toggleHolidayDecorMode(holidayDecorMode);
     setHolidayDecorMode(nextMode);
-    showToast(
-      nextMode === "off"
-        ? "已暂关闭圣诞极光装扮（可随时点此或前往设置重开）"
-        : "🎄 已开启北欧极光圣诞限定装扮",
-      "info",
-      2600,
-    );
+    showToast(nextMode === "off" ? "已关闭冬日装扮" : "已开启冬日极光装扮", "info", 2200);
     if (!inTauri) return;
     void settingsApi
       .getSettings()
@@ -159,173 +173,175 @@ export function Navbar() {
       data-tauri-drag-region
       onDoubleClick={handleHeaderDoubleClick}
       className={`glass-nav relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 ${
-        inTauri && isMac ? "pl-[84px] pr-6" : showWinControls ? "pl-6 pr-2.5" : "px-8 md:px-14"
+        inTauri && isMac ? "pl-[84px] pr-6" : showWinControls ? "pl-5 pr-2.5" : "px-8 md:px-14"
       }`}
     >
       {holidayActive && <TopbarFairyLights />}
-      {/* Left: Main 4-Tab Navigation (Back/Forward moved to main content area) */}
-      <nav className="flex shrink-0 items-center gap-1">
-        {navItems.map((item) => {
-          const active = route.name === item.key;
-          return (
-            <button
-              key={item.key}
-              onClick={() => navigate({ name: item.key })}
-              className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[15px] font-bold tracking-tight transition ${
-                active
-                  ? "bg-white/12 text-white"
-                  : "text-white/55 hover:bg-white/6 hover:text-white/90"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
 
-      {/* Center: Compact Active Source Switcher + Search Input */}
-      <div className="mx-2 flex flex-1 items-center justify-center gap-2 max-w-md">
-        <div
-          role="tablist"
-          aria-label="当前音乐平台"
-          className="flex shrink-0 items-center rounded-xl bg-white/7 p-0.5 ring-1 ring-white/8"
-        >
+      {/* Left: History + Gliding 4-Tab Primary Navigation */}
+      <div className="flex shrink-0 items-center gap-2">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
-            role="tab"
-            aria-selected={activeProvider === "netease"}
-            onClick={() => setActiveProvider("netease")}
-            title="切换至网易云音乐视角（不影响正在播放的队列）"
-            className={`flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-              activeProvider === "netease"
-                ? "bg-white/16 text-white shadow-sm"
-                : "text-white/50 hover:text-white/85"
-            }`}
+            onClick={goBack}
+            disabled={!canGoBack}
+            aria-label="后退"
+            title="后退"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white disabled:cursor-default disabled:opacity-25 disabled:hover:bg-transparent"
           >
-            <span>网易云</span>
-            {user && <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />}
+            <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={activeProvider === "qq"}
-            onClick={() => setActiveProvider("qq")}
-            title="切换至 QQ 音乐视角（不影响正在播放的队列）"
-            className={`flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-              activeProvider === "qq"
-                ? "bg-emerald-500/25 text-emerald-200 shadow-sm ring-1 ring-emerald-400/30"
-                : "text-white/50 hover:text-white/85"
-            }`}
+            onClick={goForward}
+            disabled={!canGoForward}
+            aria-label="前进"
+            title="前进"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white disabled:cursor-default disabled:opacity-25 disabled:hover:bg-transparent"
           >
-            <span>QQ</span>
-            {qqUser && (
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  qqUser.isExpired ? "bg-amber-400" : "bg-emerald-400"
-                }`}
-              />
-            )}
+            <ChevronRight className="h-4 w-4" />
           </button>
         </div>
 
+        <nav aria-label="主导航">
+          <SegmentedControl
+            size="md"
+            ariaLabel="主导航"
+            value={route.name}
+            onChange={(key) => {
+              if (key === "home" || key === "explore" || key === "albums" || key === "library") {
+                navigate({ name: key });
+              }
+            }}
+            options={NAV_ITEMS}
+            className="bg-transparent p-0"
+            indicatorClassName="bg-white/12"
+          />
+        </nav>
+      </div>
+
+      {/* Center: Gliding Platform Switcher + Search Input */}
+      <div className="mx-2 flex max-w-md flex-1 items-center justify-center gap-2">
+        <SegmentedControl
+          size="xs"
+          ariaLabel="当前音乐平台"
+          value={activeProvider}
+          onChange={(p) => setActiveProvider(p)}
+          options={[
+            {
+              key: "netease",
+              label: "网易云",
+              dotClassName: user ? "bg-rose-400" : undefined,
+              title: "切换至网易云音乐视角",
+            },
+            {
+              key: "qq",
+              label: "QQ",
+              dotClassName: qqUser
+                ? qqUser.isExpired
+                  ? "bg-amber-400"
+                  : "bg-emerald-400"
+                : undefined,
+              title: "切换至 QQ 音乐视角",
+            },
+          ]}
+          indicatorClassName={activeProvider === "qq" ? "bg-emerald-500/24" : "bg-white/14"}
+          activeTextClassName={activeProvider === "qq" ? "text-emerald-200" : "text-white"}
+        />
+
         <form onSubmit={handleSearchSubmit} className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
           <input
             ref={inputRef}
             type="text"
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
-            placeholder={
-              activeProvider === "qq"
-                ? "搜索 QQ 音乐歌曲、艺人、专辑、歌单"
-                : "搜索网易云歌曲、艺人、专辑、歌单"
-            }
-            className="w-full rounded-xl bg-white/8 py-1.5 pr-14 pl-10 text-xs font-medium text-white placeholder-white/40 transition-all focus:bg-white/13 focus:outline-none"
+            placeholder={activeProvider === "qq" ? "搜索 QQ 音乐" : "搜索网易云音乐"}
+            className="w-full rounded-lg bg-white/[0.07] py-1.5 pr-12 pl-9 text-xs font-medium text-white placeholder-white/40 transition-colors focus:bg-white/12 focus:outline-none"
           />
-          <button
-            type="button"
-            onClick={() => setCommandPaletteOpen(true)}
-            title="打开快捷指令面板 (⌘K / Ctrl+K)"
-            className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-md bg-white/8 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/55 transition hover:bg-white/16 hover:text-white"
-          >
-            {isMac ? "⌘K" : "Ctrl K"}
-          </button>
+          {searchValue ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchValue("");
+                inputRef.current?.focus();
+              }}
+              aria-label="清空搜索"
+              className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-white/45 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              title="快捷指令 (⌘K / Ctrl+K)"
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer rounded-md bg-white/8 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/50 transition hover:bg-white/15 hover:text-white"
+            >
+              {isMac ? "⌘K" : "Ctrl K"}
+            </button>
+          )}
         </form>
       </div>
 
-      {/* Right: Listen Together (NetEase / active room) + Stealth + Settings + Active Account + Win Controls */}
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* Right: Listen Together + (Seasonal) Holiday + Stealth + Settings + Account + Win Controls */}
+      <div className="flex shrink-0 items-center gap-1">
         {(activeProvider === "netease" || ltInRoom) && (
-          <div className="group relative">
-            <button
-              onClick={() => setLtModalOpen(true)}
-              aria-label="一起听"
-              className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition ${
-                ltInRoom
-                  ? "bg-emerald-400/18 text-emerald-300 ring-1 ring-emerald-400/35 hover:bg-emerald-400/26"
-                  : "text-white/65 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <Headphones className="h-4 w-4" />
-              {ltInRoom && (
-                <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
-              )}
-            </button>
-            <div className="pointer-events-none absolute top-full left-1/2 z-40 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/12 bg-slate-950/92 px-2.5 py-1 text-[11px] font-medium text-white/95 opacity-0 shadow-xl backdrop-blur-md transition duration-150 group-hover:opacity-100">
-              {ltInRoom ? "一起听进行中" : "一起听（网易云）"}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setLtModalOpen(true)}
+            aria-label="一起听"
+            title={ltInRoom ? "一起听进行中" : "一起听"}
+            className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition ${
+              ltInRoom
+                ? "bg-emerald-400/18 text-emerald-300 hover:bg-emerald-400/26"
+                : "text-white/60 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <Headphones className="h-4 w-4" />
+            {ltInRoom && (
+              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            )}
+          </button>
         )}
 
-        {/* Compact Holiday Christmas Quick Toggle */}
-        <div className="group relative">
+        {holidayActive && (
           <button
             type="button"
             onClick={handleToggleHolidayDecor}
-            aria-label="切换圣诞极光装扮"
-            aria-pressed={holidayActive}
-            className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition ${
-              holidayActive
-                ? "bg-emerald-400/14 text-emerald-300 ring-1 ring-amber-300/35 hover:bg-emerald-400/24"
-                : "text-white/55 hover:bg-white/10 hover:text-emerald-200"
-            }`}
+            aria-label="关闭冬日装扮"
+            title="冬日极光装扮（点击关闭）"
+            className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-emerald-400/14 text-emerald-300 transition hover:bg-emerald-400/22"
           >
             <TreePine className="h-4 w-4" />
-            {holidayActive && (
-              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(253,230,138,0.95)]" />
-            )}
           </button>
-          <div className="pointer-events-none absolute top-full left-1/2 z-40 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/12 bg-slate-950/92 px-2.5 py-1 text-[11px] font-medium text-white/95 opacity-0 shadow-xl backdrop-blur-md transition duration-150 group-hover:opacity-100">
-            {holidayActive ? "圣诞极光装扮：开启" : "开启圣诞极光装扮"}
-          </div>
-        </div>
-
-        {/* Compact Stealth Icon with refined hover popover */}
-        <div className="group relative">
-          <button
-            onClick={enterStealthMode}
-            aria-label="潜行模式"
-            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-teal-300/85 transition hover:bg-white/10 hover:text-teal-200"
-          >
-            <Ghost className="h-4 w-4" />
-          </button>
-          <div className="pointer-events-none absolute top-full left-1/2 z-40 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/12 bg-slate-950/92 px-2.5 py-1 text-[11px] font-medium text-white/95 opacity-0 shadow-xl backdrop-blur-md transition duration-150 group-hover:opacity-100">
-            潜行模式
-          </div>
-        </div>
+        )}
 
         <button
+          type="button"
+          onClick={enterStealthMode}
+          aria-label="潜行模式"
+          title="潜行模式"
+          className="theme-accent-text flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg opacity-85 transition hover:bg-white/10 hover:opacity-100"
+        >
+          <Ghost className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
           onClick={() => setSettingsOpen(true)}
+          aria-label="设置"
           title={hasAppUpdate ? "设置（发现新版本）" : "设置"}
-          className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
+          className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/60 transition hover:bg-white/10 hover:text-white"
         >
           <Settings className="h-4 w-4" />
           {hasAppUpdate && (
-            <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-teal-300 shadow-[0_0_6px_rgba(94,234,212,0.9)]" />
+            <span className="theme-progress-fill absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full" />
           )}
         </button>
 
         <button
+          type="button"
           onClick={() => {
             setPreferredLoginTab(activeProvider);
             setLoginModalOpen(true);
@@ -333,20 +349,20 @@ export function Navbar() {
           title={
             activeProvider === "qq"
               ? qqUser
-                ? `当前使用 QQ 音乐：${qqUser.nickname}（点击管理双账号）`
-                : "登录 QQ 音乐 / 账号中心"
+                ? `${qqUser.nickname} · 账号中心`
+                : "登录 QQ 音乐"
               : user
-                ? `当前使用网易云：${user.nickname}（点击管理双账号）`
-                : "登录网易云 / 账号中心"
+                ? `${user.nickname} · 账号中心`
+                : "登录网易云音乐"
           }
-          className="relative flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-white/9 p-0.5 pr-2.5 text-xs font-semibold text-white/90 transition hover:bg-white/16"
+          className="relative ml-0.5 flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.08] p-0.5 pr-2.5 text-xs font-semibold text-white/90 transition hover:bg-white/15"
         >
           {activeProvider === "qq" ? (
             qqUser?.avatarUrl ? (
               <img
                 src={qqUser.avatarUrl}
                 alt={qqUser.nickname}
-                className="h-7 w-7 rounded-full object-cover ring-1 ring-emerald-400/50"
+                className="h-7 w-7 rounded-full object-cover"
               />
             ) : (
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/18 text-emerald-300">
@@ -371,18 +387,16 @@ export function Navbar() {
                 : "登录 QQ"
               : user
                 ? user.nickname
-                : "登录网易云"}
+                : "登录"}
           </span>
           {activeProvider === "netease" && user && user.vipType > 0 && <VipBadge />}
-          {activeProvider === "qq" && qqUser && (
-            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
-          )}
         </button>
 
         {/* Windows / Linux Frameless Integrated Window Controls */}
         {showWinControls && (
           <div className="ml-1.5 flex items-center gap-0.5 border-l border-white/10 pl-2">
             <button
+              type="button"
               onClick={() => void getCurrentWindow().minimize()}
               title="最小化"
               className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
@@ -390,6 +404,7 @@ export function Navbar() {
               <Minus className="h-3.5 w-3.5" />
             </button>
             <button
+              type="button"
               onClick={() => {
                 void getCurrentWindow()
                   .toggleMaximize()
@@ -402,8 +417,9 @@ export function Navbar() {
               {isMaximized ? <Copy className="h-3.5 w-3.5" /> : <Square className="h-3 w-3" />}
             </button>
             <button
+              type="button"
               onClick={() => void getCurrentWindow().close()}
-              title="关闭窗口（进入潜行后台播放）"
+              title="关闭窗口（潜行后台播放）"
               className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/65 transition hover:bg-rose-500/80 hover:text-white"
             >
               <X className="h-4 w-4" />

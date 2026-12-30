@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, LogOut, RefreshCw, Smartphone, User, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { parseAppError } from "@/lib/errors";
 import { evaluateQqSessionHealth, qqLoginMethodLabel } from "@/lib/qqSession";
 import { isTauriEnv, neteaseApi, qqApi } from "@/lib/tauri";
@@ -240,65 +241,54 @@ export function QrLoginModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
       onClick={() => setOpen(false)}
     >
       <div
-        className="glass-panel w-full max-w-sm rounded-3xl p-6 text-center"
+        className="glass-panel surface-enter w-full max-w-sm rounded-2xl p-5 text-center"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-base font-bold text-white">双平台账号中心</h3>
+          <h3 className="text-sm font-bold text-white">账号中心</h3>
           <button
+            type="button"
             onClick={() => setOpen(false)}
-            className="cursor-pointer rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
+            className="cursor-pointer rounded-lg p-1.5 text-white/55 hover:bg-white/10 hover:text-white"
+            aria-label="关闭"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Platform Tabs */}
-        <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl bg-white/6 p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setTab("netease");
-              setPreferredTab("netease");
+        <div className="mb-5">
+          <SegmentedControl
+            fullWidth
+            size="sm"
+            ariaLabel="音乐平台"
+            value={tab}
+            onChange={(next) => {
+              setTab(next);
+              setPreferredTab(next);
             }}
-            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
-              tab === "netease"
-                ? "bg-white/16 text-white shadow-sm"
-                : "text-white/55 hover:text-white/85"
-            }`}
-          >
-            <span>网易云音乐</span>
-            {ncmUser && <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab("qq");
-              setPreferredTab("qq");
-            }}
-            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
-              tab === "qq"
-                ? "bg-white/16 text-white shadow-sm"
-                : "text-white/55 hover:text-white/85"
-            }`}
-          >
-            <span>QQ 音乐</span>
-            {qqUser && (
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  qqSessionHealth.status === "expired"
+            options={[
+              {
+                key: "netease",
+                label: "网易云音乐",
+                dotClassName: ncmUser ? "bg-rose-400" : undefined,
+              },
+              {
+                key: "qq",
+                label: "QQ 音乐",
+                dotClassName: qqUser
+                  ? qqSessionHealth.status === "expired" ||
+                    qqSessionHealth.status === "expiring_soon"
                     ? "bg-amber-400"
-                    : qqSessionHealth.status === "expiring_soon"
-                      ? "bg-amber-300"
-                      : "bg-emerald-400"
-                }`}
-              />
-            )}
-          </button>
+                    : "bg-emerald-400"
+                  : undefined,
+              },
+            ]}
+          />
         </div>
 
         {showLoggedInCard && activeUser ? (
@@ -413,36 +403,20 @@ export function QrLoginModal() {
             )}
 
             {tab === "qq" && (
-              <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-white/6 p-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQqMethod("qq");
-                    setPreferredAuthMethod("qq");
-                  }}
-                  className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
-                    qqMethod === "qq"
-                      ? "bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/35"
-                      : "text-white/55 hover:text-white/85"
-                  }`}
-                >
-                  手机 QQ 扫码
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQqMethod("wechat");
-                    setPreferredAuthMethod("wechat");
-                  }}
-                  className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
-                    qqMethod === "wechat"
-                      ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/35"
-                      : "text-white/55 hover:text-white/85"
-                  }`}
-                >
-                  微信扫码
-                </button>
-              </div>
+              <SegmentedControl
+                fullWidth
+                size="xs"
+                ariaLabel="QQ 音乐扫码方式"
+                value={qqMethod}
+                onChange={(next) => {
+                  setQqMethod(next);
+                  setPreferredAuthMethod(next);
+                }}
+                options={[
+                  { key: "qq", label: "手机 QQ 扫码" },
+                  { key: "wechat", label: "微信扫码" },
+                ]}
+              />
             )}
 
             <div className="relative flex h-56 w-56 items-center justify-center overflow-hidden rounded-2xl bg-white p-2 shadow-xl">
@@ -506,10 +480,8 @@ export function QrLoginModal() {
               </button>
             )}
 
-            <p className="text-[11px] leading-relaxed text-white/40">
-              {tab === "qq"
-                ? "支持手机 QQ 或微信官方授权登录；凭据仅加密保存在本机，会话约 72 小时有效。"
-                : "登录凭证仅加密保存在本机，不会上传至任何第三方服务器。"}
+            <p className="text-[11px] text-white/40">
+              {tab === "qq" ? "凭据仅加密存本机 · 会话约 72 小时有效" : "凭据仅加密存本机"}
             </p>
           </div>
         )}

@@ -3,6 +3,8 @@ import { useEffect } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
 import { TrackRowsSkeleton } from "@/components/Skeletons";
+import { TrackIndexCell } from "@/components/ui/PlayingEqualizer";
+import { QualityBadge } from "@/components/ui/QualityBadge";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { evaluateQqSessionHealth, qqTrackToMusicTrack } from "@/lib/qqSession";
 import { useAppStore } from "@/stores/useAppStore";
@@ -39,7 +41,7 @@ export function DailyTracksView() {
   const qqToggleLike = useQqStore((s) => s.toggleLikeQq);
   const setPreferredLoginTab = useQqStore((s) => s.setPreferredLoginTab);
 
-  const { currentTrack, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
+  const { currentTrack, isPlaying, playNeteaseTracks, playQqTracks, playNextQq, enqueueQq } =
     useUnifiedPlayback();
 
   const qqUsable = Boolean(qqUser && evaluateQqSessionHealth(qqUser).status !== "expired");
@@ -54,14 +56,9 @@ export function DailyTracksView() {
     if (!qqUsable) {
       return (
         <div className="mx-auto flex max-w-[600px] flex-col items-center justify-center gap-4 py-24 text-center">
-          <p className="text-xs font-semibold tracking-[0.22em] text-emerald-300/90 uppercase">
-            QQ DAILY 30
-          </p>
-          <h1 className="text-3xl font-extrabold tracking-tight text-white">QQ 每日 30 首推荐</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-white">每日 30 首</h1>
           <p className="text-xs text-white/55">
-            {qqUser
-              ? "你的 QQ 音乐登录态已过期，请重新扫码续签以加载今日私享歌单"
-              : "扫码登录 QQ 音乐后即可同步你的每日 30 首专属推荐"}
+            {qqUser ? "QQ 音乐登录态已过期，请重新扫码" : "扫码登录 QQ 音乐解锁今日 30 首"}
           </p>
           <button
             type="button"
@@ -82,14 +79,9 @@ export function DailyTracksView() {
       <div className="mx-auto max-w-[1200px] space-y-9 pb-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold tracking-[0.22em] text-emerald-300/90 uppercase">
-              QQ DAILY 30
-            </p>
-            <h1 className="mt-1.5 text-4xl font-extrabold tracking-tight text-white">
-              每日 30 首推荐
-            </h1>
-            <p className="mt-2 text-xs text-white/50">
-              {qqDailyTitle ? `${qqDailyTitle} · ` : ""}根据你的 QQ 音乐听歌口味每日精选 · 共{" "}
+            <h1 className="text-3xl font-extrabold tracking-tight text-white">每日 30 首</h1>
+            <p className="mt-1.5 text-xs text-white/50">
+              {qqDailyTitle ? `${qqDailyTitle} · ` : ""}
               {qqDailyTracks.length} 首
             </p>
           </div>
@@ -148,9 +140,7 @@ export function DailyTracksView() {
                   }`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                    <span className="w-6 text-right font-mono text-xs text-white/35">
-                      {idx + 1}
-                    </span>
+                    <TrackIndexCell index={idx + 1} active={active} isPlaying={isPlaying} />
                     <CoverArt
                       gradient={FALLBACK_GRAD}
                       coverUrl={tr.coverUrl}
@@ -163,14 +153,12 @@ export function DailyTracksView() {
                       <div className="flex items-center gap-2">
                         <p
                           className={`truncate text-[15px] font-semibold ${
-                            active ? "text-emerald-300" : "text-white"
+                            active ? "theme-accent-text" : "text-white"
                           }`}
                         >
                           {tr.title}
                         </p>
-                        <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white/65">
-                          {tr.qualityTag}
-                        </span>
+                        <QualityBadge qualityTag={tr.qualityTag} />
                         {tr.payPlay === 1 && (
                           <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
                             VIP
@@ -267,13 +255,8 @@ export function DailyTracksView() {
     <div className="mx-auto max-w-[1200px] space-y-9 pb-14">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-[0.22em] text-teal-300/90 uppercase">
-            DAILY TRACKS
-          </p>
-          <h1 className="mt-1.5 text-4xl font-extrabold tracking-tight text-white">每日歌曲推荐</h1>
-          <p className="mt-2 text-xs text-white/50">
-            根据你的听歌口味每日 6:00 更新 · 共 {dailyTracks.length} 首
-          </p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-white">每日推荐</h1>
+          <p className="mt-1.5 text-xs text-white/50">每日 6:00 更新 · {dailyTracks.length} 首</p>
         </div>
 
         <button
@@ -311,7 +294,7 @@ export function DailyTracksView() {
               }`}
             >
               <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                <span className="w-6 text-right font-mono text-xs text-white/35">{idx + 1}</span>
+                <TrackIndexCell index={idx + 1} active={active} isPlaying={isPlaying} />
                 <CoverArt
                   gradient={FALLBACK_GRAD}
                   coverUrl={tr.coverUrl}
@@ -324,14 +307,12 @@ export function DailyTracksView() {
                   <div className="flex items-center gap-2">
                     <p
                       className={`truncate text-[15px] font-semibold ${
-                        active ? "text-teal-300" : "text-white"
+                        active ? "theme-accent-text" : "text-white"
                       }`}
                     >
                       {tr.title}
                     </p>
-                    <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white/65">
-                      {tr.qualityTag}
-                    </span>
+                    <QualityBadge qualityTag={tr.qualityTag} />
                   </div>
                   <div className="flex">
                     <ArtistLinks

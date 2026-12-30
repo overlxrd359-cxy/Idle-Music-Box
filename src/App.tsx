@@ -1,4 +1,3 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { AddToPlaylistModal } from "@/components/AddToPlaylistModal";
 import { CommandPaletteModal } from "@/components/CommandPaletteModal";
@@ -56,10 +55,6 @@ export function App() {
   const checkUpdates = useUpdateStore((s) => s.checkUpdates);
   const setUpdateModalOpen = useUpdateStore((s) => s.setModalOpen);
   const route = useAppStore((s) => s.currentRoute());
-  const goBack = useAppStore((s) => s.goBack);
-  const goForward = useAppStore((s) => s.goForward);
-  const canGoBack = useAppStore((s) => s.canGoBack());
-  const canGoForward = useAppStore((s) => s.canGoForward());
   const visualMode = useAppStore((s) => s.visualMode);
   const setVisualMode = useAppStore((s) => s.setVisualMode);
   const setAuroraAudioReactive = useAppStore((s) => s.setAuroraAudioReactive);
@@ -97,9 +92,29 @@ export function App() {
   const { currentTrack, togglePlay, seek, positionSecs, durationSecs, volume, setVolume } =
     useUnifiedPlayback();
   const lastNonZeroVolumeRef = useRef(0.8);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
   if (volume > 0.01) {
     lastNonZeroVolumeRef.current = volume;
   }
+
+  const routeKey =
+    route.name === "playlist"
+      ? `playlist:${route.id}:${route.neteaseId ?? ""}:${route.qqDissId ?? ""}`
+      : route.name === "album"
+        ? `album:${route.albumId ?? ""}:${route.qqAlbumMid ?? ""}`
+        : route.name === "artist"
+          ? `artist:${route.artistId ?? ""}:${route.qqSingerMid ?? ""}`
+          : route.name === "toplist"
+            ? `toplist:${route.topId}:${route.period ?? ""}`
+            : route.name === "search"
+              ? `search:${route.query}`
+              : route.name;
+
+  // Scroll main viewport cleanly back to top on route navigation
+  useEffect(() => {
+    void routeKey;
+    mainScrollRef.current?.scrollTo({ top: 0 });
+  }, [routeKey]);
 
   const handleDismissWhatsNew = useCallback(() => {
     closeWhatsNew();
@@ -383,49 +398,34 @@ export function App() {
       {!isLyricsOpen && <ChristmasSnowCanvas variant="global" />}
       <Navbar />
 
-      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto px-8 pt-6 md:px-14">
-        {(canGoBack || canGoForward) && (
-          <div className="mx-auto mb-4 flex max-w-[1200px] items-center gap-1.5">
-            <button
-              onClick={goBack}
-              disabled={!canGoBack}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-white/7 text-white/80 transition hover:bg-white/14 hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
-              title="后退"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              onClick={goForward}
-              disabled={!canGoForward}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-white/7 text-white/80 transition hover:bg-white/14 hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
-              title="前进"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-        {route.name === "home" && <HomeView />}
-        {route.name === "explore" && <ExploreView />}
-        {route.name === "albums" && <AlbumsView />}
-        {route.name === "album" && (
-          <AlbumDetailView albumId={route.albumId} qqAlbumMid={route.qqAlbumMid} />
-        )}
-        {route.name === "artist" && (
-          <ArtistDetailView artistId={route.artistId} qqSingerMid={route.qqSingerMid} />
-        )}
-        {route.name === "toplist" && (
-          <QqToplistDetailView topId={route.topId} period={route.period} />
-        )}
-        {route.name === "daily" && <DailyTracksView />}
-        {route.name === "library" && <LibraryView />}
-        {route.name === "playlist" && (
-          <PlaylistDetailView
-            playlistId={route.id}
-            neteaseId={route.neteaseId}
-            qqDissId={route.qqDissId}
-          />
-        )}
-        {route.name === "search" && <SearchView query={route.query} />}
+      <main
+        ref={mainScrollRef}
+        className="relative z-10 min-h-0 flex-1 overflow-y-auto px-8 pt-6 md:px-14"
+      >
+        <div key={routeKey} className="route-enter">
+          {route.name === "home" && <HomeView />}
+          {route.name === "explore" && <ExploreView />}
+          {route.name === "albums" && <AlbumsView />}
+          {route.name === "album" && (
+            <AlbumDetailView albumId={route.albumId} qqAlbumMid={route.qqAlbumMid} />
+          )}
+          {route.name === "artist" && (
+            <ArtistDetailView artistId={route.artistId} qqSingerMid={route.qqSingerMid} />
+          )}
+          {route.name === "toplist" && (
+            <QqToplistDetailView topId={route.topId} period={route.period} />
+          )}
+          {route.name === "daily" && <DailyTracksView />}
+          {route.name === "library" && <LibraryView />}
+          {route.name === "playlist" && (
+            <PlaylistDetailView
+              playlistId={route.id}
+              neteaseId={route.neteaseId}
+              qqDissId={route.qqDissId}
+            />
+          )}
+          {route.name === "search" && <SearchView query={route.query} />}
+        </div>
       </main>
 
       <PlayerBar />

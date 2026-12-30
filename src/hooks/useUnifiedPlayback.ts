@@ -14,7 +14,6 @@ const DEFAULT_GRADIENT = "linear-gradient(145deg, #132238 0%, #1d4e68 55%, #0c14
  */
 export function useUnifiedPlayback() {
   const rustSnap = usePlayerStore((s) => s.snapshot);
-  const rustEnergy = usePlayerStore((s) => s.energy);
   const rustTogglePlay = usePlayerStore((s) => s.togglePlay);
   const rustNext = usePlayerStore((s) => s.nextTrack);
   const rustPrev = usePlayerStore((s) => s.prevTrack);
@@ -209,7 +208,6 @@ export function useUnifiedPlayback() {
     volume: rustSnap.volume,
     crossfadeSecs: rustSnap.crossfadeSecs,
     playMode: rustSnap.playMode,
-    energy: rustEnergy,
     stealthCount: rustSnap.stealthCount,
     scrobbleStatus: rustSnap.scrobbleStatus,
     sleepTimerMode: rustSnap.sleepTimerMode,

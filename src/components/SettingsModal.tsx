@@ -1,9 +1,21 @@
-import { HardDrive, RefreshCw, ShieldCheck, Speaker, Trash2, X } from "lucide-react";
+import {
+  ArrowUpCircle,
+  Gamepad2,
+  Keyboard,
+  Palette,
+  RefreshCw,
+  Speaker,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { GameGuardSection } from "@/components/settings/GameGuardSection";
 import { ShortcutsSection } from "@/components/settings/ShortcutsSection";
 import { ThemeWallpaperSection } from "@/components/settings/ThemeWallpaperSection";
 import { UpdateCenterSection } from "@/components/settings/UpdateCenterSection";
+import { NordicSelect } from "@/components/ui/NordicSelect";
+import { NordicSwitch } from "@/components/ui/NordicSwitch";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { parseAppError } from "@/lib/errors";
 import { formatBytes } from "@/lib/format";
 import {
@@ -29,16 +41,28 @@ import { useUpdateStore } from "@/stores/useUpdateStore";
 import type { AudioQualityLevel, ThemePreset } from "@/types/music";
 import type { AudioOutputDeviceDto, GlobalShortcutsDto } from "@/types/player";
 
-const AUDIO_QUALITIES: Array<{
+type SettingsTab = "appearance" | "audio" | "game" | "shortcuts" | "about";
+
+const SETTINGS_TABS: ReadonlyArray<{
+  key: SettingsTab;
+  label: string;
+  Icon: typeof Palette;
+}> = [
+  { key: "appearance", label: "外观与舞台", Icon: Palette },
+  { key: "audio", label: "播放与音质", Icon: Speaker },
+  { key: "game", label: "游戏潜行", Icon: Gamepad2 },
+  { key: "shortcuts", label: "快捷键", Icon: Keyboard },
+  { key: "about", label: "关于与更新", Icon: ArrowUpCircle },
+];
+
+const AUDIO_QUALITIES: ReadonlyArray<{
   key: AudioQualityLevel;
   label: string;
-  badge: string;
-  desc: string;
 }> = [
-  { key: "standard", label: "标准", badge: "128k", desc: "极省流量与磁盘" },
-  { key: "exhigh", label: "极高", badge: "320k", desc: "默认均衡推荐" },
-  { key: "lossless", label: "无损", badge: "FLAC", desc: "CD 级无损分块流式" },
-  { key: "hires", label: "Hi-Res", badge: "24bit", desc: "母带解析，自动降级" },
+  { key: "standard", label: "标准 128k" },
+  { key: "exhigh", label: "极高 320k" },
+  { key: "lossless", label: "无损 FLAC" },
+  { key: "hires", label: "Hi-Res" },
 ];
 
 export function SettingsModal() {
@@ -81,6 +105,7 @@ export function SettingsModal() {
   const checkUpdates = useUpdateStore((s) => s.checkUpdates);
   const openDownloadPage = useUpdateStore((s) => s.openDownloadPage);
 
+  const [activeTab, setActiveTab] = useState<SettingsTab>("appearance");
   const [settings, setSettings] = useState<AppSettingsDto>(DEFAULT_APP_SETTINGS);
   const [platform, setPlatform] = useState<PlatformInfoDto | null>(null);
   const [cache, setCache] = useState<CacheStatsDto | null>(null);
@@ -232,7 +257,7 @@ export function SettingsModal() {
         themePreset: "custom_wallpaper",
         wallpaperAccent: info.accentHex,
       });
-      showToast(`已导入壁纸（${info.width}×${info.height}）并自动提取主题色`, "success");
+      showToast("已应用壁纸并提取主题色", "success");
     } catch (err) {
       showToast(parseAppError(err).message, "error", 4000);
     } finally {
@@ -261,335 +286,335 @@ export function SettingsModal() {
     setAudioQuality(quality);
     void persist({ ...settings, audioQuality: quality }).then(() => {
       const item = AUDIO_QUALITIES.find((q) => q.key === quality);
-      showToast(`音质偏好已切换为「${item?.label ?? quality}」，下一首起生效`, "info");
+      showToast(`音质已设为 ${item?.label ?? quality}，下一首生效`, "info");
     });
   };
 
+  const activeTitle = SETTINGS_TABS.find((t) => t.key === activeTab)?.label ?? "设置";
+
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
       onClick={() => setOpen(false)}
     >
       <div
-        className="glass-panel flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl shadow-2xl"
+        className="glass-panel surface-enter flex h-[min(630px,84vh)] w-full max-w-3xl overflow-hidden rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/8 px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <h3 className="text-base font-bold text-white">设置与游戏优化中心</h3>
-            {savedToast && (
-              <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-                已保存
-              </span>
-            )}
+        {/* Left Navigation Sidebar */}
+        <aside className="flex w-44 shrink-0 flex-col justify-between border-r border-white/[0.07] bg-white/[0.02] p-3">
+          <div>
+            <h3 className="px-2.5 pt-1.5 pb-3 text-sm font-bold text-white">设置</h3>
+            <nav className="space-y-1" aria-label="设置分类">
+              {SETTINGS_TABS.map(({ key, label, Icon }) => {
+                const active = activeTab === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActiveTab(key)}
+                    className={`relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition ${
+                      active
+                        ? "bg-white/12 text-white"
+                        : "text-white/55 hover:bg-white/[0.06] hover:text-white/90"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active ? "theme-accent-text" : "text-white/45"
+                      }`}
+                    />
+                    <span className="truncate">{label}</span>
+                    {key === "about" && updateResult?.hasUpdate && (
+                      <span className="theme-progress-fill ml-auto h-1.5 w-1.5 rounded-full" />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="cursor-pointer rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5 text-sm">
-          <ThemeWallpaperSection
-            themePreset={themePreset}
-            visualMode={visualMode}
-            auroraAudioReactive={auroraAudioReactive}
-            wallpaperInfo={wallpaperInfo}
-            wallpaperDataUrl={wallpaperDataUrl}
-            wallpaperDim={wallpaperDim}
-            wallpaperBlur={wallpaperBlur}
-            wallpaperAccent={wallpaperAccent}
-            holidayDecorMode={holidayDecorMode}
-            holidaySnowEnabled={holidaySnowEnabled}
-            petEnabled={petEnabled}
-            playerBarStyle={playerBarStyle}
-            lyricsStageStyle={lyricsStageStyle}
-            importingWp={importingWp}
-            onSelectTheme={handleSelectTheme}
-            onSelectVisualMode={(mode) => {
-              setVisualMode(mode);
-              void persist({ ...settings, visualMode: mode });
-            }}
-            onToggleAudioReactive={(enabled) => {
-              setAuroraAudioReactive(enabled);
-              void persist({ ...settings, auroraAudioReactive: enabled });
-            }}
-            onSelectHolidayMode={(mode) => {
-              setHolidayDecorMode(mode);
-              void persist({ ...settings, holidayDecorMode: mode });
-            }}
-            onToggleHolidaySnow={(enabled) => {
-              setHolidaySnowEnabled(enabled);
-              void persist({ ...settings, holidaySnowEnabled: enabled });
-            }}
-            onTogglePetEnabled={(enabled) => {
-              setPetEnabled(enabled);
-              void persist({ ...settings, petEnabled: enabled });
-            }}
-            onSelectPlayerBarStyle={(style) => {
-              setPlayerBarStyle(style);
-              void persist({ ...settings, playerBarStyle: style });
-            }}
-            onSelectLyricsStageStyle={(style) => {
-              setLyricsStageStyle(style);
-              void persist({ ...settings, lyricsStageStyle: style });
-            }}
-            onPickWallpaper={() => void handlePickWallpaper()}
-            onClearWallpaper={() => void handleClearWallpaper()}
-            onChangeDim={setWallpaperDim}
-            onCommitDim={(dim) => void persist({ ...settings, wallpaperDim: dim })}
-            onChangeBlur={setWallpaperBlur}
-            onCommitBlur={(blur) => void persist({ ...settings, wallpaperBlur: blur })}
-            onSelectAccent={(hex) => {
-              setWallpaperAccent(hex);
-              void persist({ ...settings, wallpaperAccent: hex });
-            }}
-          />
+          <div className="flex items-center justify-between px-2.5 py-1 text-[11px] text-white/40">
+            <span className="font-mono">v{appVersion}</span>
+            {savedToast && <span className="theme-accent-text font-medium">已保存</span>}
+          </div>
+        </aside>
 
-          <GameGuardSection
-            settings={settings}
-            platform={platform}
-            onPersist={(next) => void persist(next)}
-          />
+        {/* Right Focused Content Area */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-4">
+            <h4 className="text-sm font-bold text-white">{activeTitle}</h4>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="cursor-pointer rounded-lg p-1.5 text-white/55 transition hover:bg-white/10 hover:text-white"
+              aria-label="关闭设置"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
 
-          <ShortcutsSection
-            shortcuts={settings.shortcuts}
-            recordingShortcut={recordingShortcut}
-            onToggleRecord={setRecordingShortcut}
-            onResetDefaults={() => {
-              setRecordingShortcut(null);
-              void persist({
-                ...settings,
-                shortcuts: DEFAULT_GLOBAL_SHORTCUTS,
-              });
-            }}
-          />
-
-          {/* Audio Output, System Media Controls, Quality & Cache */}
-          <section className="space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-indigo-300 uppercase">
-              <HardDrive className="h-4 w-4" />
-              音频输出、音质偏好与缓存
-            </div>
-
-            <div className="space-y-2 rounded-2xl bg-white/5 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Speaker className="h-4 w-4 text-indigo-300" />
-                  <div>
-                    <p className="font-semibold text-white">音频输出设备（拔插自动重连）</p>
-                    <p className="text-[11px] text-white/45">
-                      支持指定扬声器 / 蓝牙耳机 / 外置声卡，拔出设备时自动平滑切回默认输出
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!isTauriEnv()) return;
-                    void playerApi
-                      .listAudioOutputDevices()
-                      .then((list) => {
-                        setAudioDevices(list);
-                        showToast(`已刷新 ${list.length} 个音频输出设备`, "info");
-                      })
-                      .catch((err) => showToast(parseAppError(err).message, "error"));
-                  }}
-                  className="shrink-0 cursor-pointer rounded-lg bg-white/10 p-1.5 text-white/75 transition hover:bg-white/18 hover:text-white"
-                  title="刷新音频设备列表"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <select
-                value={settings.audioOutputDevice ?? ""}
-                onChange={(e) => {
-                  const val = e.target.value.trim();
-                  void persist({
-                    ...settings,
-                    audioOutputDevice: val ? val : null,
-                  });
+          <div className="flex-1 overflow-y-auto px-6 py-5">
+            {activeTab === "appearance" && (
+              <ThemeWallpaperSection
+                themePreset={themePreset}
+                visualMode={visualMode}
+                auroraAudioReactive={auroraAudioReactive}
+                wallpaperInfo={wallpaperInfo}
+                wallpaperDataUrl={wallpaperDataUrl}
+                wallpaperDim={wallpaperDim}
+                wallpaperBlur={wallpaperBlur}
+                wallpaperAccent={wallpaperAccent}
+                holidayDecorMode={holidayDecorMode}
+                holidaySnowEnabled={holidaySnowEnabled}
+                petEnabled={petEnabled}
+                playerBarStyle={playerBarStyle}
+                lyricsStageStyle={lyricsStageStyle}
+                importingWp={importingWp}
+                onSelectTheme={handleSelectTheme}
+                onSelectVisualMode={(mode) => {
+                  setVisualMode(mode);
+                  void persist({ ...settings, visualMode: mode });
                 }}
-                className="w-full cursor-pointer rounded-xl border border-white/10 bg-slate-900/90 px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none"
-              >
-                <option value="">跟随系统默认输出</option>
-                {audioDevices.map((dev) => (
-                  <option key={dev.name} value={dev.name}>
-                    {dev.name}
-                    {dev.isDefault ? "（系统默认）" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-              <div>
-                <p className="font-semibold text-white">
-                  系统媒体控制中心（Windows SMTC / macOS 正在播放）
-                </p>
-                <p className="text-xs text-white/50">
-                  在系统任务栏、锁屏与 Xbox Game Bar 展示当前曲目并响应切歌（关闭即停止广播）
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.systemMediaControls}
-                onChange={(e) =>
-                  void persist({
-                    ...settings,
-                    systemMediaControls: e.target.checked,
-                  })
-                }
-                className="h-4 w-4 cursor-pointer accent-teal-400"
+                onToggleAudioReactive={(enabled) => {
+                  setAuroraAudioReactive(enabled);
+                  void persist({ ...settings, auroraAudioReactive: enabled });
+                }}
+                onSelectHolidayMode={(mode) => {
+                  setHolidayDecorMode(mode);
+                  void persist({ ...settings, holidayDecorMode: mode });
+                }}
+                onToggleHolidaySnow={(enabled) => {
+                  setHolidaySnowEnabled(enabled);
+                  void persist({ ...settings, holidaySnowEnabled: enabled });
+                }}
+                onTogglePetEnabled={(enabled) => {
+                  setPetEnabled(enabled);
+                  void persist({ ...settings, petEnabled: enabled });
+                }}
+                onSelectPlayerBarStyle={(style) => {
+                  setPlayerBarStyle(style);
+                  void persist({ ...settings, playerBarStyle: style });
+                }}
+                onSelectLyricsStageStyle={(style) => {
+                  setLyricsStageStyle(style);
+                  void persist({ ...settings, lyricsStageStyle: style });
+                }}
+                onPickWallpaper={() => void handlePickWallpaper()}
+                onClearWallpaper={() => void handleClearWallpaper()}
+                onChangeDim={setWallpaperDim}
+                onCommitDim={(dim) => void persist({ ...settings, wallpaperDim: dim })}
+                onChangeBlur={setWallpaperBlur}
+                onCommitBlur={(blur) => void persist({ ...settings, wallpaperBlur: blur })}
+                onSelectAccent={(hex) => {
+                  setWallpaperAccent(hex);
+                  void persist({ ...settings, wallpaperAccent: hex });
+                }}
               />
-            </div>
+            )}
 
-            <div className="space-y-2 rounded-2xl bg-white/5 p-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-white/90">
-                  优先播放音质（流式分块缓存，无损不涨内存）
-                </p>
-                <span className="text-[11px] text-white/45">账号无权限时自动平滑降级</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {AUDIO_QUALITIES.map((q) => {
-                  const active = audioQuality === q.key;
-                  return (
+            {activeTab === "audio" && (
+              <div className="divide-y divide-white/[0.06]">
+                {/* Output Device */}
+                <div className="space-y-2.5 pb-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-white">输出设备</span>
                     <button
                       type="button"
-                      key={q.key}
-                      onClick={() => handleSelectQuality(q.key)}
-                      className={`cursor-pointer rounded-xl p-2.5 text-left transition ${
-                        active
-                          ? "bg-white/16 ring-1 ring-indigo-300/60"
-                          : "bg-white/6 hover:bg-white/11"
-                      }`}
+                      onClick={() => {
+                        if (!isTauriEnv()) return;
+                        void playerApi
+                          .listAudioOutputDevices()
+                          .then((list) => {
+                            setAudioDevices(list);
+                            showToast(`已刷新 ${list.length} 个音频设备`, "info");
+                          })
+                          .catch((err) => showToast(parseAppError(err).message, "error"));
+                      }}
+                      className="flex cursor-pointer items-center gap-1 rounded-lg bg-white/8 px-2 py-1 text-[11px] text-white/70 transition hover:bg-white/15 hover:text-white"
+                      title="刷新音频设备"
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-bold text-white">{q.label}</span>
-                        <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-200">
-                          {q.badge}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[10px] text-white/45">{q.desc}</p>
+                      <RefreshCw className="h-3 w-3" />
+                      刷新
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                  </div>
+                  <NordicSelect
+                    ariaLabel="音频输出设备"
+                    value={settings.audioOutputDevice ?? ""}
+                    onChange={(val) => {
+                      const trimmed = val.trim();
+                      void persist({
+                        ...settings,
+                        audioOutputDevice: trimmed ? trimmed : null,
+                      });
+                    }}
+                    options={[
+                      { value: "", label: "跟随系统默认输出" },
+                      ...audioDevices.map((dev) => ({
+                        value: dev.name,
+                        label: dev.name,
+                        meta: dev.isDefault ? "系统默认" : undefined,
+                      })),
+                    ]}
+                  />
+                </div>
 
-            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-              <div>
-                <p className="font-semibold text-white">本地磁盘音频缓存（上限 500 MB LRU）</p>
-                <p className="text-xs text-white/50">
-                  {cache
-                    ? `已缓存 ${cache.fileCount} 首 · 占用 ${formatBytes(cache.totalBytes)}`
-                    : "用于在桌面端提供零卡顿 Seek 与无缝连播"}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!isTauriEnv()) return;
-                  try {
-                    const updated = await settingsApi.clearAudioCache();
-                    setCache(updated);
-                    showToast("已清理本地音频缓存", "success");
-                  } catch (err) {
-                    showToast(parseAppError(err).message, "error");
-                  }
-                }}
-                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85 transition hover:bg-rose-500/25 hover:text-rose-200"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                清理缓存
-              </button>
-            </div>
+                {/* Preferred Quality */}
+                <div className="space-y-2.5 py-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-white">优先音质</span>
+                    <span className="text-[11px] text-white/45">无权限时自动降级</span>
+                  </div>
+                  <SegmentedControl
+                    fullWidth
+                    size="xs"
+                    ariaLabel="优先播放音质"
+                    value={audioQuality}
+                    onChange={handleSelectQuality}
+                    options={AUDIO_QUALITIES}
+                    indicatorClassName="theme-accent-pill"
+                    activeTextClassName="theme-accent-text"
+                  />
+                </div>
 
-            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-              <div>
-                <p className="font-semibold text-white">记住上次播放队列与进度（断点续播）</p>
-                <p className="text-xs text-white/50">
-                  仅保存在本机应用目录、绝不上传；关闭后会立即清除本地播放记录
-                </p>
+                {/* System Media Controls */}
+                <div className="flex items-center justify-between gap-4 py-4">
+                  <div>
+                    <p className="text-xs font-semibold text-white">系统媒体控制</p>
+                    <p className="mt-0.5 text-[11px] text-white/45">同步至系统锁屏与控制中心</p>
+                  </div>
+                  <NordicSwitch
+                    checked={settings.systemMediaControls}
+                    onChange={(checked) =>
+                      void persist({
+                        ...settings,
+                        systemMediaControls: checked,
+                      })
+                    }
+                    ariaLabel="系统媒体控制"
+                  />
+                </div>
+
+                {/* Playback Persistence */}
+                <div className="flex items-center justify-between gap-4 py-4">
+                  <div>
+                    <p className="text-xs font-semibold text-white">断点续播</p>
+                    <p className="mt-0.5 text-[11px] text-white/45">记住上次播放队列与进度</p>
+                  </div>
+                  <NordicSwitch
+                    checked={settings.persistPlaybackState}
+                    onChange={(checked) =>
+                      void persist({
+                        ...settings,
+                        persistPlaybackState: checked,
+                      })
+                    }
+                    ariaLabel="断点续播"
+                  />
+                </div>
+
+                {/* Disk Cache */}
+                <div className="flex items-center justify-between gap-4 py-4">
+                  <div>
+                    <p className="text-xs font-semibold text-white">本地音频缓存</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-white/45">
+                      {cache
+                        ? `${cache.fileCount} 首 · ${formatBytes(cache.totalBytes)} / 500 MB`
+                        : "上限 500 MB"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!isTauriEnv()) return;
+                      try {
+                        const updated = await settingsApi.clearAudioCache();
+                        setCache(updated);
+                        showToast("已清理音频缓存", "success");
+                      } catch (err) {
+                        showToast(parseAppError(err).message, "error");
+                      }
+                    }}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/85 transition hover:bg-rose-500/22 hover:text-rose-200"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    清理
+                  </button>
+                </div>
+
+                {/* Clear Playback History */}
+                <div className="flex items-center justify-between gap-4 pt-4">
+                  <div>
+                    <p className="text-xs font-semibold text-white">本地播放记录</p>
+                    <p className="mt-0.5 text-[11px] text-white/45">删除本机保存的队列与进度</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!isTauriEnv()) return;
+                      try {
+                        await playerApi.clearPersistedPlaybackState();
+                        showToast("已清除本地播放记录", "success");
+                      } catch (err) {
+                        showToast(parseAppError(err).message, "error");
+                      }
+                    }}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/85 transition hover:bg-rose-500/22 hover:text-rose-200"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    清除
+                  </button>
+                </div>
               </div>
-              <input
-                type="checkbox"
-                checked={settings.persistPlaybackState}
-                onChange={(e) =>
+            )}
+
+            {activeTab === "game" && (
+              <GameGuardSection
+                settings={settings}
+                platform={platform}
+                onPersist={(next) => void persist(next)}
+              />
+            )}
+
+            {activeTab === "shortcuts" && (
+              <ShortcutsSection
+                shortcuts={settings.shortcuts}
+                recordingShortcut={recordingShortcut}
+                onToggleRecord={setRecordingShortcut}
+                onResetDefaults={() => {
+                  setRecordingShortcut(null);
                   void persist({
                     ...settings,
-                    persistPlaybackState: e.target.checked,
+                    shortcuts: DEFAULT_GLOBAL_SHORTCUTS,
+                  });
+                }}
+              />
+            )}
+
+            {activeTab === "about" && (
+              <UpdateCenterSection
+                appVersion={appVersion}
+                updateResult={updateResult}
+                checkingUpdates={checkingUpdates}
+                autoCheckUpdates={settings.autoCheckUpdates}
+                stealthCount={stealthCount}
+                scrobbleCount={scrobble.syncedCount}
+                scrobbleMins={Math.round(scrobble.syncedSecs / 60)}
+                onOpenWhatsNew={() => {
+                  setOpen(false);
+                  openWhatsNew(false);
+                }}
+                onOpenDownloadPage={() => void openDownloadPage()}
+                onCheckUpdates={() => void checkUpdates(true)}
+                onToggleAutoCheck={(enabled) =>
+                  void persist({
+                    ...settings,
+                    autoCheckUpdates: enabled,
                   })
                 }
-                className="h-4 w-4 cursor-pointer accent-teal-400"
               />
-            </div>
-
-            <div className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-              <div>
-                <p className="font-semibold text-white">本地播放记录隐私清理</p>
-                <p className="text-xs text-white/50">立即删除本机保存的上次队列、音量与进度记录</p>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!isTauriEnv()) return;
-                  try {
-                    await playerApi.clearPersistedPlaybackState();
-                    showToast("已清除本地播放记录", "success");
-                  } catch (err) {
-                    showToast(parseAppError(err).message, "error");
-                  }
-                }}
-                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85 transition hover:bg-rose-500/25 hover:text-rose-200"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                清除记录
-              </button>
-            </div>
-          </section>
-
-          {/* Scrobble & Stealth Stats */}
-          <section className="space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-emerald-300 uppercase">
-              <ShieldCheck className="h-4 w-4" />
-              潜行统计与听歌时长同步
-            </div>
-            <div className="rounded-2xl bg-white/5 p-4 text-xs">
-              <p className="text-white/75">
-                本次运行已潜行 <strong className="text-white">{stealthCount}</strong> 次 ·
-                已同步网易云听歌{" "}
-                <strong className="text-emerald-300">{scrobble.syncedCount}</strong> 首（约{" "}
-                <strong className="text-emerald-300">{Math.round(scrobble.syncedSecs / 60)}</strong>{" "}
-                分钟）
-              </p>
-            </div>
-          </section>
-
-          <UpdateCenterSection
-            appVersion={appVersion}
-            updateResult={updateResult}
-            checkingUpdates={checkingUpdates}
-            autoCheckUpdates={settings.autoCheckUpdates}
-            onOpenWhatsNew={() => {
-              setOpen(false);
-              openWhatsNew(false);
-            }}
-            onOpenDownloadPage={() => void openDownloadPage()}
-            onCheckUpdates={() => void checkUpdates(true)}
-            onToggleAutoCheck={(enabled) =>
-              void persist({
-                ...settings,
-                autoCheckUpdates: enabled,
-              })
-            }
-          />
+            )}
+          </div>
         </div>
       </div>
     </div>

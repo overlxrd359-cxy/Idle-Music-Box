@@ -39,10 +39,28 @@ describe("colorPalette", () => {
     expect(r).toBeGreaterThan(b);
   });
 
-  it("falls back safely when pixel buffer is entirely monochrome or transparent", () => {
-    const gray = new Uint8ClampedArray([20, 20, 20, 255, 250, 250, 250, 255, 255, 0, 0, 0]);
-    const palette = extractPaletteFromPixels(gray);
-    expect(palette.primary).toBe("#2dd4bf");
+  it("produces luminous pearl-white for white covers even with tiny green icons, and graphite for noir covers", () => {
+    // 96% pure white + 4% vivid green sticker -> must stay pearl-white, NOT snap to green
+    const whiteWithGreenLogo: number[] = [];
+    for (let i = 0; i < 96; i++) whiteWithGreenLogo.push(248, 249, 250, 255);
+    for (let i = 0; i < 4; i++) whiteWithGreenLogo.push(24, 210, 96, 255);
+    const whitePal = extractPaletteFromPixels(whiteWithGreenLogo);
+    const wr = Number.parseInt(whitePal.primary.slice(1, 3), 16);
+    const wg = Number.parseInt(whitePal.primary.slice(3, 5), 16);
+    const wb = Number.parseInt(whitePal.primary.slice(5, 7), 16);
+    const [, ws, wl] = rgbToHsl(wr, wg, wb);
+    expect(ws).toBeLessThan(0.22);
+    expect(wl).toBeGreaterThan(0.75);
+
+    // Pure dark monochrome noir -> muted graphite silver, NOT teal #2dd4bf
+    const noir = new Uint8ClampedArray([20, 20, 20, 255, 28, 30, 32, 255, 0, 0, 0, 0]);
+    const noirPal = extractPaletteFromPixels(noir);
+    const nr = Number.parseInt(noirPal.primary.slice(1, 3), 16);
+    const ng = Number.parseInt(noirPal.primary.slice(3, 5), 16);
+    const nb = Number.parseInt(noirPal.primary.slice(5, 7), 16);
+    const [, ns] = rgbToHsl(nr, ng, nb);
+    expect(noirPal.primary).not.toBe("#2dd4bf");
+    expect(ns).toBeLessThan(0.22);
   });
 
   it("produces deterministic palettes per track seed and distinct tokens per theme", () => {
@@ -50,12 +68,13 @@ describe("colorPalette", () => {
     const a2 = deterministicTrackPalette("qq-0039MnYb0qxYhV:晴天");
     expect(a1).toEqual(a2);
 
-    const sakura = computeThemeAccentTokens("vinyl_obsidian", a1, null);
-    expect(sakura.primary).toBe("#fb7185");
+    const rain = computeThemeAccentTokens("vinyl_obsidian", a1, null);
+    expect(rain.primary).toBe("#f59e0b");
     expect(isLightThemePreset("vinyl_obsidian")).toBe(false);
 
-    const morning = computeThemeAccentTokens("matte_slate", a1, null);
-    expect(morning.primary).toBe("#0284c7");
+    const seaSalt = computeThemeAccentTokens("matte_slate", a1, null);
+    expect(seaSalt.primary).toBe("#0284c7");
+    expect(seaSalt.accent).toBe("#0369a1");
     expect(isLightThemePreset("matte_slate")).toBe(true);
 
     const mesh = computeThemeAccentTokens("album_glow", a1, null);

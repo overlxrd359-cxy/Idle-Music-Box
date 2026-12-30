@@ -41,33 +41,30 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#060913] px-6 text-center text-white">
-        <div className="max-w-md space-y-4 rounded-3xl border border-white/12 bg-white/5 p-7 backdrop-blur-xl">
-          <div className="text-xs font-bold tracking-widest text-rose-300 uppercase">
-            UI Render Recovery
-          </div>
-          <h1 className="text-lg font-bold text-white">界面遇到意外异常</h1>
-          <p className="text-xs leading-relaxed text-white/65">
-            Rust 后台音频核心不受影响。你可以尝试直接恢复界面或重新加载窗口。
+        <div className="max-w-md space-y-4 rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl">
+          <h1 className="text-base font-bold text-white">界面遇到意外异常</h1>
+          <p className="text-xs leading-relaxed text-white/60">
+            后台音频播放不受影响，可尝试恢复或重载窗口。
           </p>
           {this.state.errorMessage && (
-            <pre className="max-h-28 overflow-auto rounded-xl bg-black/40 p-3 text-left text-[11px] text-rose-200/90">
+            <pre className="max-h-28 overflow-auto rounded-lg bg-black/40 p-3 text-left text-[11px] text-rose-200/90">
               {this.state.errorMessage}
             </pre>
           )}
-          <div className="flex items-center justify-center gap-3 pt-1">
+          <div className="flex items-center justify-center gap-2.5 pt-1">
             <button
               type="button"
               onClick={this.handleRecover}
-              className="cursor-pointer rounded-xl bg-white/12 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+              className="cursor-pointer rounded-lg bg-white/12 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
             >
-              尝试恢复界面
+              尝试恢复
             </button>
             <button
               type="button"
               onClick={this.handleReload}
-              className="cursor-pointer rounded-xl bg-teal-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-teal-300"
+              className="cursor-pointer rounded-lg bg-white px-4 py-2 text-xs font-bold text-slate-950 transition hover:opacity-90"
             >
-              重新加载窗口
+              重新加载
             </button>
           </div>
         </div>

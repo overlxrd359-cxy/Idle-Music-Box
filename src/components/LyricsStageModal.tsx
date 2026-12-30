@@ -33,11 +33,13 @@ import {
   SleepTimerPopover,
   VolumeControlPopover,
 } from "@/components/PlaybackControlPopovers";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { WaveformSeekbar } from "@/components/ui/WaveformSeekbar";
 import { VinylTurntable } from "@/components/VinylTurntable";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { isLightThemePreset } from "@/lib/colorPalette";
 import { parseAppError } from "@/lib/errors";
-import { findActiveLyricIndex, formatTime } from "@/lib/format";
+import { findActiveLyricIndex } from "@/lib/format";
 import { isHolidayDecorActive } from "@/lib/holiday";
 import { isTauriEnv, settingsApi } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
@@ -101,7 +103,6 @@ export function LyricsStageModal() {
 
   const [showTranslation, setShowTranslation] = useState(true);
   const [fontScale, setFontScale] = useState<"sm" | "md" | "lg">("md");
-  const [draggingPos, setDraggingPos] = useState<number | null>(null);
   const [showCrossfade, setShowCrossfade] = useState(false);
   const [showSleepTimer, setShowSleepTimer] = useState(false);
   const [showVolume, setShowVolume] = useState(false);
@@ -177,6 +178,9 @@ export function LyricsStageModal() {
 
   useEffect(() => {
     if (isLyricsOpen) {
+      // Trigger auto-centering when the active line or stage layout changes
+      void activeLyricIdx;
+      void lyricsStageStyle;
       activeLineRef.current?.scrollIntoView({
         behavior: "smooth",
         block: "center",
@@ -228,8 +232,7 @@ export function LyricsStageModal() {
 
   if (!isLyricsOpen || !currentTrack) return null;
 
-  const displayPos = draggingPos ?? positionSecs;
-  const progressPct = Math.min(100, Math.max(0, (displayPos / durationSecs) * 100));
+  const waveformSeed = `${currentTrack.id}:${currentTrack.title}`;
 
   const handleHeaderDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
     if (!inTauri) return;
@@ -255,7 +258,7 @@ export function LyricsStageModal() {
         return (
           <button
             type="button"
-            key={`${line.time}-${i}`}
+            key={`${line.time}-${line.text}`}
             ref={active ? activeLineRef : null}
             onClick={() => seek(line.time)}
             className={`block w-full cursor-pointer transition-all duration-300 ${
@@ -282,7 +285,7 @@ export function LyricsStageModal() {
     /* Translucent frosted stage lets all 5 flagship living scenes shine through (dark OR luminous light) */
     <div
       onMouseMove={isFocusMode ? bumpFocusChrome : undefined}
-      className="lyrics-stage-backdrop fixed inset-0 z-40 flex flex-col backdrop-blur-md"
+      className="lyrics-stage-backdrop stage-enter fixed inset-0 z-40 flex flex-col backdrop-blur-md"
     >
       {/* Subtle dynamic cover-reactive ambient glow layer */}
       {themePreset !== "aurora" && (
@@ -341,25 +344,21 @@ export function LyricsStageModal() {
         )}
 
         <div className="flex shrink-0 items-center gap-2">
-          {/* 4-Style Stage Switcher */}
-          <div className="flex items-center rounded-xl bg-white/8 p-0.5 backdrop-blur-md">
-            {STAGE_STYLES.map(({ key, label, Icon }) => {
-              const active = lyricsStageStyle === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => handleSelectStageStyle(key)}
-                  className={`flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                    active ? "theme-accent-pill" : "text-white/65 hover:text-white"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Gliding 4-Style Stage Switcher */}
+          <SegmentedControl
+            size="xs"
+            ariaLabel="全屏舞台样式"
+            value={lyricsStageStyle}
+            onChange={handleSelectStageStyle}
+            options={STAGE_STYLES.map(({ key, label, Icon }) => ({
+              key,
+              label,
+              icon: <Icon className="h-3.5 w-3.5" />,
+            }))}
+            className="backdrop-blur-md"
+            indicatorClassName="theme-accent-pill"
+            activeTextClassName="theme-accent-text"
+          />
 
           {hasTranslation && (
             <button
@@ -463,38 +462,13 @@ export function LyricsStageModal() {
               focusChromeHidden ? "pointer-events-none translate-y-4 opacity-0" : "opacity-100"
             }`}
           >
-            <div className="flex items-center gap-3">
-              <span className="w-9 font-mono text-[11px] text-white/55">
-                {formatTime(displayPos)}
-              </span>
-              <div className="relative flex h-4 flex-1 items-center">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/14">
-                  <div
-                    className="theme-progress-fill h-full"
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={durationSecs}
-                  step={0.1}
-                  value={Math.min(displayPos, durationSecs)}
-                  onChange={(e) => setDraggingPos(Number(e.target.value))}
-                  onMouseUp={() => {
-                    if (draggingPos !== null) {
-                      seek(draggingPos);
-                      setDraggingPos(null);
-                    }
-                  }}
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                  aria-label="播放进度"
-                />
-              </div>
-              <span className="w-9 text-right font-mono text-[11px] text-white/55">
-                {formatTime(durationSecs)}
-              </span>
-            </div>
+            <WaveformSeekbar
+              seed={waveformSeed}
+              positionSecs={positionSecs}
+              durationSecs={durationSecs}
+              onSeek={seek}
+              barCount={48}
+            />
 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1">
@@ -593,20 +567,28 @@ export function LyricsStageModal() {
                 />
               </div>
             ) : lyricsStageStyle === "vinyl" ? (
-              <VinylTurntable
-                coverUrl={currentTrack.coverUrl}
-                coverGradient={currentTrack.coverGradient}
-                title={currentTrack.title}
-                isPlaying={isPlaying}
-                lightMode={isLightTheme}
-                accentHex={
-                  themePreset === "vinyl_obsidian"
-                    ? "#fb7185"
-                    : isLightTheme
-                      ? "#0284c7"
-                      : activeAurora.primary
-                }
-              />
+              <button
+                type="button"
+                onClick={togglePlay}
+                title={isPlaying ? "点击唱片暂停" : "点击唱片播放"}
+                aria-label={isPlaying ? "暂停播放" : "开始播放"}
+                className="cursor-pointer rounded-full transition-transform duration-200 active:scale-[0.985]"
+              >
+                <VinylTurntable
+                  coverUrl={currentTrack.coverUrl}
+                  coverGradient={currentTrack.coverGradient}
+                  title={currentTrack.title}
+                  isPlaying={isPlaying}
+                  lightMode={isLightTheme}
+                  accentHex={
+                    themePreset === "vinyl_obsidian"
+                      ? "#f59e0b"
+                      : isLightTheme
+                        ? "#0284c7"
+                        : activeAurora.primary
+                  }
+                />
+              </button>
             ) : (
               <div className="relative h-72 w-72 sm:h-84 sm:w-84">
                 <div
@@ -656,10 +638,13 @@ export function LyricsStageModal() {
                   <button
                     type="button"
                     onClick={toggleCurrentLike}
-                    title={isLiked ? "取消红心" : "喜欢这首歌"}
-                    className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-rose-400"
+                    title={isLiked ? "取消喜欢" : "喜欢"}
+                    className="cursor-pointer rounded-xl p-2 text-white/65 transition hover:bg-white/10 hover:text-rose-400 active:scale-90"
                   >
-                    <Heart className={`h-5 w-5 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                    <Heart
+                      key={isLiked ? "stage-liked" : "stage-unliked"}
+                      className={`h-5 w-5 ${isLiked ? "heart-pop fill-rose-500 text-rose-500" : ""}`}
+                    />
                   </button>
                   {isPersonalFm && (
                     <button
@@ -682,45 +667,15 @@ export function LyricsStageModal() {
                 </div>
               </div>
 
-              {/* Theme-linked Seekbar */}
-              <div className="mt-5 flex items-center gap-2.5">
-                <span className="w-9 font-mono text-[11px] text-white/50">
-                  {formatTime(displayPos)}
-                </span>
-                <div className="relative flex h-4 flex-1 items-center">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/14">
-                    <div
-                      className="theme-progress-fill h-full"
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={durationSecs}
-                    step={0.1}
-                    value={Math.min(displayPos, durationSecs)}
-                    onChange={(e) => setDraggingPos(Number(e.target.value))}
-                    onMouseUp={() => {
-                      if (draggingPos !== null) {
-                        seek(draggingPos);
-                        setDraggingPos(null);
-                      }
-                    }}
-                    onTouchEnd={() => {
-                      if (draggingPos !== null) {
-                        seek(draggingPos);
-                        setDraggingPos(null);
-                      }
-                    }}
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    aria-label="播放进度"
-                  />
-                </div>
-                <span className="w-9 text-right font-mono text-[11px] text-white/50">
-                  {formatTime(durationSecs)}
-                </span>
-              </div>
+              {/* Deterministic Soundscape Waveform Seekbar */}
+              <WaveformSeekbar
+                seed={waveformSeed}
+                positionSecs={positionSecs}
+                durationSecs={durationSecs}
+                onSeek={seek}
+                barCount={40}
+                className="mt-4"
+              />
 
               {/* Transport */}
               <div className="mt-5 flex items-center justify-center gap-7">

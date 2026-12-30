@@ -19,4 +19,3 @@
 - **工程预防性整备（CI & 红线 E 前瞻）**：
   - 将 `.github/workflows/release.yml` 拆分为 `verify-windows → build-windows` 与 `verify-macos → build-macos` 双端解耦，避免 GitHub macOS arm64 runner 排队超时阻塞 Windows 出包。
   - 后续扩展核心协议或新增 Tauri Command 时，按领域拆分逼近 1000 行的 `netease/client.rs`（973 行）、`qq/client.rs`（937 行）、`lib.rs`（~970 行）。
-  - 清零全仓前端 Biome warning。

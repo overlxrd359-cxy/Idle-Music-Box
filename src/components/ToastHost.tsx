@@ -25,12 +25,12 @@ export function ToastHost() {
             ? "text-rose-300"
             : toast.kind === "success"
               ? "text-emerald-300"
-              : "text-teal-300";
+              : "theme-accent-text";
 
         return (
           <div
             key={toast.id}
-            className={`theme-surface-dark pointer-events-auto flex max-w-md items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-xs font-medium shadow-2xl backdrop-blur-xl transition-all ${tone}`}
+            className={`theme-surface-dark surface-enter pointer-events-auto flex max-w-md items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-2xl backdrop-blur-xl transition-all ${tone}`}
           >
             <Icon className={`h-4 w-4 shrink-0 ${iconColor}`} />
             <span className="leading-snug">{toast.message}</span>

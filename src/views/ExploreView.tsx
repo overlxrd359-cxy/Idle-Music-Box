@@ -1,6 +1,7 @@
 import { Play, RefreshCw, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CoverArt } from "@/components/CoverArt";
+import { CardGridSkeleton } from "@/components/Skeletons";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import {
@@ -49,6 +50,7 @@ export function ExploreView() {
   }, [activeProvider, loadQqToplists]);
 
   useEffect(() => {
+    void reloadNonce;
     if (!isTauriEnv()) return;
     let cancelled = false;
     setLoading(true);
@@ -131,14 +133,9 @@ export function ExploreView() {
     <div className="mx-auto max-w-[1200px] space-y-10 pb-14">
       {isQq && featuredToplists.length > 0 && (
         <section>
-          <div className="mb-4 flex items-center gap-2.5">
-            <Trophy className="h-5 w-5 text-emerald-300" />
-            <h3 className="text-[22px] font-extrabold tracking-tight text-white">
-              QQ 音乐官方巅峰榜
-            </h3>
-            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
-              每日更新
-            </span>
+          <div className="mb-4 flex items-center gap-2">
+            <Trophy className="theme-accent-text h-4 w-4" />
+            <h3 className="text-[22px] font-extrabold tracking-tight text-white">巅峰榜</h3>
           </div>
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
             {featuredToplists.map((top) => (
@@ -182,31 +179,19 @@ export function ExploreView() {
       )}
 
       <div>
-        <div className="flex items-center gap-3">
-          <h2 className="text-[32px] font-extrabold tracking-tight text-white">发现</h2>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${
-              isQq
-                ? "bg-emerald-500/18 text-emerald-300 ring-emerald-400/30"
-                : "bg-white/10 text-white/70 ring-white/12"
-            }`}
-          >
-            {isQq ? "QQ 音乐歌单广场" : "网易云歌单广场"}
-          </span>
-        </div>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <h2 className="text-[28px] font-extrabold tracking-tight text-white">发现</h2>
+        <div className="mt-4 flex flex-wrap gap-1.5">
           {EXPLORE_CATS.map((cat) => {
             const active = selectedCat === cat;
             return (
               <button
+                type="button"
                 key={cat}
                 onClick={() => setSelectedCat(cat)}
-                className={`cursor-pointer rounded-lg px-4 py-1.5 text-sm font-semibold transition ${
+                className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? isQq
-                      ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/30"
-                      : "bg-white/16 text-white"
-                    : "bg-white/6 text-white/55 hover:bg-white/12 hover:text-white"
+                    ? "theme-accent-pill"
+                    : "bg-white/[0.05] text-white/55 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 {cat}
@@ -217,9 +202,7 @@ export function ExploreView() {
       </div>
 
       {loading && isEmpty ? (
-        <div className="py-16 text-center text-sm text-white/50">
-          正在从{isQq ? " QQ 音乐" : "网易云"}加载「{selectedCat}」精选歌单...
-        </div>
+        <CardGridSkeleton count={10} />
       ) : !isEmpty ? (
         <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
           {isQq
@@ -251,9 +234,9 @@ export function ExploreView() {
                         e.stopPropagation();
                         void playQqPlaylist(pl.id);
                       }}
-                      className="absolute inset-0 m-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-emerald-400/35 text-white opacity-0 backdrop-blur-md transition group-hover:opacity-100 hover:scale-110 hover:bg-emerald-400 hover:text-slate-950"
+                      className="absolute right-2.5 bottom-2.5 flex h-10 w-10 translate-y-1 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 opacity-0 shadow-lg transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105"
                     >
-                      <Play className="ml-0.5 h-5 w-5 fill-current" />
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
                     </button>
                   </div>
                   <p className="mt-3 line-clamp-2 text-sm font-semibold text-white/95">
@@ -292,9 +275,9 @@ export function ExploreView() {
                         e.stopPropagation();
                         void playNcmPlaylist(pl.id);
                       }}
-                      className="absolute inset-0 m-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white/25 text-white opacity-0 backdrop-blur-md transition group-hover:opacity-100 hover:scale-110 hover:bg-white hover:text-slate-950"
+                      className="absolute right-2.5 bottom-2.5 flex h-10 w-10 translate-y-1 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 opacity-0 shadow-lg transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105"
                     >
-                      <Play className="ml-0.5 h-5 w-5 fill-current" />
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
                     </button>
                   </div>
                   <p className="mt-3 line-clamp-2 text-sm font-semibold text-white/95">

@@ -132,7 +132,7 @@ export function CommandPaletteModal() {
       {
         id: "action-stealth",
         group: "常用操作",
-        label: "进入潜行模式（销毁 WebView · ~12 MB）",
+        label: "进入潜行模式",
         keywords: "stealth qianxing 潜行 游戏 省内存",
         icon: Ghost,
         run: () => void enterStealthMode(),
@@ -140,19 +140,19 @@ export function CommandPaletteModal() {
       {
         id: "action-provider",
         group: "常用操作",
-        label: `切换音乐平台至 ${activeProvider === "qq" ? "网易云音乐" : "QQ 音乐"}`,
+        label: `切换平台至 ${activeProvider === "qq" ? "网易云音乐" : "QQ 音乐"}`,
         keywords: "provider qq netease 网易云 平台 切换",
         icon: ArrowRightLeft,
         run: () => {
           const next = activeProvider === "qq" ? "netease" : "qq";
           setActiveProvider(next);
-          showToast(`已切换至 ${next === "qq" ? "QQ 音乐" : "网易云音乐"} 工作区`, "info", 1800);
+          showToast(`已切换至 ${next === "qq" ? "QQ 音乐" : "网易云音乐"}`, "info", 1800);
         },
       },
       {
         id: "action-lyrics",
         group: "常用操作",
-        label: isLyricsOpen ? "收起全屏歌词舞台" : "展开全屏沉浸歌词舞台",
+        label: isLyricsOpen ? "收起歌词舞台" : "展开歌词舞台",
         keywords: "lyrics stage 歌词 全屏 L",
         badge: "L",
         icon: Maximize2,
@@ -161,7 +161,7 @@ export function CommandPaletteModal() {
       {
         id: "action-queue",
         group: "常用操作",
-        label: isQueueOpen ? "关闭播放队列抽屉" : "打开播放队列（支持搜歌与排序）",
+        label: isQueueOpen ? "关闭播放队列" : "打开播放队列",
         keywords: "queue 队列 列表 Q",
         badge: "Q",
         icon: ListMusic,
@@ -170,42 +170,42 @@ export function CommandPaletteModal() {
       {
         id: "action-pet",
         group: "常用操作",
-        label: petEnabled ? "隐藏「小uu」音乐桌宠" : "显示「小uu」音乐桌宠",
+        label: petEnabled ? "隐藏「小uu」桌宠" : "显示「小uu」桌宠",
         keywords: "pet xiaouu 小uu 桌宠",
         icon: Sparkles,
         run: () => {
           const next = !petEnabled;
           setPetEnabled(next);
           patchSetting({ petEnabled: next });
-          showToast(next ? "已唤醒「小uu」音乐桌宠" : "已隐藏「小uu」音乐桌宠", "info", 1800);
+          showToast(next ? "已唤醒「小uu」桌宠" : "已隐藏「小uu」桌宠", "info", 1800);
         },
       },
       {
         id: "action-sleep-30",
         group: "常用操作",
-        label: "睡眠定时器：30 分钟后柔和淡出暂停",
+        label: "睡眠定时 · 30 分钟后暂停",
         keywords: "sleep timer 30 睡眠 定时",
         icon: Moon,
         run: () => {
           void setSleepTimer("countdown", 30);
-          showToast("已开启睡眠定时器：30 分钟后暂停", "success", 2200);
+          showToast("睡眠定时：30 分钟后暂停", "success", 2200);
         },
       },
       {
         id: "action-sleep-after",
         group: "常用操作",
-        label: "睡眠定时器：播完当前曲目后暂停",
+        label: "睡眠定时 · 播完本曲后暂停",
         keywords: "sleep after track 播完本曲 睡眠",
         icon: Moon,
         run: () => {
           void setSleepTimer("afterTrack", null);
-          showToast("已设定：播完当前曲目后自动暂停", "success", 2200);
+          showToast("播完本曲后自动暂停", "success", 2200);
         },
       },
       {
         id: "action-settings",
         group: "常用操作",
-        label: "打开设置中心",
+        label: "打开设置",
         keywords: "settings config 设置 偏好 主题",
         badge: "⌘,",
         icon: Settings,
@@ -215,7 +215,7 @@ export function CommandPaletteModal() {
       {
         id: "nav-home",
         group: "页面导航",
-        label: "前往首页",
+        label: "首页",
         keywords: "home 首页",
         icon: Home,
         run: () => navigate({ name: "home" }),
@@ -223,7 +223,7 @@ export function CommandPaletteModal() {
       {
         id: "nav-daily",
         group: "页面导航",
-        label: activeProvider === "qq" ? "前往 QQ 每日 30 首推荐" : "前往网易云每日推荐",
+        label: activeProvider === "qq" ? "每日 30 首" : "每日推荐",
         keywords: "daily 每日推荐 30首",
         icon: CalendarHeart,
         run: () => navigate({ name: "daily" }),
@@ -231,7 +231,7 @@ export function CommandPaletteModal() {
       {
         id: "nav-explore",
         group: "页面导航",
-        label: "前往发现广场 / 排行榜",
+        label: "发现广场",
         keywords: "explore 发现 榜单 歌单",
         icon: Compass,
         run: () => navigate({ name: "explore" }),
@@ -239,7 +239,7 @@ export function CommandPaletteModal() {
       {
         id: "nav-library",
         group: "页面导航",
-        label: "前往我的音乐库",
+        label: "音乐库",
         keywords: "library 音乐库 我喜欢 本地",
         icon: Library,
         run: () => navigate({ name: "library" }),
@@ -248,7 +248,7 @@ export function CommandPaletteModal() {
       {
         id: "theme-aurora",
         group: "视觉主题",
-        label: "主题：极光夜空（WebGL2 北极光 + 流星）",
+        label: "主题 · 极光夜空",
         keywords: "theme aurora 极光 夜空 主题",
         badge: themePreset === "aurora" ? "当前" : undefined,
         icon: Palette,
@@ -257,16 +257,16 @@ export function CommandPaletteModal() {
       {
         id: "theme-vinyl",
         group: "视觉主题",
-        label: "主题：绯樱暮色（WebGL2 晚霞云海 + 樱瓣暖玻璃）",
-        keywords: "theme sakura twilight sunset vinyl 绯樱 暮色 晚霞 日落 樱花 主题",
+        label: "主题 · 霓虹雨窗",
+        keywords: "theme neon rain window tokyo lofi bokeh 霓虹 雨窗 雨夜 深夜 散景 主题",
         badge: themePreset === "vinyl_obsidian" ? "当前" : undefined,
         icon: Palette,
-        run: () => switchTheme("vinyl_obsidian", "绯樱暮色"),
+        run: () => switchTheme("vinyl_obsidian", "霓虹雨窗"),
       },
       {
         id: "theme-mesh",
         group: "视觉主题",
-        label: "主题：流体唱片（WebGL2 随当前封面液态流光）",
+        label: "主题 · 流体唱片",
         keywords: "theme album glow fluid mesh 流体 唱片 专辑 变色 液态 主题",
         badge: themePreset === "album_glow" ? "当前" : undefined,
         icon: Palette,
@@ -275,16 +275,17 @@ export function CommandPaletteModal() {
       {
         id: "theme-slate",
         group: "视觉主题",
-        label: "主题：晨雾晴空（WebGL2 日光云海 · 瓷白浅色模式）",
-        keywords: "theme morning mist light daylight 晨雾 晴空 浅色 白天 亮色 日光 主题",
+        label: "主题 · 海盐晴空（浅色）",
+        keywords:
+          "theme sea salt sky morning mist light daylight 海盐 晴空 云海 浅色 白天 亮色 日光 主题",
         badge: themePreset === "matte_slate" ? "当前" : undefined,
         icon: Palette,
-        run: () => switchTheme("matte_slate", "晨雾晴空"),
+        run: () => switchTheme("matte_slate", "海盐晴空"),
       },
       {
         id: "theme-wallpaper",
         group: "视觉主题",
-        label: "主题：壁纸工坊 2.0（静态壁纸 + 智能提色）",
+        label: "主题 · 壁纸工坊",
         keywords: "theme wallpaper diy 壁纸 主题",
         badge: themePreset === "custom_wallpaper" ? "当前" : undefined,
         icon: Palette,
@@ -294,16 +295,16 @@ export function CommandPaletteModal() {
       {
         id: "bar-classic",
         group: "播放器样式",
-        label: "底栏样式：经典全宽玻璃栏",
+        label: "底栏 · 经典全宽",
         keywords: "player bar classic 经典 底栏 样式",
         badge: playerBarStyle === "classic" ? "当前" : undefined,
         icon: LayoutTemplate,
-        run: () => switchBar("classic", "经典全宽栏"),
+        run: () => switchBar("classic", "经典全宽"),
       },
       {
         id: "bar-floating",
         group: "播放器样式",
-        label: "底栏样式：悬浮灵动岛",
+        label: "底栏 · 悬浮灵动岛",
         keywords: "player bar floating 悬浮 灵动岛 胶囊 底栏 样式",
         badge: playerBarStyle === "floating" ? "当前" : undefined,
         icon: LayoutTemplate,
@@ -312,16 +313,16 @@ export function CommandPaletteModal() {
       {
         id: "bar-vinyl",
         group: "播放器样式",
-        label: "底栏样式：黑胶紧凑条",
+        label: "底栏 · 黑胶紧凑",
         keywords: "player bar vinyl 黑胶 紧凑 底栏 样式",
         badge: playerBarStyle === "vinyl" ? "当前" : undefined,
         icon: LayoutTemplate,
-        run: () => switchBar("vinyl", "黑胶紧凑条"),
+        run: () => switchBar("vinyl", "黑胶紧凑"),
       },
       {
         id: "stage-editorial",
         group: "播放器样式",
-        label: "全屏舞台：流体画报",
+        label: "舞台 · 流体画报",
         keywords: "stage editorial 画报 全屏 歌词 样式",
         badge: lyricsStageStyle === "editorial" ? "当前" : undefined,
         icon: Disc3,
@@ -330,29 +331,29 @@ export function CommandPaletteModal() {
       {
         id: "stage-vinyl",
         group: "播放器样式",
-        label: "全屏舞台：拟真黑胶唱片机",
+        label: "舞台 · 黑胶唱机",
         keywords: "stage vinyl 黑胶 唱片机 唱针 全屏 样式",
         badge: lyricsStageStyle === "vinyl" ? "当前" : undefined,
         icon: Disc3,
-        run: () => switchStage("vinyl", "黑胶唱片机"),
+        run: () => switchStage("vinyl", "黑胶唱机"),
       },
       {
         id: "stage-focus",
         group: "播放器样式",
-        label: "全屏舞台：大字专注模式",
+        label: "舞台 · 大字专注",
         keywords: "stage focus 专注 大字 全屏 歌词 样式",
         badge: lyricsStageStyle === "focus" ? "当前" : undefined,
         icon: Disc3,
-        run: () => switchStage("focus", "大字专注模式"),
+        run: () => switchStage("focus", "大字专注"),
       },
       {
         id: "stage-coverflow",
         group: "播放器样式",
-        label: "全屏舞台：3D Coverflow 队列",
+        label: "舞台 · 3D 队列",
         keywords: "stage coverflow 3d 封面流 队列 样式",
         badge: lyricsStageStyle === "coverflow" ? "当前" : undefined,
         icon: Disc3,
-        run: () => switchStage("coverflow", "3D Coverflow 队列"),
+        run: () => switchStage("coverflow", "3D 队列"),
       },
     );
 
@@ -397,7 +398,7 @@ export function CommandPaletteModal() {
       onClick={() => setOpen(false)}
     >
       <div
-        className="glass-panel flex max-h-[68vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+        className="glass-panel surface-enter flex max-h-[68vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input */}

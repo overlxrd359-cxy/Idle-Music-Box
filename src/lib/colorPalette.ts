@@ -1,3 +1,4 @@
+import { wallpaperApi } from "@/lib/tauri";
 import type { AuroraPalette, ThemePreset } from "@/types/music";
 
 export interface ThemeAccentTokens {
@@ -103,29 +104,86 @@ function buildHarmonizedTriad(baseHue: number, baseSat: number, baseLig: number)
 
 /**
  * Pure pixel-buffer palette extractor (`RGBA` Uint8ClampedArray/Uint8Array).
- * Buckets pixels into 12 hue sectors, weights vivid mid-tone pixels heavily, and clamps output
- * luminance into a contrast-safe range for dark optical glass surfaces.
+ * Balances area coverage with chroma so dominant backgrounds beat tiny neon stickers,
+ * and recognizes minimalist white / cream / monochrome / noir covers cleanly instead of
+ * falling back to green/teal.
  */
 export function extractPaletteFromPixels(rgba: ArrayLike<number>): AuroraPalette {
   const bucketWeight = new Float64Array(12);
-  const bucketHueSum = new Float64Array(12);
+  const bucketHueSin = new Float64Array(12);
+  const bucketHueCos = new Float64Array(12);
   const bucketSatSum = new Float64Array(12);
   const bucketLigSum = new Float64Array(12);
+
+  let totalOpaque = 0;
+  let chromaticPixels = 0;
+  let brightNeutralPixels = 0;
+  let sumR = 0;
+  let sumB = 0;
+  let sumL = 0;
 
   for (let i = 0; i + 3 < rgba.length; i += 4) {
     const a = rgba[i + 3];
     if (a < 128) continue;
-    const [h, s, l] = rgbToHsl(rgba[i], rgba[i + 1], rgba[i + 2]);
-    // Skip near-black, near-white, and dull grays so album borders don't wash out the mood
-    if (l < 0.1 || l > 0.92 || s < 0.14) continue;
+    const r = rgba[i];
+    const g = rgba[i + 1];
+    const b = rgba[i + 2];
+    const [h, s, l] = rgbToHsl(r, g, b);
 
+    totalOpaque += 1;
+    sumR += r;
+    sumB += b;
+    sumL += l;
+
+    if (l >= 0.78 && s < 0.16) {
+      brightNeutralPixels += 1;
+    }
+
+    if (l < 0.08 || l > 0.94 || s < 0.14) continue;
+
+    chromaticPixels += 1;
     const sector = Math.floor((((h % 360) + 360) % 360) / 30) % 12;
-    const midtoneBoost = 1 - Math.abs(l - 0.52) * 1.1;
-    const w = Math.max(0.05, s * s * Math.max(0.2, midtoneBoost));
+    const midtoneBoost = Math.max(0.1, 1 - Math.abs(l - 0.52) * 1.15);
+    const w = (0.35 + 0.65 * s) * (0.45 + 0.55 * midtoneBoost);
+    const rad = (h * Math.PI) / 180;
     bucketWeight[sector] += w;
-    bucketHueSum[sector] += h * w;
+    bucketHueSin[sector] += Math.sin(rad) * w;
+    bucketHueCos[sector] += Math.cos(rad) * w;
     bucketSatSum[sector] += s * w;
     bucketLigSum[sector] += l * w;
+  }
+
+  if (totalOpaque === 0) {
+    return {
+      primary: "#dfe4ec",
+      secondary: "#cbd5e1",
+      accent: "#f1f5f9",
+    };
+  }
+
+  const chromaticRatio = chromaticPixels / totalOpaque;
+  const avgR = sumR / totalOpaque;
+  const avgB = sumB / totalOpaque;
+  const avgL = sumL / totalOpaque;
+
+  // Minimalist white / cream / monochrome / noir covers (< 14% chromatic area)
+  if (chromaticRatio < 0.14) {
+    const warmBias = (avgR - avgB) / 255;
+    if (avgL >= 0.58) {
+      const [hue, sat] =
+        warmBias > 0.025 ? [38, 0.18] : warmBias < -0.025 ? [214, 0.18] : [215, 0.08];
+      return {
+        primary: hslToHex(hue, sat, 0.84),
+        secondary: hslToHex(hue + 14, sat * 0.85, 0.75),
+        accent: hslToHex(hue - 12, sat * 0.7, 0.91),
+      };
+    }
+    const [hue, sat] = warmBias > 0.025 ? [32, 0.13] : [218, 0.13];
+    return {
+      primary: hslToHex(hue, sat, 0.62),
+      secondary: hslToHex(hue + 16, sat * 0.9, 0.5),
+      accent: hslToHex(hue - 14, sat * 0.8, 0.74),
+    };
   }
 
   const ranked = Array.from({ length: 12 }, (_, idx) => ({
@@ -135,47 +193,55 @@ export function extractPaletteFromPixels(rgba: ArrayLike<number>): AuroraPalette
     .filter((b) => b.weight > 0)
     .sort((a, b) => b.weight - a.weight);
 
-  if (ranked.length === 0) {
-    return DEFAULT_PALETTE;
-  }
+  const bucketHsl = (idx: number): [number, number, number] => {
+    const w = bucketWeight[idx];
+    const hue = ((Math.atan2(bucketHueSin[idx], bucketHueCos[idx]) * 180) / Math.PI + 360) % 360;
+    return [hue, bucketSatSum[idx] / w, bucketLigSum[idx] / w];
+  };
 
   const top = ranked[0];
-  const primaryHue = bucketHueSum[top.idx] / top.weight;
-  const primarySat = clamp(bucketSatSum[top.idx] / top.weight, 0.52, 0.88);
-  const primaryLig = clamp(bucketLigSum[top.idx] / top.weight, 0.52, 0.68);
+  const [primaryHue, primarySatRaw, primaryLigRaw] = bucketHsl(top.idx);
+  const primarySat = clamp(primarySatRaw, 0.34, 0.86);
+  const primaryLig = clamp(primaryLigRaw, 0.48, 0.72);
 
   // Pick a distinct secondary sector at least 2 sectors (~60°) away when available
   const second = ranked.find((b) => {
     const dist = Math.min(Math.abs(b.idx - top.idx), 12 - Math.abs(b.idx - top.idx));
-    return dist >= 2 && b.weight >= top.weight * 0.18;
+    return dist >= 2 && b.weight >= top.weight * 0.16;
   });
   const third = ranked.find((b) => {
     if (b.idx === top.idx || b.idx === second?.idx) return false;
     return b.weight >= top.weight * 0.12;
   });
 
+  const brightNeutralRatio = brightNeutralPixels / totalOpaque;
+
   const secondary = second
-    ? hslToHex(
-        bucketHueSum[second.idx] / second.weight,
-        clamp(bucketSatSum[second.idx] / second.weight, 0.48, 0.84),
-        clamp(bucketLigSum[second.idx] / second.weight, 0.52, 0.7),
-      )
-    : hslToHex(
-        primaryHue + 36,
-        clamp(primarySat * 0.9, 0.46, 0.82),
-        clamp(primaryLig + 0.04, 0.54, 0.72),
-      );
+    ? (() => {
+        const [h, s, l] = bucketHsl(second.idx);
+        return hslToHex(h, clamp(s, 0.32, 0.84), clamp(l, 0.48, 0.74));
+      })()
+    : brightNeutralRatio >= 0.3
+      ? hslToHex(
+          primaryHue + 12,
+          clamp(primarySat * 0.42, 0.14, 0.42),
+          clamp(primaryLig + 0.16, 0.68, 0.84),
+        )
+      : hslToHex(
+          primaryHue + 26,
+          clamp(primarySat * 0.88, 0.32, 0.82),
+          clamp(primaryLig + 0.05, 0.5, 0.74),
+        );
 
   const accent = third
-    ? hslToHex(
-        bucketHueSum[third.idx] / third.weight,
-        clamp(bucketSatSum[third.idx] / third.weight, 0.48, 0.84),
-        clamp(bucketLigSum[third.idx] / third.weight, 0.54, 0.72),
-      )
+    ? (() => {
+        const [h, s, l] = bucketHsl(third.idx);
+        return hslToHex(h, clamp(s, 0.32, 0.84), clamp(l, 0.5, 0.74));
+      })()
     : hslToHex(
-        primaryHue - 42,
-        clamp(primarySat * 0.88, 0.46, 0.82),
-        clamp(primaryLig + 0.02, 0.52, 0.7),
+        primaryHue - 28,
+        clamp(primarySat * 0.85, 0.3, 0.82),
+        clamp(primaryLig - 0.04, 0.46, 0.7),
       );
 
   return {
@@ -215,20 +281,20 @@ export function computeThemeAccentTokens(
   wallpaperAccent: string | null,
 ): ThemeAccentTokens {
   if (themePreset === "vinyl_obsidian") {
-    // 绯樱暮色 (Makoto Shinkai Sunset Sakura): rose-coral -> sakura pink -> sunset gold
+    // 霓虹雨窗 (Tokyo Midnight Rain Window): warm amber streetlamp gold + restrained neon rose
     return {
-      primary: "#fb7185",
-      secondary: "#f472b6",
-      accent: "#fbbf24",
-      primaryRgb: hexToRgbString("#fb7185"),
+      primary: "#f59e0b",
+      secondary: "#fbbf24",
+      accent: "#fb7185",
+      primaryRgb: hexToRgbString("#f59e0b"),
     };
   }
   if (themePreset === "matte_slate") {
-    // 晨雾晴空 (Flagship Light Theme): deep sky-azure accents for crisp contrast on porcelain glass
+    // 海盐晴空 (Flagship Light Theme): crisp marine cobalt-azure accents for sharp contrast on ice-porcelain glass
     return {
       primary: "#0284c7",
       secondary: "#0ea5e9",
-      accent: "#6366f1",
+      accent: "#0369a1",
       primaryRgb: hexToRgbString("#0284c7"),
     };
   }
@@ -291,36 +357,14 @@ function rememberPalette(key: string, palette: AuroraPalette) {
   PALETTE_CACHE.set(key, palette);
 }
 
-/**
- * Sample an album artwork URL on a tiny 32x32 offscreen canvas (<= 1024 pixels, zero extra deps).
- * Falls back gracefully to a deterministic track-seeded palette if CORS or image decode fails.
- */
-export function extractCoverPalette(
-  coverUrl: string | undefined,
-  fallbackSeed: string,
-): Promise<AuroraPalette> {
-  const key = coverUrl?.trim();
-  if (!key) {
-    return Promise.resolve(deterministicTrackPalette(fallbackSeed));
-  }
-  const cached = PALETTE_CACHE.get(key);
-  if (cached) {
-    return Promise.resolve(cached);
-  }
+function sampleImageViaCanvas(url: string): Promise<AuroraPalette | null> {
   if (typeof Image === "undefined" || typeof document === "undefined") {
-    return Promise.resolve(deterministicTrackPalette(fallbackSeed));
+    return Promise.resolve(null);
   }
-
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.decoding = "async";
-
-    const fallback = () => {
-      const pal = deterministicTrackPalette(fallbackSeed || key);
-      rememberPalette(key, pal);
-      resolve(pal);
-    };
 
     img.onload = () => {
       try {
@@ -330,20 +374,71 @@ export function extractCoverPalette(
         canvas.height = size;
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         if (!ctx) {
-          fallback();
+          resolve(null);
           return;
         }
         ctx.drawImage(img, 0, 0, size, size);
         const { data } = ctx.getImageData(0, 0, size, size);
-        const extracted = extractPaletteFromPixels(data);
-        rememberPalette(key, extracted);
-        resolve(extracted);
+        resolve(extractPaletteFromPixels(data));
       } catch {
-        // Cross-origin tainted canvas without CORS header -> deterministic fallback
-        fallback();
+        resolve(null);
       }
     };
-    img.onerror = fallback;
-    img.src = key;
+    img.onerror = () => resolve(null);
+    img.src = url;
   });
+}
+
+/**
+ * Extract an accurate 3-color palette from an album artwork URL:
+ * 1. Remote HTTP(S) covers go through Rust's allowlisted thumbnail fetcher first to completely
+ *    bypass browser CORS restrictions (e.g. QQ Music `y.gtimg.cn`) and WKWebView cache poisoning.
+ * 2. Local `data:` covers (embedded ID3/FLAC artwork) or non-Tauri browser fallback sample directly
+ *    on a tiny 32x32 offscreen canvas.
+ * 3. Only if decoding genuinely fails does it fall back to a deterministic track-seeded palette
+ *    (without poisoning the cache on transient network errors).
+ */
+export async function extractCoverPalette(
+  coverUrl: string | undefined,
+  fallbackSeed: string,
+): Promise<AuroraPalette> {
+  const key = coverUrl?.trim();
+  if (!key) {
+    return deterministicTrackPalette(fallbackSeed);
+  }
+  const cached = PALETTE_CACHE.get(key);
+  if (cached) {
+    return cached;
+  }
+
+  const isRemoteHttp = /^https?:\/\//i.test(key);
+  if (isRemoteHttp) {
+    try {
+      const remote = await wallpaperApi.extractCoverPalette(key);
+      if (remote?.primary && remote?.secondary && remote?.accent) {
+        rememberPalette(key, remote);
+        return remote;
+      }
+    } catch (err) {
+      // Expected in pure browser dev preview without Tauri IPC, or if a host is outside CDN allowlist
+      console.warn("[colorPalette] backend cover extraction fallback:", err);
+    }
+
+    // Append a lightweight cache-busting query token on canvas retry so WKWebView does not
+    // serve an earlier no-cors cached entry from `<CoverArt>`.
+    const corsRetryUrl = key.includes("?") ? `${key}&_imb_cors=1` : `${key}?_imb_cors=1`;
+    const fromCanvas = await sampleImageViaCanvas(corsRetryUrl);
+    if (fromCanvas) {
+      rememberPalette(key, fromCanvas);
+      return fromCanvas;
+    }
+    return deterministicTrackPalette(fallbackSeed || key);
+  }
+
+  const fromLocalData = await sampleImageViaCanvas(key);
+  if (fromLocalData) {
+    rememberPalette(key, fromLocalData);
+    return fromLocalData;
+  }
+  return deterministicTrackPalette(fallbackSeed || key);
 }

@@ -7,9 +7,9 @@ import { useAppStore } from "@/stores/useAppStore";
 /**
  * Unified flagship visual backdrop dispatcher supporting all 5 distinct worlds:
  * - `aurora`: 极光夜空 — WebGL2 24-layer Arctic Aurora + starfield + 5-archetype meteors
- * - `vinyl_obsidian`: 绯樱暮色 — WebGL2 Shinkai sunset cloud sea + twin mountain ridges + sakura petals
+ * - `vinyl_obsidian`: 霓虹雨窗 — WebGL2 Tokyo midnight rainy window with refractive raindrops & warm amber bokeh
  * - `album_glow`: 流体唱片 — WebGL2 domain-warped liquid silk mesh driven by real album cover palette
- * - `matte_slate`: 晨雾晴空 — WebGL2 luminous daylight cloudscape + Tyndall sunbeams (Flagship Light Theme)
+ * - `matte_slate`: 海盐晴空 — WebGL2 Shinkai summer cobalt sky + sculpted cumulus towers + shimmering sea horizon (Flagship Light Theme)
  * - `custom_wallpaper`: 壁纸工坊 — Local static <=1920px EXIF-stripped wallpaper + adaptive accent bloom
  *
  * Every living engine honors `visualMode` (`full` / `balanced` / `lite`), freezes to 0fps on window blur,

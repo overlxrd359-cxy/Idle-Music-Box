@@ -216,8 +216,14 @@ fn set_volume(volume: f32, ctrl: State<'_, Arc<PlayerController>>) -> f32 {
 }
 
 #[tauri::command]
-fn set_crossfade(seconds: f32, ctrl: State<'_, Arc<PlayerController>>) -> f32 {
-    ctrl.set_crossfade(seconds)
+fn set_crossfade(
+    seconds: f32,
+    ctrl: State<'_, Arc<PlayerController>>,
+    guard: State<'_, Arc<GameGuard>>,
+) -> f32 {
+    let clamped = ctrl.set_crossfade(seconds);
+    guard.set_default_crossfade(clamped);
+    clamped
 }
 
 #[tauri::command]
@@ -331,6 +337,13 @@ fn get_custom_wallpaper() -> Result<wallpaper::WallpaperInfo, AppError> {
 #[tauri::command]
 fn clear_custom_wallpaper() -> Result<(), AppError> {
     Ok(wallpaper::clear_saved_wallpaper()?)
+}
+
+#[tauri::command]
+async fn extract_cover_palette(
+    cover_url: String,
+) -> Result<wallpaper::cover_palette::CoverPaletteDto, AppError> {
+    wallpaper::cover_palette::extract_remote_cover_palette(&cover_url).await
 }
 
 #[tauri::command]
@@ -874,6 +887,7 @@ pub fn run() {
             import_custom_wallpaper,
             get_custom_wallpaper,
             clear_custom_wallpaper,
+            extract_cover_palette,
             get_platform_info,
             take_startup_warnings,
             get_cache_stats,

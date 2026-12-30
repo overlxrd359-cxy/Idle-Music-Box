@@ -5,6 +5,13 @@
   --theme-accent-2: #38bdf8;
   --theme-accent-3: #818cf8;
   --theme-accent-rgb: 45, 212, 191;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Semantic subtle surface & border tokens */
+  --surface-subtle: rgba(255, 255, 255, 0.05);
+  --surface-hover: rgba(255, 255, 255, 0.09);
+  --surface-active: rgba(255, 255, 255, 0.14);
+  --border-hairline: rgba(255, 255, 255, 0.07);
 
   /* Default (Aurora Polar Night) Optical Glass Material */
   --surface-base-bg: #05070e;
@@ -24,22 +31,22 @@
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
 }
 
-/* 绯樱暮色 (Sakura Twilight): warm rose-plum cinema glass + champagne rim */
+/* 霓虹雨窗 (Neon Rain Window): smoked indigo midnight glass + warm amber rim */
 [data-theme="vinyl_obsidian"] {
-  --surface-base-bg: #140c20;
-  --glass-nav-bg: rgba(34, 14, 30, 0.44);
-  --glass-nav-border: rgba(255, 196, 186, 0.12);
-  --glass-player-bg: rgba(30, 12, 26, 0.56);
-  --glass-player-rim: rgba(255, 206, 192, 0.16);
-  --glass-panel-bg: rgba(28, 12, 26, 0.76);
-  --glass-panel-border: rgba(255, 196, 186, 0.15);
-  --glass-panel-shadow: 0 26px 68px -16px rgba(18, 4, 14, 0.82);
-  --glass-hero-bg: rgba(42, 16, 34, 0.44);
-  --glass-hero-rim: rgba(255, 205, 190, 0.15);
-  --glass-hero-shadow: 0 20px 50px -18px rgba(24, 6, 18, 0.68);
-  --lyrics-stage-bg: rgba(20, 8, 22, 0.44);
-  --scrollbar-thumb: rgba(255, 205, 198, 0.22);
-  --scrollbar-thumb-hover: rgba(255, 205, 198, 0.38);
+  --surface-base-bg: #080b16;
+  --glass-nav-bg: rgba(11, 14, 26, 0.52);
+  --glass-nav-border: rgba(251, 191, 36, 0.14);
+  --glass-player-bg: rgba(10, 13, 24, 0.64);
+  --glass-player-rim: rgba(251, 191, 36, 0.2);
+  --glass-panel-bg: rgba(11, 14, 26, 0.8);
+  --glass-panel-border: rgba(251, 191, 36, 0.16);
+  --glass-panel-shadow: 0 26px 68px -16px rgba(4, 6, 16, 0.84);
+  --glass-hero-bg: rgba(14, 18, 32, 0.5);
+  --glass-hero-rim: rgba(251, 191, 36, 0.18);
+  --glass-hero-shadow: 0 20px 50px -18px rgba(6, 8, 18, 0.72);
+  --lyrics-stage-bg: rgba(8, 11, 22, 0.48);
+  --scrollbar-thumb: rgba(251, 191, 36, 0.22);
+  --scrollbar-thumb-hover: rgba(251, 191, 36, 0.4);
 }
 
 /* 流体唱片 (Fluid Album Silk): cover-reactive iridescent translucent glass */
@@ -57,25 +64,29 @@
   --lyrics-stage-bg: rgba(6, 9, 18, 0.48);
 }
 
-/* 晨雾晴空 (Morning Mist Daylight — Flagship Light Theme): Apple porcelain frosted glass + deep slate ink */
+/* 海盐晴空 (Sea Salt Summer Sky — Flagship Light Theme): Crisp ice-porcelain frosted glass + marine slate ink */
 [data-theme="matte_slate"],
 .theme-light {
-  --color-white: #0f172a;
-  --surface-base-bg: #dceeff;
-  --surface-base-fg: #0f172a;
-  --glass-nav-bg: rgba(255, 255, 255, 0.56);
-  --glass-nav-border: rgba(15, 23, 42, 0.08);
-  --glass-player-bg: rgba(255, 255, 255, 0.72);
-  --glass-player-rim: rgba(255, 255, 255, 0.9);
-  --glass-panel-bg: rgba(255, 255, 255, 0.84);
-  --glass-panel-border: rgba(15, 23, 42, 0.1);
-  --glass-panel-shadow: 0 24px 60px -16px rgba(15, 42, 84, 0.22);
-  --glass-hero-bg: rgba(255, 255, 255, 0.58);
-  --glass-hero-rim: rgba(255, 255, 255, 0.85);
-  --glass-hero-shadow: 0 18px 42px -18px rgba(15, 42, 84, 0.18);
-  --lyrics-stage-bg: rgba(244, 249, 255, 0.58);
-  --scrollbar-thumb: rgba(15, 23, 42, 0.2);
-  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.36);
+  --color-white: #0c1e33;
+  --surface-base-bg: #a6d7ff;
+  --surface-base-fg: #0c1e33;
+  --surface-subtle: rgba(12, 30, 51, 0.055);
+  --surface-hover: rgba(12, 30, 51, 0.095);
+  --surface-active: rgba(2, 132, 199, 0.14);
+  --border-hairline: rgba(14, 116, 194, 0.14);
+  --glass-nav-bg: rgba(255, 255, 255, 0.68);
+  --glass-nav-border: rgba(14, 116, 194, 0.14);
+  --glass-player-bg: rgba(255, 255, 255, 0.78);
+  --glass-player-rim: rgba(255, 255, 255, 0.94);
+  --glass-panel-bg: rgba(250, 253, 255, 0.88);
+  --glass-panel-border: rgba(14, 116, 194, 0.16);
+  --glass-panel-shadow: 0 24px 60px -16px rgba(12, 58, 112, 0.22);
+  --glass-hero-bg: rgba(255, 255, 255, 0.68);
+  --glass-hero-rim: rgba(255, 255, 255, 0.92);
+  --glass-hero-shadow: 0 18px 42px -18px rgba(12, 58, 112, 0.16);
+  --lyrics-stage-bg: rgba(242, 249, 255, 0.62);
+  --scrollbar-thumb: rgba(12, 42, 78, 0.22);
+  --scrollbar-thumb-hover: rgba(12, 42, 78, 0.38);
 }
 
 /* Preserve radiant white text & icons on dark photography hero cards / toasts inside Light Mode */
@@ -157,13 +168,18 @@
   color: #be123c;
 }
 
-/* Vibrant Apple-style Featured Daily Hero Card in Light Mode */
+.theme-light .text-indigo-300,
+.theme-light .text-indigo-200 {
+  color: #4338ca;
+}
+
+/* Vibrant summer marine-cobalt Featured Daily Hero Card in Light Mode */
 .theme-light .daily-hero-card {
   background: linear-gradient(
     135deg,
-    rgba(14, 116, 144, 0.88) 0%,
-    rgba(29, 78, 216, 0.82) 56%,
-    rgba(30, 41, 59, 0.88) 100%
+    rgba(3, 105, 161, 0.88) 0%,
+    rgba(29, 78, 216, 0.82) 54%,
+    rgba(15, 41, 74, 0.9) 100%
   ) !important;
 }
 
@@ -227,37 +243,206 @@
 }
 
 .theme-progress-fill {
-  background-image: linear-gradient(
-    90deg,
-    var(--theme-accent),
-    var(--theme-accent-2),
-    var(--theme-accent-3)
-  );
+  background-color: var(--theme-accent);
 }
 
 .theme-progress-fill-vertical {
-  background-image: linear-gradient(
-    0deg,
-    var(--theme-accent-3),
-    var(--theme-accent-2),
-    var(--theme-accent)
-  );
+  background-color: var(--theme-accent);
+}
+
+.theme-waveform-played {
+  background-color: var(--theme-accent);
 }
 
 .theme-accent-text {
   color: var(--theme-accent);
 }
 
-.theme-accent-pill {
-  background-color: rgba(var(--theme-accent-rgb), 0.2);
+.theme-accent-subtle {
+  background-color: rgba(var(--theme-accent-rgb), 0.14);
   color: var(--theme-accent);
-  box-shadow: inset 0 0 0 1px rgba(var(--theme-accent-rgb), 0.35);
+}
+
+.theme-accent-pill {
+  background-color: rgba(var(--theme-accent-rgb), 0.16);
+  color: var(--theme-accent);
+  box-shadow: inset 0 0 0 1px rgba(var(--theme-accent-rgb), 0.28);
 }
 
 .theme-light .theme-accent-pill {
-  background-color: rgba(var(--theme-accent-rgb), 0.14);
+  background-color: rgba(var(--theme-accent-rgb), 0.12);
   color: var(--theme-accent);
-  box-shadow: inset 0 0 0 1px rgba(var(--theme-accent-rgb), 0.28);
+  box-shadow: inset 0 0 0 1px rgba(var(--theme-accent-rgb), 0.24);
+}
+
+/* Shared tactile micro-interaction primitives (pure CSS, GPU-composited) */
+.segmented-pill {
+  transition:
+    transform 240ms var(--ease-spring),
+    width 240ms var(--ease-spring);
+  will-change: transform, width;
+}
+
+.nordic-switch-off {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.nordic-switch-on {
+  background-color: var(--theme-accent);
+}
+
+.theme-light .nordic-switch-off {
+  background-color: rgba(15, 23, 42, 0.16);
+}
+
+.nordic-switch-thumb {
+  background-color: #ffffff;
+  transition:
+    transform 240ms var(--ease-spring),
+    width 180ms var(--ease-spring);
+}
+
+.slider-thumb {
+  background-color: #ffffff;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(15, 23, 42, 0.14);
+}
+
+@keyframes surface-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.surface-enter {
+  animation: surface-enter 180ms var(--ease-spring) both;
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.route-enter {
+  animation: route-enter 200ms var(--ease-spring) both;
+}
+
+@keyframes drawer-enter-right {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.drawer-enter-right {
+  animation: drawer-enter-right 240ms var(--ease-spring) both;
+}
+
+@keyframes stage-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.stage-enter {
+  animation: stage-enter 260ms var(--ease-spring) both;
+}
+
+@keyframes scrim-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.scrim-enter {
+  animation: scrim-enter 160ms ease-out both;
+}
+
+/* Minimal 3-bar active track equalizer (GPU scaleY only, 0% layout cost) */
+@keyframes eq-dance {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar {
+  height: 12px;
+  transform-origin: bottom center;
+  transform: scaleY(0.32);
+}
+
+.eq-playing .eq-bar-1 {
+  animation: eq-dance 820ms ease-in-out infinite;
+}
+
+.eq-playing .eq-bar-2 {
+  animation: eq-dance 640ms ease-in-out 180ms infinite;
+}
+
+.eq-playing .eq-bar-3 {
+  animation: eq-dance 940ms ease-in-out 340ms infinite;
+}
+
+.eq-paused .eq-bar-1 {
+  transform: scaleY(0.45);
+}
+
+.eq-paused .eq-bar-2 {
+  transform: scaleY(0.75);
+}
+
+.eq-paused .eq-bar-3 {
+  transform: scaleY(0.35);
+}
+
+@keyframes heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  28% {
+    transform: scale(1.32);
+  }
+  60% {
+    transform: scale(0.9);
+  }
+  82% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.heart-pop {
+  animation: heart-pop 340ms var(--ease-spring);
 }
 
 .lyrics-stage-backdrop {
@@ -629,6 +814,7 @@
 .xmas-paused .theme-vinyl-sheen,
 .xmas-paused .vinyl-disc-spin,
 .xmas-paused .skeleton-shimmer,
+.xmas-paused .eq-bar,
 .visual-lite .xmas-bulb,
 .visual-lite .xmas-sway,
 .visual-lite .xmas-warm-breath,
@@ -640,12 +826,22 @@
 .visual-lite .theme-mesh-orb,
 .visual-lite .theme-vinyl-sheen,
 .visual-lite .vinyl-disc-spin,
-.visual-lite .skeleton-shimmer {
+.visual-lite .skeleton-shimmer,
+.visual-lite .eq-bar {
   animation-play-state: paused !important;
 }
 
 .visual-lite .lyric-inactive-blur {
   filter: none !important;
+}
+
+.visual-lite .surface-enter,
+.visual-lite .route-enter,
+.visual-lite .drawer-enter-right,
+.visual-lite .stage-enter,
+.visual-lite .scrim-enter,
+.visual-lite .heart-pop {
+  animation: none !important;
 }
 
 /* ---------- v1.6.0 Theme Atmosphere, Vinyl Turntable & Shimmer Motion (GPU-composited) ---------- */
@@ -762,7 +958,19 @@
     animation: none !important;
   }
 
-  .liked-cover-fan-card {
+  .liked-cover-fan-card,
+  .segmented-pill,
+  .nordic-switch-thumb {
     transition: none !important;
+  }
+
+  .surface-enter,
+  .route-enter,
+  .drawer-enter-right,
+  .stage-enter,
+  .scrim-enter,
+  .eq-bar,
+  .heart-pop {
+    animation: none !important;
   }
 }

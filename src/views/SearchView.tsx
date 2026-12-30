@@ -2,6 +2,10 @@ import { Heart, ListEnd, ListPlus, Play, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt } from "@/components/CoverArt";
+import { TrackRowsSkeleton } from "@/components/Skeletons";
+import { PlayingEqualizer } from "@/components/ui/PlayingEqualizer";
+import { QualityBadge } from "@/components/ui/QualityBadge";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useUnifiedPlayback } from "@/hooks/useUnifiedPlayback";
 import { parseAppError } from "@/lib/errors";
 import { qqTrackToMusicTrack } from "@/lib/qqSession";
@@ -33,7 +37,7 @@ export function SearchView({ query }: { query: string }) {
   const qqLikedMids = useQqStore((s) => s.likedSongMids);
   const qqToggleLike = useQqStore((s) => s.toggleLikeQq);
 
-  const { playNeteaseTracks, playQqTracks, playNextQq, enqueueQq, currentTrack } =
+  const { playNeteaseTracks, playQqTracks, playNextQq, enqueueQq, currentTrack, isPlaying } =
     useUnifiedPlayback();
 
   const [source, setSource] = useState<SearchSource>(activeProvider);
@@ -107,58 +111,37 @@ export function SearchView({ query }: { query: string }) {
     <div className="mx-auto max-w-[1200px] space-y-9 pb-14">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-3xl font-extrabold tracking-tight text-white">搜索 “{query}”</h2>
-          <div className="inline-flex rounded-xl bg-white/7 p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setSource("netease");
-                setTab("all");
-              }}
-              className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                source === "netease"
-                  ? "bg-white/16 text-white shadow-sm"
-                  : "text-white/55 hover:text-white/90"
-              }`}
-            >
-              网易云音乐
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSource("qq");
-                setTab("all");
-              }}
-              className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                source === "qq"
-                  ? "bg-emerald-500/25 text-emerald-200 shadow-sm ring-1 ring-emerald-400/30"
-                  : "text-white/55 hover:text-white/90"
-              }`}
-            >
-              QQ 音乐
-            </button>
-          </div>
+          <h2 className="text-[28px] font-extrabold tracking-tight text-white">“{query}”</h2>
+          <SegmentedControl
+            size="xs"
+            ariaLabel="搜索平台"
+            value={source}
+            onChange={(next) => {
+              setSource(next);
+              setTab("all");
+            }}
+            options={[
+              { key: "netease", label: "网易云音乐" },
+              { key: "qq", label: "QQ 音乐" },
+            ]}
+            indicatorClassName={source === "qq" ? "bg-emerald-500/24" : "bg-white/14"}
+            activeTextClassName={source === "qq" ? "text-emerald-200" : "text-white"}
+          />
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`cursor-pointer rounded-lg px-4 py-1.5 text-sm font-semibold transition ${
-                tab === t.key
-                  ? "bg-white/15 text-white"
-                  : "bg-white/6 text-white/55 hover:bg-white/12 hover:text-white"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="mt-4">
+          <SegmentedControl
+            size="sm"
+            ariaLabel="搜索结果分类"
+            value={tab}
+            onChange={setTab}
+            options={tabs}
+          />
         </div>
       </div>
 
       {source === "qq" ? (
         loading && !qqData ? (
-          <p className="py-14 text-center text-sm text-white/50">正在搜索 QQ 音乐...</p>
+          <TrackRowsSkeleton rows={8} />
         ) : !qqData ||
           (qqData.songs.length === 0 &&
             qqData.artists.length === 0 &&
@@ -274,26 +257,31 @@ export function SearchView({ query }: { query: string }) {
                         }`}
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                          <CoverArt
-                            gradient={FALLBACK_GRAD}
-                            coverUrl={tr.coverUrl}
-                            title={tr.title}
-                            size="xs"
-                            rounded="rounded-lg"
-                            className="h-11 w-11 shrink-0"
-                          />
+                          <div className="relative h-11 w-11 shrink-0">
+                            <CoverArt
+                              gradient={FALLBACK_GRAD}
+                              coverUrl={tr.coverUrl}
+                              title={tr.title}
+                              size="xs"
+                              rounded="rounded-lg"
+                              className="h-full w-full"
+                            />
+                            {active && (
+                              <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/45">
+                                <PlayingEqualizer isPlaying={isPlaying} />
+                              </div>
+                            )}
+                          </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <p
                                 className={`truncate text-sm font-semibold ${
-                                  active ? "text-emerald-300" : "text-white"
+                                  active ? "theme-accent-text" : "text-white"
                                 }`}
                               >
                                 {tr.title}
                               </p>
-                              <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white/65">
-                                {tr.qualityTag}
-                              </span>
+                              <QualityBadge qualityTag={tr.qualityTag} />
                               {tr.payPlay === 1 && (
                                 <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
                                   VIP
@@ -429,7 +417,7 @@ export function SearchView({ query }: { query: string }) {
           </div>
         )
       ) : loading && !data ? (
-        <p className="py-14 text-center text-sm text-white/50">正在搜索...</p>
+        <TrackRowsSkeleton rows={8} />
       ) : !data ? (
         <p className="py-14 text-center text-sm text-white/50">暂无结果</p>
       ) : (
@@ -539,18 +527,25 @@ export function SearchView({ query }: { query: string }) {
                       }`}
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                        <CoverArt
-                          gradient={FALLBACK_GRAD}
-                          coverUrl={tr.coverUrl}
-                          title={tr.title}
-                          size="xs"
-                          rounded="rounded-lg"
-                          className="h-11 w-11 shrink-0"
-                        />
+                        <div className="relative h-11 w-11 shrink-0">
+                          <CoverArt
+                            gradient={FALLBACK_GRAD}
+                            coverUrl={tr.coverUrl}
+                            title={tr.title}
+                            size="xs"
+                            rounded="rounded-lg"
+                            className="h-full w-full"
+                          />
+                          {active && (
+                            <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/45">
+                              <PlayingEqualizer isPlaying={isPlaying} />
+                            </div>
+                          )}
+                        </div>
                         <div className="min-w-0">
                           <p
                             className={`truncate text-sm font-semibold ${
-                              active ? "text-teal-300" : "text-white"
+                              active ? "theme-accent-text" : "text-white"
                             }`}
                           >
                             {tr.title}

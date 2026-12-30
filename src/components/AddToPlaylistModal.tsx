@@ -166,8 +166,11 @@ export function AddToPlaylistModal() {
                         rounded="rounded-lg"
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-white">
-                          {pl.isLiked ? `♥ ${pl.title}` : pl.title}
+                        <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-white">
+                          {pl.isLiked && (
+                            <Heart className="h-3.5 w-3.5 shrink-0 fill-rose-400 text-rose-400" />
+                          )}
+                          <span className="truncate">{pl.title}</span>
                         </p>
                         <p className="text-xs text-white/45">{pl.trackCount} 首</p>
                       </div>
@@ -175,9 +178,7 @@ export function AddToPlaylistModal() {
                   );
                 })}
               </ul>
-              <p className="text-center text-[11px] text-white/40">
-                仅展示本人自建歌单与「我喜欢」；新歌单可在手机 QQ 音乐创建后自动同步。
-              </p>
+              <p className="text-center text-[11px] text-white/40">仅显示自建歌单与「我喜欢」</p>
             </div>
           )
         ) : !isNeteaseTrack ? (
