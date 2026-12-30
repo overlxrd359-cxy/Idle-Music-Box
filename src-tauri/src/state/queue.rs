@@ -1,6 +1,6 @@
 use rand::Rng;
 
-use super::types::{PlayMode, QueueState};
+use super::types::{PlannedNext, PlayMode, QueueState};
 
 pub(crate) const PREV_TRACK_RESTART_THRESHOLD_SECS: f64 = 3.0;
 
@@ -83,6 +83,68 @@ pub(crate) fn compute_next_index(st: &QueueState, is_manual: bool) -> Option<usi
     }
 }
 
+/// Resolve the queue index matching a Deck B `promoted_track_id` emitted by `AudioEngine`.
+/// Prefers the locked `planned_next` slot (preserving exact index even when duplicate track IDs exist),
+/// and falls back to searching the queue by `track_id` if the queue was reordered mid-transition.
+pub(crate) fn resolve_promoted_index(st: &QueueState, promoted_track_id: &str) -> Option<usize> {
+    if let Some(planned) = st.planned_next.as_ref() {
+        if planned.track_id == promoted_track_id
+            && st
+                .queue
+                .get(planned.index)
+                .is_some_and(|t| t.id == promoted_track_id)
+        {
+            return Some(planned.index);
+        }
+    }
+    st.queue.iter().position(|t| t.id == promoted_track_id)
+}
+
+/// Guard for async online track resolution callbacks: ensures neither the playback generation
+/// nor the track identity at `index` changed while the network download was in flight.
+pub(crate) fn should_commit_online_resolve(
+    st: &QueueState,
+    expected_play_gen: u64,
+    index: usize,
+    track_id: &str,
+) -> bool {
+    st.play_generation == expected_play_gen
+        && st.current_index == Some(index)
+        && st.queue.get(index).is_some_and(|t| t.id == track_id)
+}
+
+/// Guard for async online Deck B preload callbacks: ensures playback epoch, preload epoch,
+/// locked `planned_next`, and queue slot identity all still match before touching Deck B.
+pub(crate) fn should_commit_online_preload(
+    st: &QueueState,
+    expected_play_gen: u64,
+    expected_preload_gen: u64,
+    next_idx: usize,
+    track_id: &str,
+) -> bool {
+    st.play_generation == expected_play_gen
+        && st.preload_generation == expected_preload_gen
+        && st
+            .planned_next
+            .as_ref()
+            .is_some_and(|pn| pn.index == next_idx && pn.track_id == track_id)
+        && st.queue.get(next_idx).is_some_and(|t| t.id == track_id)
+}
+
+/// Lock and return the next track target (`index`, `track_id`) for preloading.
+/// In Shuffle mode this rolls the RNG once and stores the choice in `planned_next`,
+/// guaranteeing Deck B and UI metadata always agree when the track transitions.
+pub(crate) fn plan_upcoming_target(st: &mut QueueState) -> Option<PlannedNext> {
+    let next_idx = compute_next_index(st, false)?;
+    let track_id = st.queue.get(next_idx)?.id.clone();
+    let target = PlannedNext {
+        index: next_idx,
+        track_id,
+    };
+    st.planned_next = Some(target.clone());
+    Some(target)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,6 +193,9 @@ mod tests {
             consecutive_resolve_failures: 0,
             is_personal_fm: false,
             fm_refill_in_flight: false,
+            play_generation: 1,
+            preload_generation: 1,
+            planned_next: None,
         }
     }
 
@@ -223,5 +288,96 @@ mod tests {
         assert_eq!(compute_moved_current_index(Some(2), 0, 1, 5), Some(2));
         assert_eq!(compute_moved_current_index(Some(2), 2, 2, 5), Some(2));
         assert_eq!(compute_moved_current_index(Some(2), 9, 1, 5), Some(2));
+    }
+
+    #[test]
+    fn shuffle_planned_next_matches_promoted_track_across_100_transitions() {
+        let mut st = make_queue_state(25, Some(0), PlayMode::Shuffle);
+        for _ in 0..100 {
+            let planned = plan_upcoming_target(&mut st).expect("shuffle should pick a next track");
+            assert_ne!(planned.index, st.current_index.unwrap());
+            // AudioEngine promotes the exact preloaded track_id -> state aligns to that exact track
+            let resolved_idx =
+                resolve_promoted_index(&st, &planned.track_id).expect("must resolve promoted id");
+            assert_eq!(resolved_idx, planned.index);
+            assert_eq!(st.queue[resolved_idx].id, planned.track_id);
+            st.current_index = Some(resolved_idx);
+            st.planned_next = None;
+        }
+    }
+
+    #[test]
+    fn resolve_promoted_index_handles_reorder_and_duplicate_track_ids() {
+        let mut st = make_queue_state(4, Some(0), PlayMode::RepeatAll);
+        // Simulate duplicate track id at index 1 and index 3, with index 3 planned
+        st.queue[3].id = st.queue[1].id.clone();
+        let dup_id = st.queue[1].id.clone();
+        st.planned_next = Some(PlannedNext {
+            index: 3,
+            track_id: dup_id.clone(),
+        });
+        // Prefers the exact planned slot (3) over the earlier duplicate (1)
+        assert_eq!(resolve_promoted_index(&st, &dup_id), Some(3));
+
+        // If the queue was reordered mid-transition so planned index no longer holds t-2,
+        // fallback locates the promoted track_id at its new index
+        let mut reordered = make_queue_state(4, Some(0), PlayMode::Shuffle);
+        reordered.planned_next = Some(PlannedNext {
+            index: 2,
+            track_id: "t-2".into(),
+        });
+        let item = reordered.queue.remove(2);
+        reordered.queue.insert(1, item);
+        assert_eq!(resolve_promoted_index(&reordered, "t-2"), Some(1));
+    }
+
+    #[test]
+    fn online_resolve_guard_rejects_same_index_playlist_switch_and_stale_generation() {
+        let mut st = make_queue_state(3, Some(0), PlayMode::RepeatAll);
+        st.queue[0].id = "ncm-111".into();
+        st.play_generation = 1;
+        assert!(should_commit_online_resolve(&st, 1, 0, "ncm-111"));
+
+        // User switches to Playlist B at the exact same index 0 (ncm-222)
+        st.queue[0].id = "ncm-222".into();
+        st.play_generation = 2;
+        assert!(!should_commit_online_resolve(&st, 1, 0, "ncm-111"));
+        assert!(!should_commit_online_resolve(&st, 2, 0, "ncm-111"));
+        assert!(should_commit_online_resolve(&st, 2, 0, "ncm-222"));
+
+        // User pauses while loading -> play_generation increments even though track_id stayed same
+        st.play_generation = 3;
+        assert!(!should_commit_online_resolve(&st, 2, 0, "ncm-222"));
+    }
+
+    #[test]
+    fn online_preload_guard_rejects_stale_preload_after_track_jump_or_mode_change() {
+        let mut st = make_queue_state(8, Some(0), PlayMode::RepeatAll);
+        st.play_generation = 1;
+        st.preload_generation = 1;
+        let planned = plan_upcoming_target(&mut st).expect("next track planned");
+        assert_eq!(planned.index, 1);
+        assert_eq!(planned.track_id, "t-1");
+        assert!(should_commit_online_preload(&st, 1, 1, 1, "t-1"));
+
+        // User jumps to index 5 while track 1 is still downloading (track 1 still sits at queue[1]!)
+        st.current_index = Some(5);
+        st.play_generation = 2;
+        st.preload_generation = 2;
+        let new_planned = plan_upcoming_target(&mut st).expect("next after 5");
+        assert_eq!(new_planned.index, 6);
+
+        // Old preload for index 1 ("t-1") MUST be rejected even though queue[1] still has id "t-1"
+        assert!(!should_commit_online_preload(&st, 1, 1, 1, "t-1"));
+        assert!(!should_commit_online_preload(&st, 2, 1, 1, "t-1"));
+        assert!(should_commit_online_preload(&st, 2, 2, 6, "t-6"));
+
+        // User changes PlayMode to RepeatOne -> preload_generation bumps & planned_next changes
+        st.play_mode = PlayMode::RepeatOne;
+        st.preload_generation = 3;
+        let rep_planned = plan_upcoming_target(&mut st).expect("repeat one");
+        assert_eq!(rep_planned.index, 5);
+        assert!(!should_commit_online_preload(&st, 2, 2, 6, "t-6"));
+        assert!(should_commit_online_preload(&st, 2, 3, 5, "t-5"));
     }
 }

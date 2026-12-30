@@ -81,7 +81,12 @@ impl PlayerController {
             self.engine.set_volume(v);
         }
         if mode == SleepTimerMode::AfterTrack {
-            self.engine.send(AudioCommand::PreloadNext { path: None });
+            {
+                let mut st = self.state.lock();
+                st.preload_generation = st.preload_generation.wrapping_add(1);
+                st.planned_next = None;
+            }
+            self.engine.send(AudioCommand::PreloadNext { next: None });
         } else {
             self.preload_upcoming();
         }

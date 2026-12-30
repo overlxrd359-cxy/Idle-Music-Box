@@ -16,7 +16,7 @@ use parking_lot::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::audio::{
-    probe_local_track_metadata, AudioCommand, AudioEnergy, AudioEngine, AudioEvent,
+    probe_local_track_metadata, AudioCommand, AudioEnergy, AudioEngine, AudioEvent, PreloadTarget,
 };
 use crate::media_controls::SystemMediaBridge;
 use crate::netease::{NeteaseClient, NeteaseTrack};
@@ -26,7 +26,8 @@ use crate::tray;
 
 use persistence::{load_persisted_state, remove_persisted_state, save_persisted_state};
 use queue::{
-    compute_moved_current_index, compute_next_index, compute_prev_action, PrevTrackAction,
+    compute_moved_current_index, compute_next_index, compute_prev_action, plan_upcoming_target,
+    resolve_promoted_index, PrevTrackAction,
 };
 pub use sleep_timer::SleepTimerMode;
 use sleep_timer::SleepTimerState;
@@ -118,6 +119,9 @@ impl PlayerController {
                 consecutive_resolve_failures: 0,
                 is_personal_fm: false,
                 fm_refill_in_flight: false,
+                play_generation: 0,
+                preload_generation: 0,
+                planned_next: None,
             }),
             sleep_timer: Mutex::new(SleepTimerState::new()),
             app: app.clone(),
@@ -138,10 +142,14 @@ impl PlayerController {
                         break;
                     }
                     match evt {
-                        AudioEvent::TrackTransitioned { promoted_preloaded } => {
-                            ctrl_clone.on_track_transitioned(promoted_preloaded);
-                            ctrl_clone.sync_tray_tooltip();
-                            ctrl_clone.emit_state_if_window_alive(&app_clone);
+                        AudioEvent::TrackTransitioned {
+                            promoted_track_id,
+                            generation,
+                        } => {
+                            if ctrl_clone.on_track_transitioned(promoted_track_id, generation) {
+                                ctrl_clone.sync_tray_tooltip();
+                                ctrl_clone.emit_state_if_window_alive(&app_clone);
+                            }
                         }
                         AudioEvent::DeviceChanged { device_name } => {
                             log::info!("Audio output switched to: {device_name}");
@@ -332,7 +340,9 @@ impl PlayerController {
                 item.path.clear();
             }
         }
-        self.engine.send(AudioCommand::PreloadNext { path: None });
+        st.preload_generation = st.preload_generation.wrapping_add(1);
+        st.planned_next = None;
+        self.engine.send(AudioCommand::PreloadNext { next: None });
     }
 
     pub fn clear_persisted_state(&self) {
@@ -532,8 +542,14 @@ impl PlayerController {
             Action::None => self.snapshot(),
             Action::StopAll => {
                 self.flush_listen_session();
+                {
+                    let mut st = self.state.lock();
+                    st.play_generation = st.play_generation.wrapping_add(1).max(1);
+                    st.preload_generation = st.preload_generation.wrapping_add(1);
+                    st.planned_next = None;
+                }
                 self.engine.send(AudioCommand::Stop);
-                self.engine.send(AudioCommand::PreloadNext { path: None });
+                self.engine.send(AudioCommand::PreloadNext { next: None });
                 self.sync_tray_tooltip();
                 let snap = self.snapshot();
                 self.emit_state_if_window_alive(&self.app);
@@ -572,23 +588,28 @@ impl PlayerController {
     ) -> PlayerSnapshot {
         self.flush_listen_session();
 
-        let item_opt = {
+        let target_opt = {
             let mut st = self.state.lock();
             if index >= st.queue.len() {
                 None
             } else {
+                st.play_generation = st.play_generation.wrapping_add(1).max(1);
+                st.preload_generation = st.preload_generation.wrapping_add(1);
+                st.planned_next = None;
                 st.current_index = Some(index);
                 st.resume_position_secs = None;
+                let has_local_path = !st.queue[index].path.is_empty();
+                st.engine_loaded = has_local_path;
                 if !from_auto_skip {
                     st.consecutive_resolve_failures = 0;
                 }
-                Some(st.queue[index].clone())
+                Some((st.play_generation, st.queue[index].clone()))
             }
         };
 
         self.mark_dirty();
 
-        if let Some(item) = item_opt {
+        if let Some((play_gen, item)) = target_opt {
             let fade_secs = if manual_fade {
                 self.engine.crossfade_secs().min(1.2)
             } else {
@@ -598,12 +619,16 @@ impl PlayerController {
             if !item.path.is_empty() {
                 {
                     let mut st = self.state.lock();
-                    st.engine_loaded = true;
-                    st.consecutive_resolve_failures = 0;
+                    if st.play_generation == play_gen {
+                        st.engine_loaded = true;
+                        st.consecutive_resolve_failures = 0;
+                    }
                 }
                 self.start_listen_session(&item);
                 self.engine.send(AudioCommand::LoadAndPlay {
                     path: item.path,
+                    track_id: item.id,
+                    generation: play_gen,
                     fade_secs,
                 });
                 if let Some(sec) = start_secs.filter(|&s| s > 1.0) {
@@ -613,7 +638,10 @@ impl PlayerController {
                 self.sync_tray_tooltip();
                 self.emit_state_if_window_alive(&self.app);
             } else if item.is_online() {
-                self.spawn_resolve_and_play_online(index, item, fade_secs, start_secs);
+                // Evict stale Deck B immediately while the new online track resolves (Option A keeps
+                // current audio audible until ready, and generation check drops any stale EOF).
+                self.engine.send(AudioCommand::PreloadNext { next: None });
+                self.spawn_resolve_and_play_online(index, item, play_gen, fade_secs, start_secs);
             }
         }
 
@@ -622,6 +650,13 @@ impl PlayerController {
 
     pub fn toggle_play(self: &Arc<Self>) -> PlayerSnapshot {
         if self.engine.is_playing() {
+            {
+                let mut st = self.state.lock();
+                if !st.engine_loaded {
+                    // Cancel any in-flight online track resolve so pausing while loading stays paused.
+                    st.play_generation = st.play_generation.wrapping_add(1).max(1);
+                }
+            }
             self.engine.send(AudioCommand::Pause);
             self.mark_dirty();
             self.sync_tray_tooltip();
@@ -658,6 +693,12 @@ impl PlayerController {
 
     pub fn set_paused_explicit(self: &Arc<Self>, paused: bool) -> PlayerSnapshot {
         if paused {
+            {
+                let mut st = self.state.lock();
+                if !st.engine_loaded {
+                    st.play_generation = st.play_generation.wrapping_add(1).max(1);
+                }
+            }
             self.engine.send(AudioCommand::Pause);
             self.sync_tray_tooltip();
             let snap = self.snapshot();
@@ -754,7 +795,7 @@ impl PlayerController {
     pub fn clear_queue(&self) -> PlayerSnapshot {
         self.flush_listen_session();
         self.engine.send(AudioCommand::Stop);
-        self.engine.send(AudioCommand::PreloadNext { path: None });
+        self.engine.send(AudioCommand::PreloadNext { next: None });
         {
             let mut st = self.state.lock();
             st.queue.clear();
@@ -764,6 +805,9 @@ impl PlayerController {
             st.consecutive_resolve_failures = 0;
             st.is_personal_fm = false;
             st.fm_refill_in_flight = false;
+            st.play_generation = st.play_generation.wrapping_add(1).max(1);
+            st.preload_generation = st.preload_generation.wrapping_add(1);
+            st.planned_next = None;
         }
         self.mark_dirty();
         self.sync_tray_tooltip();
@@ -772,21 +816,48 @@ impl PlayerController {
         snap
     }
 
-    fn on_track_transitioned(self: &Arc<Self>, promoted_preloaded: bool) {
+    fn on_track_transitioned(
+        self: &Arc<Self>,
+        promoted_track_id: Option<String>,
+        generation: u64,
+    ) -> bool {
+        {
+            let st = self.state.lock();
+            if generation != st.play_generation {
+                log::debug!(
+                    "Ignoring stale TrackTransitioned event (event_gen={generation}, current_gen={})",
+                    st.play_generation
+                );
+                return false;
+            }
+        }
+
         self.flush_listen_session();
 
         if self.sleep_timer.lock().consume_after_track_trigger() {
+            // If Deck B had already promoted right before AfterTrack paused, keep current_index
+            // aligned with the promoted primary deck so resuming later never mismatches.
+            if let Some(ref tid) = promoted_track_id {
+                let mut st = self.state.lock();
+                if let Some(aligned_idx) = resolve_promoted_index(&st, tid) {
+                    st.current_index = Some(aligned_idx);
+                    st.engine_loaded = true;
+                }
+                st.planned_next = None;
+            }
             self.engine.send(AudioCommand::Pause);
             if let Some(win) = self.app.get_webview_window("main") {
                 let _ = win.emit("player://notice", "本曲播放完毕，睡眠定时器已自动暂停");
             }
-            return;
+            return true;
         }
 
-        if promoted_preloaded {
+        if let Some(tid) = promoted_track_id {
             let new_track = {
                 let mut st = self.state.lock();
-                if let Some(next_idx) = compute_next_index(&st, false) {
+                let aligned = resolve_promoted_index(&st, &tid);
+                st.planned_next = None;
+                if let Some(next_idx) = aligned {
                     st.current_index = Some(next_idx);
                     st.engine_loaded = true;
                     st.consecutive_resolve_failures = 0;
@@ -801,43 +872,72 @@ impl PlayerController {
             }
             self.preload_upcoming();
             self.maybe_refill_personal_fm();
+            true
         } else {
             let next_idx = {
-                let st = self.state.lock();
-                compute_next_index(&st, false)
+                let mut st = self.state.lock();
+                let planned = st.planned_next.take().and_then(|pn| {
+                    st.queue
+                        .get(pn.index)
+                        .filter(|t| t.id == pn.track_id)
+                        .map(|_| pn.index)
+                });
+                planned.or_else(|| compute_next_index(&st, false))
             };
             if let Some(idx) = next_idx {
                 self.play_index(idx, false);
                 self.maybe_refill_personal_fm();
             }
+            true
         }
     }
 
     /// Preload the next track into cache & Deck B so Gapless / Crossfade works seamlessly online too!
     pub(crate) fn preload_upcoming(self: &Arc<Self>) {
         if self.sleep_timer.lock().mode() == SleepTimerMode::AfterTrack {
-            self.engine.send(AudioCommand::PreloadNext { path: None });
+            {
+                let mut st = self.state.lock();
+                st.preload_generation = st.preload_generation.wrapping_add(1);
+                st.planned_next = None;
+            }
+            self.engine.send(AudioCommand::PreloadNext { next: None });
             return;
         }
-        let next_info = {
-            let st = self.state.lock();
-            compute_next_index(&st, false).and_then(|i| st.queue.get(i).cloned().map(|t| (i, t)))
+
+        let plan_info = {
+            let mut st = self.state.lock();
+            st.preload_generation = st.preload_generation.wrapping_add(1);
+            let play_gen = st.play_generation;
+            let preload_gen = st.preload_generation;
+            let planned = plan_upcoming_target(&mut st);
+            planned.and_then(|pn| {
+                st.queue
+                    .get(pn.index)
+                    .cloned()
+                    .map(|item| (pn.index, item, play_gen, preload_gen))
+            })
         };
 
-        let Some((next_idx, next_item)) = next_info else {
-            self.engine.send(AudioCommand::PreloadNext { path: None });
+        let Some((next_idx, next_item, play_gen, preload_gen)) = plan_info else {
+            self.engine.send(AudioCommand::PreloadNext { next: None });
             return;
         };
 
         if !next_item.path.is_empty() {
             self.engine.send(AudioCommand::PreloadNext {
-                path: Some(next_item.path),
+                next: Some(PreloadTarget {
+                    path: next_item.path,
+                    track_id: next_item.id,
+                    generation: play_gen,
+                }),
             });
             return;
         }
 
         if next_item.is_online() {
-            self.spawn_preload_online_upcoming(next_idx, next_item);
+            // Clear stale Deck B before starting async download for the newly planned next track.
+            self.engine.send(AudioCommand::PreloadNext { next: None });
+            self.spawn_preload_online_upcoming(next_idx, next_item, play_gen, preload_gen);
         }
     }
 

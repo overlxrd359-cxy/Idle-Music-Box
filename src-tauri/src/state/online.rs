@@ -3,8 +3,11 @@ use std::sync::Arc;
 use anyhow::Result;
 use tauri::{Emitter, Manager};
 
-use crate::audio::AudioCommand;
-use crate::state::queue::compute_next_index;
+use crate::audio::{AudioCommand, PreloadTarget};
+use crate::state::queue::{
+    compute_next_index, should_commit_online_preload, should_commit_online_resolve,
+};
+use crate::state::sleep_timer::SleepTimerMode;
 use crate::state::types::{quality_tag_from_level, TrackItem, TrackSource};
 use crate::state::{PlayerController, AUTO_SKIP_COOLDOWN_MS, MAX_CONSECUTIVE_SKIP_FAILURES};
 
@@ -46,11 +49,12 @@ impl PlayerController {
     }
 
     /// Resolve & cache an online track (NetEase or QQ Music) asynchronously without blocking UI,
-    /// preserving continuous auto-skip rate limits and failure circuit-breakers.
+    /// guarded by `(expected_play_gen, index, item.id)` so stale resolves can never hijack playback.
     pub(crate) fn spawn_resolve_and_play_online(
         self: &Arc<Self>,
         index: usize,
         item: TrackItem,
+        expected_play_gen: u64,
         fade_secs: f32,
         start_secs: Option<f64>,
     ) {
@@ -62,6 +66,7 @@ impl PlayerController {
                     let mut updated_item = item.clone();
                     {
                         let mut st = ctrl.state.lock();
+                        // Always backfill the disk cache path if the track is still in the queue at that slot.
                         if let Some(slot) = st.queue.get_mut(index) {
                             if slot.id == item.id {
                                 slot.path = resolved.cached_path.clone();
@@ -70,7 +75,8 @@ impl PlayerController {
                                 updated_item = slot.clone();
                             }
                         }
-                        still_current = st.current_index == Some(index);
+                        still_current =
+                            should_commit_online_resolve(&st, expected_play_gen, index, &item.id);
                         if still_current {
                             st.engine_loaded = true;
                             st.consecutive_resolve_failures = 0;
@@ -80,6 +86,8 @@ impl PlayerController {
                         ctrl.start_listen_session(&updated_item);
                         ctrl.engine.send(AudioCommand::LoadAndPlay {
                             path: resolved.cached_path,
+                            track_id: updated_item.id,
+                            generation: expected_play_gen,
                             fade_secs,
                         });
                         if let Some(sec) = start_secs.filter(|&s| s > 1.0) {
@@ -98,8 +106,7 @@ impl PlayerController {
                     );
                     let (still_current, fail_count, next_skip_idx) = {
                         let mut st = ctrl.state.lock();
-                        let cur_match = st.current_index == Some(index);
-                        if !cur_match {
+                        if !should_commit_online_resolve(&st, expected_play_gen, index, &item.id) {
                             (false, 0, None)
                         } else {
                             st.consecutive_resolve_failures =
@@ -130,13 +137,13 @@ impl PlayerController {
                             .await;
                         let still_same = {
                             let st = ctrl.state.lock();
-                            st.current_index == Some(index)
+                            should_commit_online_resolve(&st, expected_play_gen, index, &item.id)
                         };
                         if still_same {
                             ctrl.play_index_internal(next_idx, false, true, None);
                         }
                     } else {
-                        ctrl.engine.send(AudioCommand::Pause);
+                        ctrl.engine.send(AudioCommand::Stop);
                         ctrl.sync_tray_tooltip();
                         if let Some(win) = ctrl.app.get_webview_window("main") {
                             let msg = if fail_count >= MAX_CONSECUTIVE_SKIP_FAILURES {
@@ -155,34 +162,47 @@ impl PlayerController {
         });
     }
 
-    /// Preload an upcoming online track (NetEase or QQ Music) into disk cache & Deck B.
+    /// Preload an upcoming online track (NetEase or QQ Music) into disk cache & Deck B,
+    /// guarded by `(expected_play_gen, expected_preload_gen, planned_next)` so stale preloads
+    /// can never overwrite Deck B after a track switch, queue reorder, or play mode change.
     pub(crate) fn spawn_preload_online_upcoming(
         self: &Arc<Self>,
         next_idx: usize,
         next_item: TrackItem,
+        expected_play_gen: u64,
+        expected_preload_gen: u64,
     ) {
         let ctrl = Arc::clone(self);
         tauri::async_runtime::spawn(async move {
             match ctrl.resolve_online_item(&next_item).await {
                 Ok(resolved) => {
-                    let still_next = {
+                    if ctrl.sleep_timer.lock().mode() == SleepTimerMode::AfterTrack {
+                        return;
+                    }
+                    let should_preload = {
                         let mut st = ctrl.state.lock();
                         if let Some(slot) = st.queue.get_mut(next_idx) {
                             if slot.id == next_item.id {
                                 slot.path = resolved.cached_path.clone();
                                 slot.is_trial = resolved.is_trial;
                                 slot.quality_tag = resolved.quality_tag;
-                                true
-                            } else {
-                                false
                             }
-                        } else {
-                            false
                         }
+                        should_commit_online_preload(
+                            &st,
+                            expected_play_gen,
+                            expected_preload_gen,
+                            next_idx,
+                            &next_item.id,
+                        )
                     };
-                    if still_next {
+                    if should_preload {
                         ctrl.engine.send(AudioCommand::PreloadNext {
-                            path: Some(resolved.cached_path),
+                            next: Some(PreloadTarget {
+                                path: resolved.cached_path,
+                                track_id: next_item.id,
+                                generation: expected_play_gen,
+                            }),
                         });
                     }
                 }

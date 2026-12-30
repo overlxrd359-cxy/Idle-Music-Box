@@ -186,6 +186,9 @@ mod tests {
             consecutive_resolve_failures: 0,
             is_personal_fm: false,
             fm_refill_in_flight: false,
+            play_generation: 1,
+            preload_generation: 1,
+            planned_next: None,
         }
     }
 

@@ -134,6 +134,12 @@ pub(crate) struct ActiveListenSession {
     pub scrobble_state: ScrobbleState,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PlannedNext {
+    pub index: usize,
+    pub track_id: String,
+}
+
 pub(crate) struct QueueState {
     pub queue: Vec<TrackItem>,
     pub current_index: Option<usize>,
@@ -150,6 +156,12 @@ pub(crate) struct QueueState {
     pub is_personal_fm: bool,
     /// Deduplicates in-flight Personal FM refill requests.
     pub fm_refill_in_flight: bool,
+    /// Monotonic playback command generation guarding async track resolves & engine transitions.
+    pub play_generation: u64,
+    /// Monotonic preload generation guarding async Deck B preloads against stale overwrites.
+    pub preload_generation: u64,
+    /// Locked upcoming track target so Shuffle / Deck B promotion never drifts from UI metadata.
+    pub planned_next: Option<PlannedNext>,
 }
 
 pub(crate) fn quality_tag_from_level(level: &str) -> String {

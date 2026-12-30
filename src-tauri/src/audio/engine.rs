@@ -19,16 +19,25 @@ const MIX_CHUNK_FRAMES: usize = 512;
 /// ~170ms ring buffer at 48kHz stereo: low latency for seek/pause, immune to gaming CPU spikes
 const RING_BUFFER_FRAMES: usize = 8192;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreloadTarget {
+    pub path: String,
+    pub track_id: String,
+    pub generation: u64,
+}
+
 #[derive(Debug, Clone)]
 pub enum AudioCommand {
     /// Load and immediately play a track. If `fade_secs > 0.0` and already playing, smooth crossfades.
     LoadAndPlay {
         path: String,
+        track_id: String,
+        generation: u64,
         fade_secs: f32,
     },
     /// Preload the upcoming track into Deck B for seamless Gapless or Crossfade transition.
     PreloadNext {
-        path: Option<String>,
+        next: Option<PreloadTarget>,
     },
     Play,
     Pause,
@@ -52,10 +61,15 @@ pub struct AudioEnergy {
     pub peak: f32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AudioEvent {
     /// Primary track naturally ended or seamlessly transitioned into preloaded Deck B.
-    TrackTransitioned { promoted_preloaded: bool },
+    TrackTransitioned {
+        /// Canonical `track_id` of the promoted Deck B track (`None` when ended with no preloaded deck).
+        promoted_track_id: Option<String>,
+        /// Playback generation of the transitioned deck so stale events can be discarded.
+        generation: u64,
+    },
     /// Output audio device changed (user switch or automatic reconnect after disconnect).
     DeviceChanged { device_name: String },
     /// Failed to decode or open an audio file.
@@ -318,6 +332,12 @@ fn fill_output_u16<C: Consumer<Item = f32>>(
     }
 }
 
+struct DeckSlot {
+    deck: AudioDeck,
+    track_id: String,
+    generation: u64,
+}
+
 struct ActiveFade {
     outgoing: AudioDeck,
     total_frames: u64,
@@ -326,8 +346,8 @@ struct ActiveFade {
 
 struct MixerState {
     dst_sample_rate: u32,
-    primary: Option<AudioDeck>,
-    preloaded: Option<AudioDeck>,
+    primary: Option<DeckSlot>,
+    preloaded: Option<DeckSlot>,
     active_fade: Option<ActiveFade>,
     is_playing: bool,
 }
@@ -343,6 +363,16 @@ impl MixerState {
         }
     }
 
+    fn stop_primary_and_clear(&mut self, atomics: &SharedAtomics) {
+        self.is_playing = false;
+        self.primary = None;
+        self.preloaded = None;
+        self.active_fade = None;
+        atomics.is_playing.store(false, Ordering::Relaxed);
+        atomics.position_ms.store(0, Ordering::Relaxed);
+        atomics.duration_ms.store(0, Ordering::Relaxed);
+    }
+
     fn handle_command(
         &mut self,
         cmd: AudioCommand,
@@ -350,13 +380,35 @@ impl MixerState {
         event_tx: &Sender<AudioEvent>,
     ) {
         match cmd {
-            AudioCommand::LoadAndPlay { path, fade_secs } => {
-                let new_deck = if let Some(d) = self.preloaded.take_if(|d| d.path == path) {
-                    d
+            AudioCommand::LoadAndPlay {
+                path,
+                track_id,
+                generation,
+                fade_secs,
+            } => {
+                // Reject out-of-order stale LoadAndPlay commands from superseded async tasks.
+                if self
+                    .primary
+                    .as_ref()
+                    .is_some_and(|cur| generation < cur.generation)
+                {
+                    return;
+                }
+
+                let reused = self
+                    .preloaded
+                    .take_if(|slot| slot.deck.path == path && slot.track_id == track_id);
+                // Any other preloaded deck belonged to the previous track and must never linger.
+                self.preloaded = None;
+
+                let new_deck = if let Some(slot) = reused {
+                    slot.deck
                 } else {
                     match AudioDeck::open(&path, self.dst_sample_rate) {
                         Ok(d) => d,
                         Err(e) => {
+                            // Never leave the previous track audible under the newly selected UI metadata.
+                            self.stop_primary_and_clear(atomics);
                             let _ = event_tx.send(AudioEvent::Error(e.to_string()));
                             return;
                         }
@@ -366,10 +418,10 @@ impl MixerState {
                 let duration_ms = (new_deck.duration_secs() * 1000.0) as u64;
 
                 if self.is_playing && fade_secs > 0.05 {
-                    if let Some(old_deck) = self.primary.take() {
+                    if let Some(old_slot) = self.primary.take() {
                         let fade_frames = (fade_secs as f64 * self.dst_sample_rate as f64) as u64;
                         self.active_fade = Some(ActiveFade {
-                            outgoing: old_deck,
+                            outgoing: old_slot.deck,
                             total_frames: fade_frames.max(1),
                             elapsed_frames: 0,
                         });
@@ -378,20 +430,45 @@ impl MixerState {
                     self.active_fade = None;
                 }
 
-                self.primary = Some(new_deck);
+                self.primary = Some(DeckSlot {
+                    deck: new_deck,
+                    track_id,
+                    generation,
+                });
                 self.is_playing = true;
                 atomics.duration_ms.store(duration_ms, Ordering::Relaxed);
                 atomics.position_ms.store(0, Ordering::Relaxed);
                 atomics.is_playing.store(true, Ordering::Relaxed);
             }
-            AudioCommand::PreloadNext { path } => match path {
-                Some(p) => {
-                    if self.preloaded.as_ref().is_some_and(|d| d.path == p) {
+            AudioCommand::PreloadNext { next } => match next {
+                Some(target) => {
+                    if self
+                        .primary
+                        .as_ref()
+                        .is_some_and(|cur| target.generation < cur.generation)
+                    {
                         return;
                     }
-                    match AudioDeck::open(&p, self.dst_sample_rate) {
-                        Ok(d) => self.preloaded = Some(d),
-                        Err(e) => log::warn!("Preload failed for {p}: {e}"),
+                    if let Some(existing) = self.preloaded.as_mut() {
+                        if existing.deck.path == target.path && existing.track_id == target.track_id
+                        {
+                            existing.generation = target.generation;
+                            return;
+                        }
+                    }
+                    match AudioDeck::open(&target.path, self.dst_sample_rate) {
+                        Ok(deck) => {
+                            self.preloaded = Some(DeckSlot {
+                                deck,
+                                track_id: target.track_id,
+                                generation: target.generation,
+                            });
+                        }
+                        Err(e) => {
+                            // Clear stale Deck B so a failed preload never leaves an older track queued.
+                            self.preloaded = None;
+                            log::warn!("Preload failed for {}: {e}", target.path);
+                        }
                     }
                 }
                 None => self.preloaded = None,
@@ -407,22 +484,18 @@ impl MixerState {
                 atomics.is_playing.store(false, Ordering::Relaxed);
             }
             AudioCommand::Stop => {
-                self.is_playing = false;
-                self.primary = None;
-                self.active_fade = None;
-                atomics.is_playing.store(false, Ordering::Relaxed);
-                atomics.position_ms.store(0, Ordering::Relaxed);
-                atomics.duration_ms.store(0, Ordering::Relaxed);
+                self.stop_primary_and_clear(atomics);
             }
             AudioCommand::Seek { seconds } => {
-                if let Some(deck) = self.primary.as_mut() {
-                    if let Err(e) = deck.seek(seconds) {
+                if let Some(slot) = self.primary.as_mut() {
+                    if let Err(e) = slot.deck.seek(seconds) {
                         let _ = event_tx.send(AudioEvent::Error(format!("Seek failed: {e}")));
                     } else {
                         self.active_fade = None;
-                        atomics
-                            .position_ms
-                            .store((deck.position_secs() * 1000.0) as u64, Ordering::Relaxed);
+                        atomics.position_ms.store(
+                            (slot.deck.position_secs() * 1000.0) as u64,
+                            Ordering::Relaxed,
+                        );
                     }
                 }
             }
@@ -438,18 +511,26 @@ impl MixerState {
         self.active_fade = None;
 
         if let Some(old_primary) = self.primary.take() {
-            let pos = old_primary.position_secs();
-            let path = old_primary.path;
+            let pos = old_primary.deck.position_secs();
+            let path = old_primary.deck.path;
             if let Ok(mut deck) = AudioDeck::open(&path, new_rate) {
                 if pos > 0.1 {
                     let _ = deck.seek(pos);
                 }
-                self.primary = Some(deck);
+                self.primary = Some(DeckSlot {
+                    deck,
+                    track_id: old_primary.track_id,
+                    generation: old_primary.generation,
+                });
             }
         }
         if let Some(old_pre) = self.preloaded.take() {
-            if let Ok(deck) = AudioDeck::open(&old_pre.path, new_rate) {
-                self.preloaded = Some(deck);
+            if let Ok(deck) = AudioDeck::open(&old_pre.deck.path, new_rate) {
+                self.preloaded = Some(DeckSlot {
+                    deck,
+                    track_id: old_pre.track_id,
+                    generation: old_pre.generation,
+                });
             }
         }
     }
@@ -677,28 +758,38 @@ fn run_mixer_loop(
         let crossfade_secs = f32::from_bits(atomics.crossfade_bits.load(Ordering::Relaxed));
 
         // Check if we should trigger automatic end-of-track Crossfade into preloaded Deck B
-        if state.active_fade.is_none() && crossfade_secs > 0.05 && state.preloaded.is_some() {
-            let should_trigger = state.primary.as_ref().and_then(|deck| {
-                let rem = deck.remaining_secs();
-                if rem.is_finite()
-                    && rem <= crossfade_secs as f64
-                    && deck.duration_secs() > crossfade_secs as f64 * 1.5
-                {
-                    Some(rem)
-                } else {
-                    None
-                }
-            });
+        if state.active_fade.is_none() && crossfade_secs > 0.05 {
+            let can_promote = match (&state.primary, &state.preloaded) {
+                (Some(cur), Some(pre)) => pre.generation == cur.generation,
+                _ => false,
+            };
+            let should_trigger = if can_promote {
+                state.primary.as_ref().and_then(|slot| {
+                    let rem = slot.deck.remaining_secs();
+                    if rem.is_finite()
+                        && rem <= crossfade_secs as f64
+                        && slot.deck.duration_secs() > crossfade_secs as f64 * 1.5
+                    {
+                        Some(rem)
+                    } else {
+                        None
+                    }
+                })
+            } else {
+                None
+            };
 
             if let Some(rem) = should_trigger {
                 if let (Some(outgoing), Some(incoming)) =
                     (state.primary.take(), state.preloaded.take())
                 {
                     let fade_frames = (rem.max(0.1) * dst_sample_rate as f64) as u64;
-                    let incoming_dur_ms = (incoming.duration_secs() * 1000.0) as u64;
+                    let incoming_dur_ms = (incoming.deck.duration_secs() * 1000.0) as u64;
+                    let promoted_track_id = incoming.track_id.clone();
+                    let generation = incoming.generation;
                     state.primary = Some(incoming);
                     state.active_fade = Some(ActiveFade {
-                        outgoing,
+                        outgoing: outgoing.deck,
                         total_frames: fade_frames.max(1),
                         elapsed_frames: 0,
                     });
@@ -706,22 +797,27 @@ fn run_mixer_loop(
                         .duration_ms
                         .store(incoming_dur_ms, Ordering::Relaxed);
                     let _ = event_tx.send(AudioEvent::TrackTransitioned {
-                        promoted_preloaded: true,
+                        promoted_track_id: Some(promoted_track_id),
+                        generation,
                     });
                 }
             }
         }
 
-        let deck_a = match state.primary.as_mut() {
-            Some(d) => d,
-            None => continue,
+        let (frames_a, decode_err, reached_eof, primary_gen) = {
+            let slot_a = match state.primary.as_mut() {
+                Some(s) => s,
+                None => continue,
+            };
+            buf_a.fill(0.0);
+            let frames = slot_a.deck.read_frames(&mut buf_a, MIX_CHUNK_FRAMES);
+            let err = slot_a.deck.take_error();
+            let eof = frames == 0 && slot_a.deck.is_eof();
+            (frames, err, eof, slot_a.generation)
         };
 
-        buf_a.fill(0.0);
-        let frames_a = deck_a.read_frames(&mut buf_a, MIX_CHUNK_FRAMES);
-
         // Surface fatal decode errors explicitly instead of disguising them as natural EOF
-        if let Some(err_msg) = deck_a.take_error() {
+        if let Some(err_msg) = decode_err {
             state.active_fade = None;
             state.is_playing = false;
             atomics.is_playing.store(false, Ordering::Relaxed);
@@ -730,25 +826,30 @@ fn run_mixer_loop(
         }
 
         // Handle natural EOF (Gapless or track end)
-        if frames_a == 0 && deck_a.is_eof() {
+        if reached_eof {
             // Clear any in-flight crossfade so old outgoing audio cannot bleed into the next track
             state.active_fade = None;
-            if let Some(next_deck) = state.preloaded.take() {
+            let matching_preload = state.preloaded.take_if(|pre| pre.generation == primary_gen);
+            if let Some(next_slot) = matching_preload {
                 // Gapless 0ms promotion!
-                let next_dur_ms = (next_deck.duration_secs() * 1000.0) as u64;
-                state.primary = Some(next_deck);
+                let next_dur_ms = (next_slot.deck.duration_secs() * 1000.0) as u64;
+                let promoted_track_id = next_slot.track_id.clone();
+                state.primary = Some(next_slot);
                 atomics.duration_ms.store(next_dur_ms, Ordering::Relaxed);
                 atomics.position_ms.store(0, Ordering::Relaxed);
                 let _ = event_tx.send(AudioEvent::TrackTransitioned {
-                    promoted_preloaded: true,
+                    promoted_track_id: Some(promoted_track_id),
+                    generation: primary_gen,
                 });
                 continue;
             } else {
-                // End of queue
+                // End of queue (or preloaded deck belonged to an old generation)
+                state.preloaded = None;
                 state.is_playing = false;
                 atomics.is_playing.store(false, Ordering::Relaxed);
                 let _ = event_tx.send(AudioEvent::TrackTransitioned {
-                    promoted_preloaded: false,
+                    promoted_track_id: None,
+                    generation: primary_gen,
                 });
                 continue;
             }
@@ -792,7 +893,7 @@ fn run_mixer_loop(
         if let Some(p) = state.primary.as_ref() {
             atomics
                 .position_ms
-                .store((p.position_secs() * 1000.0) as u64, Ordering::Relaxed);
+                .store((p.deck.position_secs() * 1000.0) as u64, Ordering::Relaxed);
         }
 
         // Compute ultra-lightweight audio energy (bass + rms + peak)
@@ -869,5 +970,36 @@ mod tests {
         atomics.is_playing.store(true, Ordering::Relaxed);
         fill_output_f32(&mut out, 2, &mut cons, &atomics);
         assert_eq!(out, [0.25, -0.25, 0.5, -0.5]);
+    }
+
+    #[test]
+    fn mixer_load_failure_clears_playback_state_and_emits_error() {
+        let mut mixer = MixerState::new(48_000);
+        let atomics = SharedAtomics::new();
+        let (tx, rx) = crossbeam_channel::unbounded();
+
+        mixer.is_playing = true;
+        atomics.is_playing.store(true, Ordering::Relaxed);
+        atomics.duration_ms.store(180_000, Ordering::Relaxed);
+        atomics.position_ms.store(45_000, Ordering::Relaxed);
+
+        mixer.handle_command(
+            AudioCommand::LoadAndPlay {
+                path: "/nonexistent/idle-music-box-missing-track.flac".into(),
+                track_id: "ncm-999".into(),
+                generation: 2,
+                fade_secs: 1.0,
+            },
+            &atomics,
+            &tx,
+        );
+
+        assert!(!mixer.is_playing);
+        assert!(mixer.primary.is_none());
+        assert!(mixer.preloaded.is_none());
+        assert!(!atomics.is_playing.load(Ordering::Relaxed));
+        assert_eq!(atomics.position_ms.load(Ordering::Relaxed), 0);
+        assert_eq!(atomics.duration_ms.load(Ordering::Relaxed), 0);
+        assert!(matches!(rx.try_recv(), Ok(AudioEvent::Error(_))));
     }
 }
