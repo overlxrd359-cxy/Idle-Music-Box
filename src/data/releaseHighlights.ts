@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.7.0": {
+    version: "1.7.0",
+    headline: "🌧️ 霓虹雨窗 & 海盐晴空 · 全站质感交互重构 · 封面真取色",
+    subtitle:
+      "零新增依赖的视觉与手感全面精修：两大电影级活体主题重做 + 5 张微型实景预览卡、全站自研控件与丝滑音量/悬浮岛、流体唱片 Rust 零跨域真取色，以及播控串台与连播过渡持久化彻底修复。",
+    items: [
+      {
+        tag: "两大主题",
+        title: "全新「霓虹雨窗」物理折射雨滴 &「海盐晴空」夏日云海",
+        description:
+          "「霓虹雨窗」搭载真实东京塔雨夜底图与 Mipmap 球冠折射雨滴（单调重力滑落不抖动、灯光随节奏呼吸）；「海盐晴空」升级新海诚立体积云 + 碎金海面瓷白浅色；设置页 5 张主题统一升级微型实景预览卡。",
+      },
+      {
+        tag: "丝滑交互",
+        title: "全站去 AI 味交互重构、指针直追音量与精简悬浮岛",
+        description:
+          "全站替换原生控件为自研开关、磁吸滑块、滑动胶囊与声波进度条；收紧悬浮岛比例，升级 2 栏 5 Tab 可视化设置工作台；重写竖向音量指针追踪并消除 30Hz 无效全局重渲染，调节音量丝滑跟手。",
+      },
+      {
+        tag: "真取色 & 稳态",
+        title: "流体唱片零跨域真取色、过渡记忆与防曲目串台加固",
+        description:
+          "Rust 白名单缩略图直取绕开 QQ 跨域与缓存投毒，精准识别纯白/黑白极简封面；连播过渡（含 0s 无缝）实时持久化不再重启回退；音频引擎引入代际校验与随机下一首锁定，杜绝显示曲目与音频不一致。",
+      },
+    ],
+  },
   "1.6.0": {
     version: "1.6.0",
     headline: "🎨 五大 WebGL2 活体主题（含浅色模式）· 多样式播放器 · 顺手交互",
@@ -452,10 +478,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.6.0",
-      headline: `已更新至 v${clean || "1.6.0"}`,
+      version: clean || "1.7.0",
+      headline: `已更新至 v${clean || "1.7.0"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.6.0"].items,
+      items: RELEASE_HIGHLIGHTS["1.7.0"].items,
     }
   );
 }

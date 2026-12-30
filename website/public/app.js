@@ -82,6 +82,15 @@
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v170c1Title": "🌧️ 霓虹雨窗 & 海盐晴空重做",
+      "cl.v170c1i1": "重做「霓虹雨窗」（东京塔雨夜实景 + Mipmap 物理球冠折射雨滴与完整重力滑落）与「海盐晴空」（新海诚立体积云 + 碎金海面）。",
+      "cl.v170c1i2": "设置页 5 张主题统一升级为微型实景插画预览卡；音乐律动只呼吸夜景灯光，雨滴绝不上下抖动。",
+      "cl.v170c2Title": "✨ 全站去 AI 味交互 & 丝滑播控",
+      "cl.v170c2i1": "全站自研开关、磁吸滑块、滑动胶囊与声波进度条，升级 2 栏 5 Tab 设置工作台并收紧悬浮岛比例。",
+      "cl.v170c2i2": "竖向音量改为 Pointer Capture 指针直追并消除 30Hz 无效全局重渲染，连播过渡（含 0s 无缝）重启不复位。",
+      "cl.v170c3Title": "🎨 封面真取色 & 防串台 (156 单测)",
+      "cl.v170c3i1": "Rust 白名单缩略图直取绕开 QQ 跨域与缓存投毒，精准识别纯白/黑白极简专辑封面并输出珍珠银白丝绸。",
+      "cl.v170c3i2": "引入播放代际校验与随机下一首锁定，杜绝显示曲目与音频不一致；全仓单测增至 156 项，潜行仍 ~10–15 MB。",
       "cl.v160c1Title": "🎨 五大 WebGL2 活体主题 & 浅色模式",
       "cl.v160c1i1": "重塑「绯樱暮色」晚霞樱瓣、「流体唱片」封面液态丝绸与「晨雾晴空」瓷白浅色模式，全站玻璃材质随主题换肤。",
       "cl.v160c1i2": "4 大活体主题统一接入三档画质与音乐低频律动，浅色模式同步适配全屏歌词与浅银黑胶唱机，失焦 0fps 冻结。",
@@ -390,6 +399,15 @@
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v170c1Title": "🌧️ Neon Rain Window & Sea Salt Sky",
+      "cl.v170c1i1": "Rebuilt Neon Rain Window (real Tokyo Tower night WebP + mipmapped spherical raindrop refraction & full gravity glide) and Sea Salt Sky (Shinkai cumulus + shimmering ocean).",
+      "cl.v170c1i2": "Upgraded all 5 Settings theme swatches to miniature scene artwork; audio reactivity breathes city lights only, with zero raindrop jitter.",
+      "cl.v170c2Title": "✨ De-AI-ified UI Overhaul & Silky Controls",
+      "cl.v170c2i1": "Replaced all native inputs with custom Nordic switches, magnetic sliders, gliding pills, waveform seekbar, tighter Floating Island, and 2-col 5-tab Settings.",
+      "cl.v170c2i2": "Pointer-captured vertical volume slider + eliminated 30Hz unused React re-renders; crossfade (including 0.0s gapless) now persists across restarts.",
+      "cl.v170c3Title": "🎨 True Cover Palette & Desync Fix (156 Tests)",
+      "cl.v170c3i1": "Allowlisted Rust thumbnail fetcher bypasses QQ Music CORS & WKWebView cache poisoning, rendering pearl-silver silk for white/monochrome covers.",
+      "cl.v170c3i2": "Added playback generation guards & locked shuffle preload to prevent track/audio mismatch; 156 automated tests, still ~10–15 MB in Stealth.",
       "cl.v160c1Title": "🎨 5 WebGL2 Living Themes & Light Mode",
       "cl.v160c1i1": "Rebuilt Sakura Twilight sunset cloud sea, Fluid Album cover-driven liquid silk, and Morning Mist porcelain Light Mode with full-app glass skinning.",
       "cl.v160c1i2": "Unified 3 quality tiers & optional bass reactivity across all 4 living scenes (plus silver daylight Lyrics Stage), freezing at 0fps on blur.",
@@ -620,7 +638,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.6.0", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.7.0", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

@@ -38,7 +38,7 @@
               <img class="brand-icon" src="./assets/icon.png" alt="Idle Music Box Logo" />
             </span>
             <span>Idle Music Box</span>
-            <span class="brand-version" id="nav-version">v1.6.0</span>
+            <span class="brand-version" id="nav-version">v1.7.0</span>
           </a>
 
           <nav class="nav-links" aria-label="Primary">
@@ -92,7 +92,7 @@
           <div class="container">
             <a href="#changelog" class="hero-badge" id="version-badge">
               <span class="pulse-dot"></span>
-              <span id="version-badge-text">最新正式版 · v1.6.0 · MIT 开源免费</span>
+              <span id="version-badge-text">最新正式版 · v1.7.0 · MIT 开源免费</span>
             </a>
 
             <!-- Festive 3D Metallic Gold Merry Christmas Hero Display (xmas-active only) -->
@@ -682,13 +682,13 @@
               </div>
               <div class="version-tabs">
                 <div class="version-tab-list" role="tablist">
-                  <button type="button" class="ver-btn active" data-ver="1.6.0">
-                    v1.6.0 <span class="ver-badge" data-i18n="cl.latest">最新</span>
+                  <button type="button" class="ver-btn active" data-ver="1.7.0">
+                    v1.7.0 <span class="ver-badge" data-i18n="cl.latest">最新</span>
                   </button>
+                  <button type="button" class="ver-btn" data-ver="1.6.0">v1.6.0</button>
                   <button type="button" class="ver-btn" data-ver="1.5.4">v1.5.4</button>
                   <button type="button" class="ver-btn" data-ver="1.5.3">v1.5.3</button>
                   <button type="button" class="ver-btn" data-ver="1.5.0">v1.5.0</button>
-                  <button type="button" class="ver-btn" data-ver="1.4.4">v1.4.4</button>
                 </div>
                 <a
                   class="nav-github"
@@ -701,8 +701,35 @@
                 </a>
               </div>
 
+              <!-- v1.7.0 -->
+              <div class="changelog-panel active" data-ver-panel="1.7.0">
+                <div class="changelog-grid">
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v170c1Title">🌧️ 霓虹雨窗 & 海盐晴空重做</h4>
+                    <ul>
+                      <li data-i18n="cl.v170c1i1">重做「霓虹雨窗」（东京塔雨夜实景 + Mipmap 物理球冠折射雨滴与完整重力滑落）与「海盐晴空」（新海诚立体积云 + 碎金海面）。</li>
+                      <li data-i18n="cl.v170c1i2">设置页 5 张主题统一升级为微型实景插画预览卡；音乐律动只呼吸夜景灯光，雨滴绝不上下抖动。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v170c2Title">✨ 全站去 AI 味交互 & 丝滑播控</h4>
+                    <ul>
+                      <li data-i18n="cl.v170c2i1">全站自研开关、磁吸滑块、滑动胶囊与声波进度条，升级 2 栏 5 Tab 设置工作台并收紧悬浮岛比例。</li>
+                      <li data-i18n="cl.v170c2i2">竖向音量改为 Pointer Capture 指针直追并消除 30Hz 无效全局重渲染，连播过渡（含 0s 无缝）重启不复位。</li>
+                    </ul>
+                  </div>
+                  <div class="changelog-col">
+                    <h4 data-i18n="cl.v170c3Title">🎨 封面真取色 & 防串台 (156 单测)</h4>
+                    <ul>
+                      <li data-i18n="cl.v170c3i1">Rust 白名单缩略图直取绕开 QQ 跨域与缓存投毒，精准识别纯白/黑白极简专辑封面并输出珍珠银白丝绸。</li>
+                      <li data-i18n="cl.v170c3i2">引入播放代际校验与随机下一首锁定，杜绝显示曲目与音频不一致；全仓单测增至 156 项，潜行仍 ~10–15 MB。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               <!-- v1.6.0 -->
-              <div class="changelog-panel active" data-ver-panel="1.6.0">
+              <div class="changelog-panel" data-ver-panel="1.6.0">
                 <div class="changelog-grid">
                   <div class="changelog-col">
                     <h4 data-i18n="cl.v160c1Title">🎨 五大 WebGL2 活体主题 & 浅色模式</h4>

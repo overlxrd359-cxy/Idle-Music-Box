@@ -2,6 +2,12 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.7.0] - 2026-12-30
+
+- 完整说明：[`docs/release-notes-v1.7.0.md`](docs/release-notes-v1.7.0.md)
+- 更新说明图：[`docs/promo-v1.7.0.png`](docs/promo-v1.7.0.png)
+- 核心变化：**去 AI 味视觉交互重构、两大电影级活体主题重做、封面零跨域真取色与播放一致性加固大版本**——全面落地 `ui-guidelines.md` 与全套自研交互原语（`NordicSwitch` / `NordicSelect` / `SegmentedControl` / `PrecisionSlider` / `WaveformSeekbar` / `PlayingEqualizer` / `StyleWireframes`），升级 2 栏 5 Tab 可视化设置工作台并收紧悬浮岛比例；彻底重做「霓虹雨窗」（真实东京塔雨夜 WebP + Mipmap 物理球冠折射雨滴与完整重力滑落轨迹 + 无抖动灯光律动）与「海盐晴空」（新海诚立体积云 + 碎金海面 + 冰瓷白浅色），并将设置页 5 张主题统一升级为微型实景预览卡；新增 Rust 白名单封面取色与极简白/黑/灰封面识别算法，修复音量拖拽卡顿与 30Hz 无效全局重渲染、连播过渡（含 `0.0s`）重启回退，以及 Rust 播放代际校验防曲目/音频串台，全仓自动化单测增至 156 项（89 Rust + 67 Vitest），潜行依然维持 ~10–15 MB 与 0% GPU。
+
 ## [v1.6.0] - 2026-12-29
 
 - 完整说明：[`docs/release-notes-v1.6.0.md`](docs/release-notes-v1.6.0.md)
