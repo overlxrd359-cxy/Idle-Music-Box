@@ -56,6 +56,10 @@ fn default_lyrics_stage_style() -> String {
     "editorial".to_string()
 }
 
+fn default_glass_opacity() -> f32 {
+    0.42
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -101,6 +105,9 @@ pub struct AppSettings {
     /// Full-screen Lyrics Stage layout style (`editorial` | `vinyl` | `focus` | `coverflow`).
     #[serde(default = "default_lyrics_stage_style")]
     pub lyrics_stage_style: String,
+    /// Translucent frosted glass opacity for top bar, floating player island & queue drawer (0.15..=0.95).
+    #[serde(default = "default_glass_opacity")]
+    pub glass_opacity: f32,
     /// Last application version acknowledged by the user in the What's New dialog (local only).
     #[serde(default)]
     pub last_seen_version: Option<String>,
@@ -152,6 +159,7 @@ impl Default for AppSettings {
             pet_enabled: true,
             player_bar_style: default_player_bar_style(),
             lyrics_stage_style: default_lyrics_stage_style(),
+            glass_opacity: default_glass_opacity(),
             last_seen_version: None,
             audio_output_device: None,
             system_media_controls: true,
@@ -366,7 +374,12 @@ impl GameGuard {
         self.settings.lock().clone()
     }
 
-    pub fn update_settings(&self, next: AppSettings) -> AppSettings {
+    pub fn update_settings(&self, mut next: AppSettings) -> AppSettings {
+        next.glass_opacity = if next.glass_opacity.is_finite() {
+            next.glass_opacity.clamp(0.15, 0.95)
+        } else {
+            default_glass_opacity()
+        };
         let mut s = self.settings.lock();
         *s = next.clone();
         if let Err(e) = save_settings(&s) {
@@ -574,12 +587,14 @@ mod tests {
 
         let s = AppSettings {
             default_crossfade_secs: 0.0,
+            glass_opacity: 0.24,
             ..Default::default()
         };
         save_settings_to(&path, &s).unwrap();
 
         let reloaded = load_settings_from(&path).unwrap();
         assert_eq!(reloaded.default_crossfade_secs, 0.0);
+        assert!((reloaded.glass_opacity - 0.24).abs() < 1e-6);
     }
 
     #[test]

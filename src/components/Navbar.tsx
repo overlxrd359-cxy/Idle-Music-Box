@@ -172,7 +172,7 @@ export function Navbar() {
     <header
       data-tauri-drag-region
       onDoubleClick={handleHeaderDoubleClick}
-      className={`glass-nav relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 ${
+      className={`glass-nav absolute inset-x-0 top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 ${
         inTauri && isMac ? "pl-[84px] pr-6" : showWinControls ? "pl-5 pr-2.5" : "px-8 md:px-14"
       }`}
     >

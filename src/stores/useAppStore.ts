@@ -113,6 +113,8 @@ interface AppStore {
   setPlayerBarStyle: (style: PlayerBarStyle) => void;
   lyricsStageStyle: LyricsStageStyle;
   setLyricsStageStyle: (style: LyricsStageStyle) => void;
+  glassOpacity: number;
+  setGlassOpacity: (opacity: number) => void;
   isWindowFocused: boolean;
   setWindowFocused: (focused: boolean) => void;
   activeAurora: AuroraPalette;
@@ -232,6 +234,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setPlayerBarStyle: (playerBarStyle) => set({ playerBarStyle }),
   lyricsStageStyle: "editorial",
   setLyricsStageStyle: (lyricsStageStyle) => set({ lyricsStageStyle }),
+  glassOpacity: 0.42,
+  setGlassOpacity: (glassOpacity) =>
+    set({ glassOpacity: Math.min(0.95, Math.max(0.15, glassOpacity)) }),
   isWindowFocused: true,
   setWindowFocused: (isWindowFocused) => set({ isWindowFocused }),
   activeAurora: DEFAULT_AURORA,

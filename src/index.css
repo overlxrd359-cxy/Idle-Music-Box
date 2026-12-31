@@ -13,13 +13,31 @@
   --surface-active: rgba(255, 255, 255, 0.14);
   --border-hairline: rgba(255, 255, 255, 0.07);
 
-  /* Default (Aurora Polar Night) Optical Glass Material */
+  /* Default (Aurora Polar Night) User-Tunable Translucent Frosted Glass */
+  --glass-opacity: 0.42;
+  --glass-nav-rgb: 10, 14, 28;
+  --glass-player-rgb: 14, 19, 34;
+  --glass-drawer-rgb: 10, 14, 26;
   --surface-base-bg: #05070e;
   --surface-base-fg: #f3f6fb;
-  --glass-nav-bg: rgba(6, 10, 20, 0.44);
-  --glass-nav-border: rgba(255, 255, 255, 0.06);
-  --glass-player-bg: rgba(6, 10, 20, 0.56);
-  --glass-player-rim: rgba(255, 255, 255, 0.08);
+  --glass-nav-bg: linear-gradient(
+    180deg,
+    rgba(var(--glass-nav-rgb), calc(var(--glass-opacity) * 0.9)) 0%,
+    rgba(var(--glass-nav-rgb), calc(var(--glass-opacity) * 0.46)) 100%
+  );
+  --glass-nav-border: rgba(255, 255, 255, 0.09);
+  --glass-player-bg: linear-gradient(
+    180deg,
+    rgba(var(--glass-player-rgb), calc(var(--glass-opacity) * 1.06)) 0%,
+    rgba(var(--glass-player-rgb), calc(var(--glass-opacity) * 0.78)) 100%
+  );
+  --glass-player-border: rgba(255, 255, 255, 0.16);
+  --glass-player-rim: rgba(255, 255, 255, 0.22);
+  --glass-drawer-bg: linear-gradient(
+    180deg,
+    rgba(var(--glass-drawer-rgb), calc(var(--glass-opacity) * 1.12)) 0%,
+    rgba(var(--glass-drawer-rgb), calc(var(--glass-opacity) * 0.92)) 100%
+  );
   --glass-panel-bg: rgba(9, 13, 24, 0.72);
   --glass-panel-border: rgba(255, 255, 255, 0.09);
   --glass-panel-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.75);
@@ -31,13 +49,15 @@
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
 }
 
-/* 霓虹雨窗 (Neon Rain Window): smoked indigo midnight glass + warm amber rim */
+/* 霓虹雨窗 (Neon Rain Window): translucent smoked-indigo frosted glass + subtle amber rim */
 [data-theme="vinyl_obsidian"] {
   --surface-base-bg: #080b16;
-  --glass-nav-bg: rgba(11, 14, 26, 0.52);
+  --glass-nav-rgb: 11, 15, 28;
+  --glass-player-rgb: 15, 19, 34;
+  --glass-drawer-rgb: 11, 15, 28;
   --glass-nav-border: rgba(251, 191, 36, 0.14);
-  --glass-player-bg: rgba(10, 13, 24, 0.64);
-  --glass-player-rim: rgba(251, 191, 36, 0.2);
+  --glass-player-border: rgba(251, 191, 36, 0.2);
+  --glass-player-rim: rgba(255, 244, 214, 0.22);
   --glass-panel-bg: rgba(11, 14, 26, 0.8);
   --glass-panel-border: rgba(251, 191, 36, 0.16);
   --glass-panel-shadow: 0 26px 68px -16px rgba(4, 6, 16, 0.84);
@@ -52,10 +72,45 @@
 /* 流体唱片 (Fluid Album Silk): cover-reactive iridescent translucent glass */
 [data-theme="album_glow"] {
   --surface-base-bg: #080b16;
-  --glass-nav-bg: color-mix(in srgb, rgba(var(--theme-accent-rgb), 0.10), rgba(6, 9, 18, 0.58));
-  --glass-nav-border: rgba(var(--theme-accent-rgb), 0.24);
-  --glass-player-bg: color-mix(in srgb, rgba(var(--theme-accent-rgb), 0.12), rgba(6, 9, 18, 0.68));
-  --glass-player-rim: rgba(var(--theme-accent-rgb), 0.28);
+  --glass-nav-rgb: 10, 14, 26;
+  --glass-player-rgb: 14, 18, 32;
+  --glass-drawer-rgb: 10, 14, 26;
+  --glass-nav-bg:
+    linear-gradient(
+      180deg,
+      rgba(var(--theme-accent-rgb), 0.1) 0%,
+      rgba(var(--theme-accent-rgb), 0.03) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(var(--glass-nav-rgb), calc(var(--glass-opacity) * 0.88)) 0%,
+      rgba(var(--glass-nav-rgb), calc(var(--glass-opacity) * 0.44)) 100%
+    );
+  --glass-nav-border: rgba(var(--theme-accent-rgb), 0.22);
+  --glass-player-bg:
+    linear-gradient(
+      180deg,
+      rgba(var(--theme-accent-rgb), 0.12) 0%,
+      rgba(var(--theme-accent-rgb), 0.04) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(var(--glass-player-rgb), calc(var(--glass-opacity) * 1.04)) 0%,
+      rgba(var(--glass-player-rgb), calc(var(--glass-opacity) * 0.76)) 100%
+    );
+  --glass-player-border: rgba(var(--theme-accent-rgb), 0.28);
+  --glass-player-rim: rgba(255, 255, 255, 0.24);
+  --glass-drawer-bg:
+    linear-gradient(
+      180deg,
+      rgba(var(--theme-accent-rgb), 0.08) 0%,
+      rgba(var(--theme-accent-rgb), 0.03) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(var(--glass-drawer-rgb), calc(var(--glass-opacity) * 1.1)) 0%,
+      rgba(var(--glass-drawer-rgb), calc(var(--glass-opacity) * 0.9)) 100%
+    );
   --glass-panel-bg: color-mix(in srgb, rgba(var(--theme-accent-rgb), 0.08), rgba(8, 11, 22, 0.82));
   --glass-panel-border: rgba(var(--theme-accent-rgb), 0.24);
   --glass-panel-shadow: 0 26px 68px -16px rgba(0, 0, 0, 0.8);
@@ -64,7 +119,7 @@
   --lyrics-stage-bg: rgba(6, 9, 18, 0.48);
 }
 
-/* 海盐晴空 (Sea Salt Summer Sky — Flagship Light Theme): Crisp ice-porcelain frosted glass + marine slate ink */
+/* 海盐晴空 (Sea Salt Summer Sky — Flagship Light Theme): Airy ice-crystal translucent glass + marine slate ink */
 [data-theme="matte_slate"],
 .theme-light {
   --color-white: #0c1e33;
@@ -74,10 +129,27 @@
   --surface-hover: rgba(12, 30, 51, 0.095);
   --surface-active: rgba(2, 132, 199, 0.14);
   --border-hairline: rgba(14, 116, 194, 0.14);
-  --glass-nav-bg: rgba(255, 255, 255, 0.68);
-  --glass-nav-border: rgba(14, 116, 194, 0.14);
-  --glass-player-bg: rgba(255, 255, 255, 0.78);
-  --glass-player-rim: rgba(255, 255, 255, 0.94);
+  --glass-nav-rgb: 255, 255, 255;
+  --glass-player-rgb: 255, 255, 255;
+  --glass-drawer-rgb: 248, 252, 255;
+  --glass-nav-bg: linear-gradient(
+    180deg,
+    rgba(var(--glass-nav-rgb), calc(var(--glass-opacity) * 1.05)) 0%,
+    rgba(var(--glass-nav-rgb), calc(var(--glass-opacity) * 0.56)) 100%
+  );
+  --glass-nav-border: rgba(255, 255, 255, 0.46);
+  --glass-player-bg: linear-gradient(
+    180deg,
+    rgba(var(--glass-player-rgb), calc(var(--glass-opacity) * 1.18)) 0%,
+    rgba(var(--glass-player-rgb), calc(var(--glass-opacity) * 0.86)) 100%
+  );
+  --glass-player-border: rgba(255, 255, 255, 0.62);
+  --glass-player-rim: rgba(255, 255, 255, 0.90);
+  --glass-drawer-bg: linear-gradient(
+    180deg,
+    rgba(var(--glass-drawer-rgb), calc(var(--glass-opacity) * 1.24)) 0%,
+    rgba(var(--glass-drawer-rgb), calc(var(--glass-opacity) * 0.96)) 100%
+  );
   --glass-panel-bg: rgba(250, 253, 255, 0.88);
   --glass-panel-border: rgba(14, 116, 194, 0.16);
   --glass-panel-shadow: 0 24px 60px -16px rgba(12, 58, 112, 0.22);
@@ -486,16 +558,43 @@
 /* Refined Optical Glass (adapts per active theme preset) */
 .glass-nav {
   background: var(--glass-nav-bg);
-  backdrop-filter: blur(28px) saturate(165%);
-  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
   border-bottom: 1px solid var(--glass-nav-border);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .glass-player {
   background: var(--glass-player-bg);
-  backdrop-filter: blur(36px) saturate(180%);
-  -webkit-backdrop-filter: blur(36px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border-color: var(--glass-player-border);
   box-shadow: inset 0 1px 0 var(--glass-player-rim);
+}
+
+.glass-player-floating {
+  border: 1px solid var(--glass-player-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-player-rim),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.07),
+    0 18px 44px -14px rgba(0, 0, 0, 0.56);
+}
+
+.theme-light .glass-player-floating {
+  box-shadow:
+    inset 0 1px 0 var(--glass-player-rim),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.42),
+    0 16px 38px -12px rgba(12, 58, 112, 0.22);
+}
+
+.glass-drawer {
+  background: var(--glass-drawer-bg);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border-left: 1px solid var(--glass-player-border);
+  box-shadow:
+    inset 1px 0 0 var(--glass-player-rim),
+    var(--glass-panel-shadow);
 }
 
 .glass-panel {
@@ -522,6 +621,7 @@
 /* Lite performance mode: disables backdrop blur completely */
 .visual-lite .glass-nav,
 .visual-lite .glass-player,
+.visual-lite .glass-drawer,
 .visual-lite .glass-panel,
 .visual-lite .glass-hero {
   backdrop-filter: none !important;
@@ -531,6 +631,7 @@
 
 .visual-lite.theme-light .glass-nav,
 .visual-lite.theme-light .glass-player,
+.visual-lite.theme-light .glass-drawer,
 .visual-lite.theme-light .glass-panel,
 .visual-lite.theme-light .glass-hero {
   background: rgba(248, 251, 255, 0.96) !important;

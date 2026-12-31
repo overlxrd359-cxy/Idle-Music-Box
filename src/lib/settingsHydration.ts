@@ -58,6 +58,7 @@ export const DEFAULT_APP_SETTINGS: AppSettingsDto = {
   petEnabled: true,
   playerBarStyle: "classic",
   lyricsStageStyle: "editorial",
+  glassOpacity: 0.42,
   lastSeenVersion: null,
   audioOutputDevice: null,
   systemMediaControls: true,
@@ -77,6 +78,7 @@ export interface HydratedVisualSettings {
   petEnabled: boolean;
   playerBarStyle: PlayerBarStyle;
   lyricsStageStyle: LyricsStageStyle;
+  glassOpacity: number;
 }
 
 /**
@@ -117,6 +119,12 @@ export function normalizeAppSettings(
     typeof rawBlur === "number" && Number.isFinite(rawBlur)
       ? Math.min(28, Math.max(0, rawBlur))
       : DEFAULT_APP_SETTINGS.wallpaperBlur;
+
+  const rawGlassOpacity = cfg?.glassOpacity;
+  const glassOpacity =
+    typeof rawGlassOpacity === "number" && Number.isFinite(rawGlassOpacity)
+      ? Math.min(0.95, Math.max(0.15, rawGlassOpacity))
+      : DEFAULT_APP_SETTINGS.glassOpacity;
 
   const holidayDecorMode: HolidayDecorMode = VALID_HOLIDAY_MODES.includes(
     cfg?.holidayDecorMode as HolidayDecorMode,
@@ -160,6 +168,7 @@ export function normalizeAppSettings(
     petEnabled,
     playerBarStyle,
     lyricsStageStyle,
+    glassOpacity,
     shortcuts: {
       ...DEFAULT_GLOBAL_SHORTCUTS,
       ...(cfg?.shortcuts ?? {}),
@@ -182,5 +191,6 @@ export function extractVisualSettings(cfg: AppSettingsDto): HydratedVisualSettin
     petEnabled: normalized.petEnabled,
     playerBarStyle: normalized.playerBarStyle as PlayerBarStyle,
     lyricsStageStyle: normalized.lyricsStageStyle as LyricsStageStyle,
+    glassOpacity: normalized.glassOpacity,
   };
 }

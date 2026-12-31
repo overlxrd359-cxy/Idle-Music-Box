@@ -49,6 +49,13 @@ const VISUAL_MODES: Array<{ key: VisualMode; label: string }> = [
 
 const ACCENT_SWATCHES = ["#5eead4", "#38bdf8", "#818cf8", "#c084fc", "#f472b6", "#fbbf24"];
 
+const GLASS_OPACITY_TICKS = [
+  { value: 0.2, label: "极透" },
+  { value: 0.42, label: "通透" },
+  { value: 0.68, label: "磨砂" },
+  { value: 0.9, label: "凝实" },
+] as const;
+
 interface ThemeWallpaperSectionProps {
   themePreset: ThemePreset;
   visualMode: VisualMode;
@@ -63,6 +70,7 @@ interface ThemeWallpaperSectionProps {
   petEnabled: boolean;
   playerBarStyle: PlayerBarStyle;
   lyricsStageStyle: LyricsStageStyle;
+  glassOpacity: number;
   importingWp: boolean;
   onSelectTheme: (preset: ThemePreset) => void;
   onSelectVisualMode: (mode: VisualMode) => void;
@@ -72,6 +80,8 @@ interface ThemeWallpaperSectionProps {
   onTogglePetEnabled: (enabled: boolean) => void;
   onSelectPlayerBarStyle: (style: PlayerBarStyle) => void;
   onSelectLyricsStageStyle: (style: LyricsStageStyle) => void;
+  onChangeGlassOpacity: (opacity: number) => void;
+  onCommitGlassOpacity: (opacity: number) => void;
   onPickWallpaper: () => void;
   onClearWallpaper: () => void;
   onChangeDim: (dim: number) => void;
@@ -95,6 +105,7 @@ export function ThemeWallpaperSection({
   petEnabled,
   playerBarStyle,
   lyricsStageStyle,
+  glassOpacity,
   importingWp,
   onSelectTheme,
   onSelectVisualMode,
@@ -104,6 +115,8 @@ export function ThemeWallpaperSection({
   onTogglePetEnabled,
   onSelectPlayerBarStyle,
   onSelectLyricsStageStyle,
+  onChangeGlassOpacity,
+  onCommitGlassOpacity,
   onPickWallpaper,
   onClearWallpaper,
   onChangeDim,
@@ -344,6 +357,60 @@ export function ThemeWallpaperSection({
             );
           })}
         </div>
+      </div>
+
+      {/* 3.5. Frosted Glass Opacity (Top Bar · Floating Island · Queue Drawer) */}
+      <div className="space-y-3 border-t border-white/[0.07] pt-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <h4 className="text-xs font-semibold text-white/85">毛玻璃透明度</h4>
+            <span className="text-[11px] text-white/40">
+              {visualMode === "lite" ? "省电模式已禁用模糊" : "顶栏 · 悬浮岛 · 播放队列"}
+            </span>
+          </div>
+          <span className="theme-accent-text font-mono text-xs font-semibold tabular-nums">
+            {Math.round(glassOpacity * 100)}%
+          </span>
+        </div>
+
+        {/* Live miniature preview of topbar + floating island + queue drawer over the active theme */}
+        <div className="relative h-14 w-full overflow-hidden rounded-xl border border-white/10">
+          <ThemePreviewSwatch preset={themePreset} wallpaperDataUrl={wallpaperDataUrl} />
+          {/* Mini translucent topbar */}
+          <div className="glass-nav pointer-events-none absolute inset-x-0 top-0 flex h-3.5 items-center justify-between px-2.5">
+            <div className="flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-white/45" />
+              <span className="h-1 w-8 rounded-full bg-white/35" />
+            </div>
+            <span className="h-1 w-10 rounded-full bg-white/25" />
+          </div>
+          {/* Mini translucent right-side queue drawer */}
+          <div className="glass-drawer pointer-events-none absolute top-3.5 right-0 bottom-0 flex w-20 flex-col justify-center gap-1 px-2">
+            <span className="h-1 w-11 rounded-full bg-white/45" />
+            <span className="h-1 w-8 rounded-full bg-white/25" />
+            <span className="h-1 w-10 rounded-full bg-white/25" />
+          </div>
+          {/* Mini translucent floating player island */}
+          <div className="glass-player glass-player-floating pointer-events-none absolute bottom-1.5 left-3 flex h-4.5 w-36 items-center justify-between rounded-md px-2">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-xs bg-white/50" />
+              <span className="h-1 w-9 rounded-full bg-white/45" />
+            </div>
+            <span className="theme-progress-fill h-2 w-2 rounded-full" />
+          </div>
+        </div>
+
+        <PrecisionSlider
+          value={glassOpacity}
+          min={0.15}
+          max={0.95}
+          step={0.01}
+          ticks={GLASS_OPACITY_TICKS}
+          formatPreview={(v) => `${Math.round(v * 100)}%`}
+          onChange={onChangeGlassOpacity}
+          onCommit={onCommitGlassOpacity}
+          ariaLabel="界面毛玻璃透明度"
+        />
       </div>
 
       {/* 4. Fullscreen Stage Wireframe Selector (Make it visual) */}

@@ -177,13 +177,15 @@ export function PlayerBar() {
 
   return (
     <div
-      className={isFloating ? "relative z-30 shrink-0 px-6 pb-3 pt-0.5" : "relative z-30 shrink-0"}
+      className={
+        isFloating
+          ? "pointer-events-none absolute inset-x-0 bottom-0 z-30 px-6 pb-3.5 pt-0.5"
+          : "relative z-30 shrink-0"
+      }
     >
       <footer
-        className={`glass-player relative transition-all duration-300 ${
-          isFloating
-            ? "mx-auto w-full max-w-[780px] rounded-[18px] border border-white/12 shadow-[0_16px_40px_-14px_rgba(0,0,0,0.72)]"
-            : ""
+        className={`glass-player pointer-events-auto relative transition-all duration-300 ${
+          isFloating ? "glass-player-floating mx-auto w-full max-w-[780px] rounded-[20px]" : ""
         }`}
       >
         {holidayActive && !isFloating && <PlayerBarSnowCap />}

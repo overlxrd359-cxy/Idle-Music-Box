@@ -70,8 +70,11 @@ export function App() {
   const setHolidaySnowEnabled = useAppStore((s) => s.setHolidaySnowEnabled);
   const petEnabled = useAppStore((s) => s.petEnabled);
   const setPetEnabled = useAppStore((s) => s.setPetEnabled);
+  const playerBarStyle = useAppStore((s) => s.playerBarStyle);
   const setPlayerBarStyle = useAppStore((s) => s.setPlayerBarStyle);
   const setLyricsStageStyle = useAppStore((s) => s.setLyricsStageStyle);
+  const glassOpacity = useAppStore((s) => s.glassOpacity);
+  const setGlassOpacity = useAppStore((s) => s.setGlassOpacity);
   const activeAurora = useAppStore((s) => s.activeAurora);
   const setActiveAurora = useAppStore((s) => s.setActiveAurora);
   const isWindowFocused = useAppStore((s) => s.isWindowFocused);
@@ -182,6 +185,7 @@ export function App() {
           setPetEnabled(visual.petEnabled);
           setPlayerBarStyle(visual.playerBarStyle);
           setLyricsStageStyle(visual.lyricsStageStyle);
+          setGlassOpacity(visual.glassOpacity);
 
           if (visual.themePreset === "custom_wallpaper") {
             void wallpaperApi
@@ -238,6 +242,7 @@ export function App() {
     setPetEnabled,
     setPlayerBarStyle,
     setLyricsStageStyle,
+    setGlassOpacity,
     openWhatsNew,
     loadAppVersion,
     checkUpdates,
@@ -283,6 +288,13 @@ export function App() {
       document.documentElement.classList.toggle("theme-light", isLightThemePreset(themePreset));
     }
   }, [themePreset, activeAurora, wallpaperAccent]);
+
+  // Synchronize user-tuned frosted glass opacity directly onto root CSS custom property (0 React overhead)
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.style.setProperty("--glass-opacity", glassOpacity.toFixed(2));
+    }
+  }, [glassOpacity]);
 
   // In-window keyboard ergonomics:
   // Cmd/Ctrl+K command palette; Cmd/Ctrl+, settings; Esc closes overlays;
@@ -400,7 +412,9 @@ export function App() {
 
       <main
         ref={mainScrollRef}
-        className="relative z-10 min-h-0 flex-1 overflow-y-auto px-8 pt-6 md:px-14"
+        className={`relative z-10 min-h-0 flex-1 overflow-y-auto px-8 pt-20 md:px-14 ${
+          playerBarStyle === "floating" ? "pb-24" : ""
+        }`}
       >
         <div key={routeKey} className="route-enter">
           {route.name === "home" && <HomeView />}

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import arcticAuroraFjordUrl from "@/assets/themes/arctic-aurora-fjord.webp";
 import { useAppStore } from "@/stores/useAppStore";
 import { usePlayerStore } from "@/stores/usePlayerStore";
 
@@ -758,19 +759,44 @@ export function ArcticAuroraSky() {
   }, [visualMode, isWindowFocused]);
 
   if (visualMode === "lite") {
-    return <div className="pointer-events-none fixed inset-0 z-0 bg-[#06080f]" />;
+    return (
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#06080f]">
+        <img
+          src={arcticAuroraFjordUrl}
+          alt=""
+          className="h-full w-full object-cover brightness-[0.84]"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(4,7,17,0.22) 0%, rgba(4,7,17,0.34) 55%, rgba(4,7,17,0.62) 100%)",
+          }}
+        />
+      </div>
+    );
   }
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040711]">
-      <canvas ref={glCanvasRef} className="absolute inset-0 h-full w-full object-cover" />
+      {/* Cinema polar fjord & snow-peak reflection foundation */}
+      <img
+        src={arcticAuroraFjordUrl}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover opacity-80 brightness-[0.78]"
+      />
+      {/* Live 24-layer animated WebGL2 aurora ribbons blended over the starry polar sky */}
+      <canvas
+        ref={glCanvasRef}
+        className="absolute inset-0 h-full w-full object-cover opacity-78 mix-blend-screen"
+      />
       <canvas ref={starCanvasRef} className="absolute inset-0 h-full w-full" />
       {/* Ultra-soft dark atmospheric scrim so foreground typography pops effortlessly */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(180deg, rgba(4,7,17,0.22) 0%, rgba(4,7,17,0.34) 55%, rgba(4,7,17,0.62) 100%)",
+            "linear-gradient(180deg, rgba(4,7,17,0.18) 0%, rgba(4,7,17,0.28) 55%, rgba(4,7,17,0.56) 100%)",
         }}
       />
     </div>

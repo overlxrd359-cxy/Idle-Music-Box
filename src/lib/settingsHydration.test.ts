@@ -21,6 +21,7 @@ describe("settingsHydration", () => {
       petEnabled: false,
       playerBarStyle: "floating",
       lyricsStageStyle: "vinyl",
+      glassOpacity: 0.28,
     });
 
     expect(normalized.defaultCrossfadeSecs).toBe(0);
@@ -36,6 +37,7 @@ describe("settingsHydration", () => {
     expect(normalized.petEnabled).toBe(false);
     expect(normalized.playerBarStyle).toBe("floating");
     expect(normalized.lyricsStageStyle).toBe("vinyl");
+    expect(normalized.glassOpacity).toBe(0.28);
     expect(normalized.shortcuts.playPause).toBe(DEFAULT_APP_SETTINGS.shortcuts.playPause);
   });
 
@@ -49,6 +51,7 @@ describe("settingsHydration", () => {
       lyricsStageStyle: "broken_stage" as never,
       wallpaperDim: 99,
       wallpaperBlur: -5,
+      glassOpacity: 0.02,
     });
 
     const visual = extractVisualSettings(normalized);
@@ -62,5 +65,6 @@ describe("settingsHydration", () => {
     expect(visual.lyricsStageStyle).toBe("editorial");
     expect(visual.wallpaperDim).toBe(0.85);
     expect(visual.wallpaperBlur).toBe(0);
+    expect(visual.glassOpacity).toBe(0.15);
   });
 });

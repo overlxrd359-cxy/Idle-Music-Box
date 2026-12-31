@@ -245,6 +245,7 @@ export interface AppSettingsDto {
   petEnabled: boolean;
   playerBarStyle: string;
   lyricsStageStyle: string;
+  glassOpacity: number;
   lastSeenVersion: string | null;
   audioOutputDevice: string | null;
   systemMediaControls: boolean;

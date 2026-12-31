@@ -104,11 +104,11 @@ export function QueueDrawer() {
 
   return (
     <div
-      className="scrim-enter fixed inset-0 z-50 flex justify-end bg-black/35"
+      className="scrim-enter fixed inset-0 z-50 flex justify-end bg-black/18"
       onClick={() => setQueueOpen(false)}
     >
       <aside
-        className="glass-panel drawer-enter-right flex h-full w-96 max-w-[92vw] flex-col p-5 shadow-2xl"
+        className="glass-drawer drawer-enter-right flex h-full w-96 max-w-[92vw] flex-col p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between gap-2">

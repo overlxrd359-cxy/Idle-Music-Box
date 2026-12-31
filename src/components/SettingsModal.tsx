@@ -95,6 +95,8 @@ export function SettingsModal() {
   const setPlayerBarStyle = useAppStore((s) => s.setPlayerBarStyle);
   const lyricsStageStyle = useAppStore((s) => s.lyricsStageStyle);
   const setLyricsStageStyle = useAppStore((s) => s.setLyricsStageStyle);
+  const glassOpacity = useAppStore((s) => s.glassOpacity);
+  const setGlassOpacity = useAppStore((s) => s.setGlassOpacity);
 
   const scrobble = usePlayerStore((s) => s.snapshot.scrobbleStatus);
   const stealthCount = usePlayerStore((s) => s.snapshot.stealthCount);
@@ -134,6 +136,7 @@ export function SettingsModal() {
         setPetEnabled(visual.petEnabled);
         setPlayerBarStyle(visual.playerBarStyle);
         setLyricsStageStyle(visual.lyricsStageStyle);
+        setGlassOpacity(visual.glassOpacity);
       }),
       settingsApi.getPlatformInfo().then(setPlatform),
       settingsApi.getCacheStats().then(setCache),
@@ -159,6 +162,7 @@ export function SettingsModal() {
     setPetEnabled,
     setPlayerBarStyle,
     setLyricsStageStyle,
+    setGlassOpacity,
     setWallpaperDataUrl,
     showToast,
   ]);
@@ -370,6 +374,7 @@ export function SettingsModal() {
                 petEnabled={petEnabled}
                 playerBarStyle={playerBarStyle}
                 lyricsStageStyle={lyricsStageStyle}
+                glassOpacity={glassOpacity}
                 importingWp={importingWp}
                 onSelectTheme={handleSelectTheme}
                 onSelectVisualMode={(mode) => {
@@ -400,6 +405,10 @@ export function SettingsModal() {
                   setLyricsStageStyle(style);
                   void persist({ ...settings, lyricsStageStyle: style });
                 }}
+                onChangeGlassOpacity={setGlassOpacity}
+                onCommitGlassOpacity={(opacity) =>
+                  void persist({ ...settings, glassOpacity: opacity })
+                }
                 onPickWallpaper={() => void handlePickWallpaper()}
                 onClearWallpaper={() => void handleClearWallpaper()}
                 onChangeDim={setWallpaperDim}
