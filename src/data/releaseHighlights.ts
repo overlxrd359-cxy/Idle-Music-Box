@@ -12,6 +12,32 @@ export interface ReleaseHighlightsEntry {
 }
 
 export const RELEASE_HIGHLIGHTS: Record<string, ReleaseHighlightsEntry> = {
+  "1.7.1": {
+    version: "1.7.1",
+    headline: "🪟 电影级实景主题升级 · 可调通透毛玻璃 · 磁吸跟手滑块",
+    subtitle:
+      "零新增依赖的视觉质感与操控精修：四套主题全面接入电影级实景原画与实景缩略图，顶栏/悬浮岛/右侧播放队列升级通透毛玻璃并支持透明度实时自定义，横向滑块全线升级 Pointer Capture 磁吸操控。",
+    items: [
+      {
+        tag: "电影实景",
+        title: "四大活体主题与设置缩略图全线升级实景原画",
+        description:
+          "「海盐晴空」「流体唱片」「极光夜空」全部接入轻量 WebP 实景原画（合计仅 172 KB），叠加实时 WebGL2 阳光碎浪、封面取色液态流动与极光流星，设置页 4 张主题预览同步呈现真实画面。",
+      },
+      {
+        tag: "通透毛玻璃",
+        title: "顶栏、悬浮岛与右侧播放队列毛玻璃 + 透明度自定义",
+        description:
+          "顶栏、底部悬浮岛与右侧播放队列抽屉升级为穿层通透毛玻璃；新增「设置 → 外观与舞台 → 毛玻璃透明度」（15%–95%），内置实时微缩预览条与四档磁吸刻度，Rust 落盘持久保存且省电/潜行零额外开销。",
+      },
+      {
+        tag: "丝滑滑块",
+        title: "全局横向滑块升级 Pointer Capture 指针直追与磁吸",
+        description:
+          "重写 PrecisionSlider 为原生指针捕获与轨道缓存计算，靠近刻度自动轻柔磁吸并浮出实时读数气泡，连播过渡、壁纸压暗/模糊与毛玻璃透明度调节全线跟手不卡顿。",
+      },
+    ],
+  },
   "1.7.0": {
     version: "1.7.0",
     headline: "🌧️ 霓虹雨窗 & 海盐晴空 · 全站质感交互重构 · 封面真取色",
@@ -478,10 +504,10 @@ export function getHighlightsForVersion(version: string): ReleaseHighlightsEntry
   const clean = version.trim().replace(/^[vV]/, "");
   return (
     RELEASE_HIGHLIGHTS[clean] ?? {
-      version: clean || "1.7.0",
-      headline: `已更新至 v${clean || "1.7.0"}`,
+      version: clean || "1.7.1",
+      headline: `已更新至 v${clean || "1.7.1"}`,
       subtitle: "感谢持续使用 Idle Music Box，本次版本带来了体验优化与底层稳定性提升。",
-      items: RELEASE_HIGHLIGHTS["1.7.0"].items,
+      items: RELEASE_HIGHLIGHTS["1.7.1"].items,
     }
   );
 }

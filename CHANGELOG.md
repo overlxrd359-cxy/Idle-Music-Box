@@ -2,6 +2,11 @@
 
 Idle Music Box 遵循 [Semantic Versioning (SemVer)](https://semver.org/)，版本升级策略与规划规范见 [`docs/engineering/workflow.md`](docs/engineering/workflow.md)。
 
+## [v1.7.1] - 2026-12-31
+
+- 完整说明：[`docs/release-notes-v1.7.1.md`](docs/release-notes-v1.7.1.md)
+- 核心变化：**电影级实景主题升级、可自定义通透毛玻璃与 Pointer Capture 磁吸滑块小版本**——将「海盐晴空」「流体唱片」「极光夜空」与设置页 4 张主题预览卡全面接入轻量 WebP 实景原画（三张合计仅 171.8 KB）并保留实时 WebGL2 阳光碎浪、封面取色液态丝绸与极光流星；顶栏、底部悬浮岛与右侧播放队列抽屉升级为穿层通透毛玻璃，新增「设置 → 外观与舞台 → 毛玻璃透明度」（`15%–95%` 实时调节 + 微型三件套实时预览 + Rust 落盘持久化）；重写 `PrecisionSlider` 为原生 Pointer Capture + 3% 磁吸刻度交互，零新增依赖，全仓 156 项自动化单测（89 Rust + 67 Vitest）全绿，潜行依然维持 ~10–15 MB 与 0% GPU。
+
 ## [v1.7.0] - 2026-12-30
 
 - 完整说明：[`docs/release-notes-v1.7.0.md`](docs/release-notes-v1.7.0.md)

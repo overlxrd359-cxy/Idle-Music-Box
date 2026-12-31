@@ -82,6 +82,15 @@
       "cl.subtitle": "每个版本都保持克制、透明与可验证的工程质量。",
       "cl.latest": "最新",
       "cl.allReleases": "全部 Release 详情 →",
+      "cl.v171c1Title": "🎨 电影级实景主题 & 缩略图",
+      "cl.v171c1i1": "「海盐晴空」「流体唱片」「极光夜空」接入轻量 WebP 实景原画（三张共 172 KB），叠加 WebGL2 阳光碎浪、封面取色丝绸与极光流星。",
+      "cl.v171c1i2": "设置页 4 张活体主题缩略图同步升级为真实画面预览，省电与潜行模式零额外开销。",
+      "cl.v171c2Title": "🪟 可调通透毛玻璃（三处联动）",
+      "cl.v171c2i1": "顶栏、悬浮播放岛与右侧播放队列抽屉全线升级穿层通透毛玻璃，滚动歌单柔和穿行其后。",
+      "cl.v171c2i2": "设置新增「毛玻璃透明度」（15%–95%）含微型三件套实时预览与四档磁吸刻度，Rust 落盘重启不复位。",
+      "cl.v171c3Title": "✨ Pointer Capture 磁吸滑块",
+      "cl.v171c3i1": "重写 PrecisionSlider 为原生指针捕获 + 轨道缓存，靠近刻度轻柔磁吸并浮出实时读数气泡。",
+      "cl.v171c3i2": "零新增依赖，全仓 156 项自动化单测全绿，潜行仍维持 ~10–15 MB 与 0% GPU。",
       "cl.v170c1Title": "🌧️ 霓虹雨窗 & 海盐晴空重做",
       "cl.v170c1i1": "重做「霓虹雨窗」（东京塔雨夜实景 + Mipmap 物理球冠折射雨滴与完整重力滑落）与「海盐晴空」（新海诚立体积云 + 碎金海面）。",
       "cl.v170c1i2": "设置页 5 张主题统一升级为微型实景插画预览卡；音乐律动只呼吸夜景灯光，雨滴绝不上下抖动。",
@@ -399,6 +408,15 @@
       "cl.subtitle": "Every release ships lean, tested, and verified across Windows and macOS.",
       "cl.latest": "Latest",
       "cl.allReleases": "All Release Notes →",
+      "cl.v171c1Title": "🎨 Cinema Scene Themes & Swatches",
+      "cl.v171c1i1": "Sea Salt Sky, Fluid Album Silk, and Polar Aurora now layer lightweight WebP artworks (172 KB total) with live WebGL2 sun-glints, cover-tinted silk, and aurora curtains.",
+      "cl.v171c1i2": "All 4 live Settings theme swatches upgraded to real artwork previews with zero overhead in Lite or Stealth mode.",
+      "cl.v171c2Title": "🪟 User-Tunable Translucent Glass",
+      "cl.v171c2i1": "Top bar, Floating Island, and right Queue Drawer upgraded to overlay frosted glass with smooth scroll-through depth.",
+      "cl.v171c2i2": "Added Settings → Glass Opacity (15%–95%) with a live miniature 3-surface preview, magnetic stops, and Rust persistence.",
+      "cl.v171c3Title": "✨ Pointer-Captured Magnetic Sliders",
+      "cl.v171c3i1": "Rebuilt PrecisionSlider with native pointer capture, cached track geometry, gentle magnetic tick snap, and live readout pill.",
+      "cl.v171c3i2": "Zero new dependencies, 156 automated tests green, still ~10–15 MB RAM & 0% GPU in Stealth Mode.",
       "cl.v170c1Title": "🌧️ Neon Rain Window & Sea Salt Sky",
       "cl.v170c1i1": "Rebuilt Neon Rain Window (real Tokyo Tower night WebP + mipmapped spherical raindrop refraction & full gravity glide) and Sea Salt Sky (Shinkai cumulus + shimmering ocean).",
       "cl.v170c1i2": "Upgraded all 5 Settings theme swatches to miniature scene artwork; audio reactivity breathes city lights only, with zero raindrop jitter.",
@@ -638,7 +656,7 @@
 
   let currentLang = localStorage.getItem("imb-lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
   if (currentLang !== "zh" && currentLang !== "en") currentLang = "zh";
-  let releaseMeta = { tag: "v1.7.0", winSize: null, macSize: null };
+  let releaseMeta = { tag: "v1.7.1", winSize: null, macSize: null };
   let benchMode = "stealth";
 
   const fmtSize = (bytes) => (bytes ? ` (${(bytes / 1048576).toFixed(1)} MB)` : "");

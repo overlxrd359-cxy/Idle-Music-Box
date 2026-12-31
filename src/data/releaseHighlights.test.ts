@@ -16,7 +16,11 @@ describe("releaseHighlights", () => {
     expect(shouldShowWhatsNew("", null)).toBe(false);
   });
 
-  it("returns bundled highlights for 1.7.0 through 1.3.0 and graceful fallback for unknown versions", () => {
+  it("returns bundled highlights for 1.7.1 through 1.3.0 and graceful fallback for unknown versions", () => {
+    const v171 = getHighlightsForVersion("v1.7.1");
+    expect(v171.version).toBe("1.7.1");
+    expect(v171.items.length).toBeGreaterThanOrEqual(3);
+
     const v170 = getHighlightsForVersion("v1.7.0");
     expect(v170.version).toBe("1.7.0");
     expect(v170.items.length).toBeGreaterThanOrEqual(3);
